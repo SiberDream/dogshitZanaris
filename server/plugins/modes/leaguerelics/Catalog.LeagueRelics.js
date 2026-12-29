@@ -12,29 +12,29 @@ const Common = require("./Common.LeagueRelics");
 const iconCache = new Map();
 
 /** Each relic's six icon params: the league's sprite name, the param's suffix, the relic's index. */
-function iconParams(type) {
-  if (iconCache.has(type)) return iconCache.get(type);
+function iconParams(type, season) {
+  if (iconCache.has(season)) return iconCache.get(season);
   const { CacheDefinitions } = Common.core;
-  const { iconSprite, tiers } = Common.catalog(type);
+  const { iconSprite, tiers } = Common.catalog(type, season);
   const icons = tiers.map((tier) => tier.relics.map((relic) => {
     const params = {};
     for (const [param, suffix] of Object.entries(Common.data.params.icons)) {
-      const sprite = CacheDefinitions.getSpriteId(`${iconSprite}${suffix},${relic.icon}`);
+      const sprite = CacheDefinitions.getSpriteId(`${relic.iconSprite ?? iconSprite}${suffix},${relic.icon}`);
       if (sprite !== null) params[param] = sprite;
     }
     return params;
   }));
-  iconCache.set(type, icons);
+  iconCache.set(season, icons);
   return icons;
 }
 
 /** structId -> params the client reads for it; a cache struct's listed params are replaced, the rest still come from the cache. */
-function structRows(type) {
+function structRows(type, season = type) {
   const { params } = Common.data;
-  const icons = iconParams(type);
+  const icons = iconParams(type, season);
   const id = Common.ids(type);
   const rows = [{ structId: Common.league(type).struct, params: { [params.tiersEnum]: id.tiersEnum } }];
-  Common.catalog(type).tiers.forEach((tier, tierIndex) => {
+  Common.catalog(type, season).tiers.forEach((tier, tierIndex) => {
     rows.push({ structId: id.tierStruct(tierIndex), params: {
       [params.tierCost]: tier.cost,
       [params.tierRelics]: id.relicsEnum(tierIndex),
@@ -57,7 +57,7 @@ function structRows(type) {
 
 function enumRows(type, season = type) {
   const id = Common.ids(type);
-  const tiers = Common.catalog(type).tiers;
+  const tiers = Common.catalog(type, season).tiers;
   const retired = Common.retiredRelics(season);
   const rows = [{
     enumId: id.tiersEnum, valueType: "J", defaultValue: -1,
@@ -84,8 +84,9 @@ function datasets(type) {
 function content(query) {
   const type = query?.league;
   if (!Common.catalog(type) || Common.catalog(type).fromCache) return;
-  query.structs.push(...structRows(type));
-  query.enums.push(...enumRows(type, query.leagueType ?? type));
+  const season = query.leagueType ?? type;
+  query.structs.push(...structRows(type, season));
+  query.enums.push(...enumRows(type, season));
 }
 
 module.exports = function attach(api) {

@@ -138,7 +138,7 @@ function canDeliver(player, relic) {
 /** Why a pick is refused (a message key), or null when it may go ahead. `bankOpen` is the bank as it was when the relic interface opened. */
 function refusal(player, type, tier, slot, bankOpen) {
   if (type === null) return "notLeague";
-  const relic = Common.relic(type, tier, slot);
+  const relic = Common.relic(type, tier, slot, Common.seasonOf(player));
   if (!Common.canPick(player, relic)) return "noSuchRelic";
   if (Common.chosen(player)[tier] !== undefined) return "alreadyChosen";
   if (Common.points(player) < Common.catalog(type).tiers[tier].cost) return "notEnoughPoints";
@@ -277,8 +277,8 @@ function unlock(player, tier, slot, { bankOpen = Common.core.Bank.isOpen(player)
     player.sendMessage(Common.message(why, {}, type));
     return false;
   }
-  const relic = Common.relic(type, tier, slot);
-  player.setAttribute(Common.RELICS_ATTRIBUTE, { ...Common.chosen(player), [tier]: slot });
+  const relic = Common.relic(type, tier, slot, Common.seasonOf(player));
+  player.setAttribute(Common.RELICS_ATTRIBUTE, { ...Common.savedPicks(player), [tier]: relic.replaces ? relic.key : slot });
   present(player, type, Common.data.selectionVarbits[tier], slot);
   grant(player, relic);
   announce(player, type, relic);
@@ -310,8 +310,9 @@ function login({ player }) {
   const removed = [];
   if (retired.length > 0) {
     const type = Common.leagueOf(player);
-    const picks = { ...Common.chosen(player) };
+    const picks = { ...Common.savedPicks(player) };
     for (const [tier, slot] of Object.entries(picks)) {
+      if (typeof slot !== "number") continue;
       const relic = Common.relic(type, Number(tier), slot);
       if (!retired.includes(relic?.key)) continue;
       delete picks[tier];
@@ -375,7 +376,7 @@ function keepRelicItem(event) {
   if (type === null || event.keep === false) return;
   const { ItemDefinition } = Common.core;
   const nameOf = (id) => String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
-  const ids = Common.catalog(type).tiers.flatMap((tier) => tier.relics).flatMap(grantedItems);
+  const ids = Common.catalog(type, Common.seasonOf(event.player)).tiers.flatMap((tier) => tier.relics).flatMap(grantedItems);
   const id = event.item.getId();
   // Trailblazer League (2020)'s tools were destroyed on death (Wiki, Trailblazer pickaxe, Past appearances).
   if (Common.destroyedOnDeath(type, id)) {

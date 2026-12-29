@@ -4,6 +4,9 @@
     "profile": "league-x",
     "baseType": 4,
     "retiredRelics": ["crystal-of-memories", "treasure-seeker-preview"],
+    "relicReplacements": {
+      "crystal-of-memories": { "sourceType": 5, "key": "clue-compass" }
+    },
     "passiveOverrides": {
       "synapseInstant": { "fromTier": 0 },
       "scytheBloodRunes": { "fromTier": 0, "runesPerCharge": 3 },

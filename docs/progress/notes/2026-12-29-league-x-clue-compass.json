@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X offers the Raging Echoes Clue Compass as its third Tier 2 choice at 500 League Points. It uses the existing League V item, teleports and region checks, and can be reclaimed from the Sage. Existing Fairy's Flight, Globetrotter and Tier 5 Treasure Seeker picks keep their slots. An old Tier 2 Crystal of Memories pick still reopens Tier 2 rather than becoming a compass, and the crystal remains the Tier 3 passive. Offline tests cover the catalog sent to RuneLite, pick persistence, Sage reclaim eligibility and locked destinations. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/tests/league-relics.test.cjs",
+    "server/tests/league-relic-effects-items.test.cjs"
+  ]
+}

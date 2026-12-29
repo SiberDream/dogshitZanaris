@@ -12,7 +12,8 @@ const Unlock = require("./Unlock.LeagueRelics");
 
 /** The relics the character holds: one a chosen tier, and Reloaded's extra pick. */
 function heldRelics(player, type) {
-  const held = Object.entries(Common.chosen(player)).map(([tier, slot]) => Common.relic(type, Number(tier), slot));
+  const season = Common.seasonOf(player);
+  const held = Object.entries(Common.chosen(player)).map(([tier, slot]) => Common.relic(type, Number(tier), slot, season));
   const extra = Common.reloadedPick(player, type);
   if (extra) held.push(extra);
   return held.filter(Boolean);

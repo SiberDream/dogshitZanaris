@@ -21,14 +21,21 @@ function init(pluginApi) {
   const dir = path.join(__dirname, "..", "data");
   data = JSON.parse(fs.readFileSync(path.join(dir, "league-relics.json"), "utf8"));
   leagues = JSON.parse(fs.readFileSync(path.join(dir, "leagues.json"), "utf8")).leagues;
+  cacheCatalogs.clear();
+  variantCatalogs.clear();
 }
 
-/** The league a character is in (its type), or null for a main character. */
-function leagueOf(player) {
-  const query = { player, league: null };
+function profileOf(player) {
+  const query = { player, league: null, leagueType: null };
   api.emitCustomEvent("league:profile", query);
   const type = query.league;
-  return type !== null && data.leagues[type] && leagues[type] ? Number(type) : null;
+  query.league = type !== null && data.leagues[type] && leagues[type] ? Number(type) : null;
+  return query;
+}
+
+/** The league whose rules a character uses, or null for a main character. */
+function leagueOf(player) {
+  return profileOf(player).league;
 }
 
 /** The league whose numbers Grid Master's perks take: Raging Echoes, which most of them come from. */
@@ -54,6 +61,7 @@ function effectLeague(player) {
 
 /** Catalogs built from the cache (data `fromCache`), by league type. */
 const cacheCatalogs = new Map();
+const variantCatalogs = new Map();
 
 function slug(name) {
   return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -102,9 +110,27 @@ function cacheLeague(type) {
 }
 
 /** A league's tiers and relics: the data's, or the cache's own for a league marked `fromCache`. */
-function catalog(type) {
+function catalog(type, season = type) {
   const row = data.leagues[type];
   if (!row) return null;
+  const variant = variants[season];
+  if (variant?.baseType === Number(type) && variant.relicReplacements) {
+    if (!variantCatalogs.has(season)) {
+      const tiers = row.tiers.map((tier) => ({
+        ...tier,
+        relics: tier.relics.map((relic) => {
+          const replacement = variant.relicReplacements[relic.key];
+          if (!replacement) return relic;
+          const source = catalog(replacement.sourceType);
+          const imported = source.tiers.flatMap((entry) => entry.relics).find(({ key }) => key === replacement.key);
+          if (!imported) throw new Error(`Unknown relic ${replacement.key} in league ${replacement.sourceType}`);
+          return { ...imported, iconSprite: source.iconSprite, replaces: relic.key };
+        }),
+      }));
+      variantCatalogs.set(season, { ...row, tiers });
+    }
+    return variantCatalogs.get(season);
+  }
   if (!row.fromCache) return row;
   if (!cacheCatalogs.has(type)) cacheCatalogs.set(type, catalogFromCache(type));
   return cacheCatalogs.get(type);
@@ -124,20 +150,37 @@ function league(type) {
   return leagues[type] ?? null;
 }
 
-function relic(type, tier, slot) {
-  return catalog(type)?.tiers[tier]?.relics[slot - 1] ?? null;
+function relic(type, tier, slot, season = type) {
+  return catalog(type, season)?.tiers[tier]?.relics[slot - 1] ?? null;
 }
 
-function chosen(player) {
+function savedPicks(player) {
   const value = player.getAttribute(RELICS_ATTRIBUTE);
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
+/** A replacement is saved by key so an old numeric pick cannot silently turn into the new relic. */
+function chosen(player, season = seasonOf(player)) {
+  const picks = savedPicks(player);
+  const variant = variants[season];
+  if (!variant?.relicReplacements) return picks;
+  const { tiers } = catalog(variant.baseType, season);
+  const resolved = {};
+  for (const [tier, pick] of Object.entries(picks)) {
+    const relics = tiers[tier]?.relics ?? [];
+    if (typeof pick === "string") {
+      const index = relics.findIndex(({ key, replaces }) => replaces && key === pick);
+      if (index !== -1) resolved[tier] = index + 1;
+    } else if (!relics[pick - 1]?.replaces) {
+      resolved[tier] = pick;
+    }
+  }
+  return resolved;
+}
+
 /** The season's own type. Relic effects still use the character's base league. */
 function seasonOf(player) {
-  const query = { player, leagueType: null };
-  api.emitCustomEvent("league:profile", query);
-  return query.leagueType;
+  return profileOf(player).leagueType;
 }
 
 function retiredRelics(season) {
@@ -160,11 +203,10 @@ function highestTier(player) {
 }
 
 /** Whether the character chose relic `key` in its own league's catalog. */
-function hasRelic(player, key) {
-  const type = leagueOf(player);
+function hasRelic(player, key, { league: type, leagueType: season } = profileOf(player)) {
   if (type === null) return gridPerks(player)?.includes(key) === true;
-  const picks = chosen(player);
-  if (catalog(type).tiers.some((tier, tierIndex) => tier.relics[picks[tierIndex] - 1]?.key === key)) return true;
+  const picks = chosen(player, season);
+  if (catalog(type, season).tiers.some((tier, tierIndex) => tier.relics[picks[tierIndex] - 1]?.key === key)) return true;
   return reloadedPick(player, type, picks)?.key === key;
 }
 
@@ -192,15 +234,17 @@ function reloadedPick(player, type = leagueOf(player), picks = chosen(player)) {
  */
 function effectActive(player, effect) {
   if (player?.isPlayer?.() !== true) return false;
-  const league = leagueOf(player);
+  const profile = profileOf(player);
+  const { league, leagueType } = profile;
   const keys = [effect.key, ...(effect.aliases ?? [])];
   // A Grid Master perk is its relic's effect, whichever league the effect is listed under.
   if (league === null) {
     const perks = gridPerks(player);
     return perks !== null && keys.some((key) => perks.includes(key));
   }
-  if (![].concat(effect.league).includes(league)) return false;
-  return keys.some((key) => hasRelic(player, key));
+  const effectLeagues = [].concat(effect.league);
+  if (!effectLeagues.includes(league) && !effectLeagues.includes(leagueType)) return false;
+  return keys.some((key) => hasRelic(player, key, profile));
 }
 
 /** Virtual struct and enum ids for a league's catalog: the client reads them as if from the cache. */
@@ -366,7 +410,7 @@ module.exports = {
   RELOADED_ATTRIBUTE, reloadedTiers, cacheLeague, slug, ids, message, maxHitFor, restoreSpecial, bankHasRoom, bank, noted, multipliable,
   processedHasRoom, deliverProcessed,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,
-  RELICS_ATTRIBUTE, structIds, canPick, seasonOf, retiredRelics,
+  RELICS_ATTRIBUTE, savedPicks, structIds, canPick, seasonOf, retiredRelics,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

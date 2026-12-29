@@ -20,7 +20,8 @@ function relicCommand({ player, parts }) {
   }
   if (parts.length < 3) {
     const picks = Common.chosen(player);
-    const names = Object.entries(picks).map(([tier, slot]) => `T${Number(tier) + 1} ${Common.relic(type, Number(tier), slot)?.name ?? "?"}`);
+    const season = Common.seasonOf(player);
+    const names = Object.entries(picks).map(([tier, slot]) => `T${Number(tier) + 1} ${Common.relic(type, Number(tier), slot, season)?.name ?? "?"}`);
     const extra = Common.reloadedPick(player);
     if (extra) names.push(`(Reloaded) ${extra.name}`);
     player.sendMessage(Common.message("relicList", {

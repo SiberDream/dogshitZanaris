@@ -128,7 +128,7 @@ function character(name, profile, picks = {}, leagueType = 4) {
   player.getSession = () => ({ sendClientPacket: () => true });
   player.messages = [];
   player.sendMessage = (message) => player.messages.push(message);
-  if (profile === "league") {
+  if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
     player.setAttribute("league:relics", picks);
   }
@@ -446,6 +446,29 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
   assert.equal(falo(who.relic, I.CLUE_COMPASS), true);
   assert.equal(falo(who.relic, I.LOGS), false, "not any item (that is Treasure Arbiter)");
   for (const player of others(who)) assert.equal(falo(player, I.CLUE_COMPASS), false, player.getUsername());
+});
+
+test("League X's Clue Compass travels to Falo only after his region is unlocked", (t) => {
+  const player = character("x-compass", "league-x", { 1: "clue-compass" }, 9);
+  const area = (query) => { if (query.player === player) query.area = 3; };
+  let unlocked = [];
+  const areas = (query) => { if (query.player === player) query.unlocked = unlocked; };
+  (custom["league:area-at"] ??= []).push(area);
+  (custom["league:areas"] ??= []).push(areas);
+  t.after(() => {
+    custom["league:area-at"].pop();
+    custom["league:areas"].pop();
+  });
+
+  click("Clue compass", "Teleport", player);
+  choose("Falo the Bard");
+  assert.equal(teleports.length, 0);
+  unlocked = [3];
+  click("Clue compass", "Teleport", player);
+  choose("Falo the Bard");
+  assert.deepEqual(at(teleports.at(-1)), [2689, 3550, 0]);
+  click("Clue compass", "Last-destination", player);
+  assert.equal(teleports.length, 2);
 });
 
 test("Total Recall: Save-memory keeps the place, Hitpoints (up to 127), Prayer and special; Teleport-back sets them back; not in an instance", () => {

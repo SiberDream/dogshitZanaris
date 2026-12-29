@@ -63,17 +63,17 @@ function open({ player }) {
  * or Reloaded's), another of a chosen tier, one Reloaded's unused extra pick may take (rec 1135),
  * out of reach of their points, or theirs to choose.
  */
-function viewState(player, type, tier, relicSlot) {
+function viewState(player, type, tier, relicSlot, relic, cost) {
   const states = ui().viewStates;
   const picked = Common.chosen(player)[tier];
   const reloaded = Common.reloadedPick(player, type);
-  if (picked === relicSlot || reloaded === Common.relic(type, tier, relicSlot)) return states.unlocked;
+  if (picked === relicSlot || reloaded === relic) return states.unlocked;
   if (picked !== undefined) {
     // Reloaded's extra pick may still take it: chosen tiers stay open to that one choice.
     const reloadedWhy = Unlock.reloadedRefusal(player, type, tier, relicSlot, true);
     return reloadedWhy === null || reloadedWhy === "alreadyChosen" ? states.tierTaken : states.repick;
   }
-  if (Common.points(player) < Common.catalog(type).tiers[tier].cost) return states.locked;
+  if (Common.points(player) < cost) return states.locked;
   return states.available;
 }
 
@@ -82,7 +82,8 @@ function view({ player, slot }) {
   const index = Number(slot);
   const state = viewing.get(player);
   if (type === null || !state || !Number.isInteger(index) || index < 0) return false;
-  const at = slotToRelic(Common.catalog(type), index, player);
+  const catalog = Common.catalog(type, Common.seasonOf(player));
+  const at = slotToRelic(catalog, index, player);
   if (!at) return false;
   const { tier, slot: relicSlot } = at;
   const { group, viewScript, viewScriptComponents, toggleScript, toggleScriptComponents } = ui();
@@ -91,15 +92,15 @@ function view({ player, slot }) {
   state.relic = at;
   sender.sendVarbit(Common.data.lastViewedVarbit, index);
   // This cache's script takes the relic's description and the tier's passive text after the structs.
-  const relic = Common.relic(type, tier, relicSlot);
-  const passive = Common.catalog(type).tiers[tier]?.passive ?? "";
+  const { relics, passive, cost } = catalog.tiers[tier];
+  const relic = relics[relicSlot - 1];
   sender.sendInterfaceScript(viewScript, [
     ...viewScriptComponents.map((child) => Unlock.uid(group, child)),
-    viewState(player, type, tier, relicSlot),
+    viewState(player, type, tier, relicSlot, relic, cost),
     structs.relicStruct,
     structs.passiveStruct,
     String(relic.description ?? ""),
-    String(passive),
+    String(passive ?? ""),
   ]);
   sender.sendInterfaceScript(toggleScript, [...toggleScriptComponents.map((child) => Unlock.uid(group, child)), 0, 1]);
   return true;

@@ -315,7 +315,7 @@
       "completes": { "4": ["Tree Gnome Village"], "5": ["Tree Gnome Village"], "6": ["Tree Gnome Village"] }, "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts); not Trailblazer 2020's, whose Tree Gnome Village completes with the Kandarin unlock (Trailblazer League (2020)/Guide/Quests)" },
     "globetrotter": { "league": 4, "key": "globetrotter", "toolName": "Globetrotter pendant" },
     "bankersNote": { "league": [4, 5], "key": "bankers-note", "toolName": "Banker's note" },
-    "clueCompass": { "league": 5, "key": "clue-compass", "toolName": "Clue compass" },
+    "clueCompass": { "league": [5, 9], "key": "clue-compass", "toolName": "Clue compass" },
     "crystalOfMemories": {
       "league": [2, 4], "noCooldownLeagues": [2], "key": "crystal-of-memories", "tool": 50006, "toolName": "Crystal of memories", "cooldownMinutes": 6, "levelsPerMinute": 300,
       "_comment": "Wiki 'Crystal of Echoes' (past appearances: Trailblazer Reloaded) and 'Trailblazer Reloaded League/Relics' tier 3: handed out with the tier 3 relic, whichever is chosen, it teleports back to where the player last teleported from (not from an instance), with a 6 minute cooldown less 1 minute for every 300 total levels (none at 1,800). Custom item 50006 over the Crystal of Echoes; the lines and Teleport-back as its only option are ours."
