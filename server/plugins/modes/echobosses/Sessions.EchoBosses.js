@@ -3,6 +3,7 @@
 const { randomUUID } = require("node:crypto");
 const Actors = require("./Actors.EchoBosses");
 const Leagues = require("./Leagues.EchoBosses");
+const League = require("../league/Common.LeagueMode");
 const ENCOUNTER_ATTRIBUTE = "echo-boss:encounter";
 const sessions = new Map();
 let api;
@@ -46,7 +47,8 @@ function configure(event) {
   if (!session || session.state !== "active" || !event.npc) return;
   const fresh = !session.actors.has(event.npc);
   try {
-    const dressed = Actors.dress(event.npc, session.boss, event.role, fresh);
+    const useEchoWeakness = Leagues.usesEchoWeakness(League.leagueTypeOf(session.player), session.boss);
+    const dressed = Actors.dress(event.npc, session.boss, event.role, fresh, useEchoWeakness);
     if (!dressed) return;
     event.maxHits = dressed.maxHits;
   } catch (error) {

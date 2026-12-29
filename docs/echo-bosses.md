@@ -97,8 +97,11 @@ animations, combat definition and controller, and changes only:
   resolves it as a synthetic type, so menus read the name and level. It holds through the normal
   boss's transformations, as live's does.
 - **Combat values:** the Wiki Echo profile through the per-instance overrides other bosses use:
-  `setMaxHitpoints` and `setCombatOverride` (stats, max hit, attack speed). A value the Wiki
-  omits keeps the normal boss's. Status immunities and weaknesses stay the normal boss's.
+  `setMaxHitpoints` and `setCombatOverride` (stats, max hit, attack speed). League X also uses the
+  League VI Echo profile's elemental weakness for those encounters. All three Echo Dagannoth
+  Kings and both Echo Kalphite Queen phases have no inherent weakness. Combat and the monster
+  stats panels read the same per-instance value. Omitted values inherit the normal boss's.
+  Status immunities stay the normal boss's.
 
 This is what live does. RSProx recordings rsprox.net 1158 and 1161 (rev 237, Leagues VI, found
 by searching the `league_echo_killcount_*` varbits) show two Echo bosses:

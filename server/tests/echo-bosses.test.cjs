@@ -110,12 +110,80 @@ test("Definitely Not Dusk fights with his own Echo profile, not Dawn's (Wiki inf
 test('a form change keeps the damage dealt; an unknown role is refused', () => {
   Actors.attach(pluginApi());
   const npc = spawn('kalphite_queen');
-  Actors.dress(npc, 'kalphite-queen', 'ground', true);
+  Actors.dress(npc, 'kalphite-queen', 'ground', true, true);
+  assert.equal(npc.getCurrentDefinition().getElementalWeakness(), null);
   npc.setHitpoints(100);
-  Actors.dress(npc, 'kalphite-queen', 'air', false);
+  npc.setNpcTransformationId(CacheDefinitions.getNpcId('kalphite_flyingqueen'));
+  Actors.dress(npc, 'kalphite-queen', 'air', false, true);
+  assert.equal(npc.getCurrentDefinition().getElementalWeakness(), null);
   assert.equal(npc.getHitpoints(), 100);
   assert.equal(Actors.dress(npc, 'kalphite-queen', 'nowhere', false), null);
   assert.deepEqual(Actors.dress(npc, 'kalphite-queen', 'air', false).maxHits, [{ label: 'melee', maxHit: 38 }, { label: 'ranged', maxHit: 35 }, { label: 'magic', maxHit: 49 }]);
+});
+
+test('League X Echo weaknesses agree in combat and RuneLite monster stats', () => {
+  const api = pluginApi();
+  const emit = api.emitCustomEvent;
+  const viewer = new core.Player(null);
+  const hooks = new Map();
+  api.onCustomEvent = (name, hook) => hooks.set(name, hook);
+  api.emitCustomEvent = (name, event) => {
+    if (name === 'league:areas') event.unlocked = [3, 6, 8];
+    if (name === 'league:profile' && event.player === viewer) event.leagueType = 9;
+    hooks.get(name)?.(event);
+    emit(name, event);
+  };
+  Actors.attach(api);
+  Sessions.attach(api);
+  const elemental = require('../plugins/combat/elementalspells/Common.ElementalSpells');
+  elemental.init(api);
+  require('../plugins/items/DevilsElement.plugin').register(api);
+  const { combatFacts } = require('../plugins/interface/monsterexamine/Facts.MonsterExamine');
+  const cases = [
+    ['dagannoth-kings', 'rex', 'dagcave_melee_boss', { type: 3, percent: 35 }],
+    ['dagannoth-kings', 'prime', 'dagcave_magic_boss', { type: 3, percent: 35 }],
+    ['dagannoth-kings', 'supreme', 'dagcave_ranged_boss', { type: 3, percent: 35 }],
+    ['kalphite-queen', 'ground', 'kalphite_queen', { type: 4, percent: 40 }],
+    ['kalphite-queen', 'air', 'kalphite_flyingqueen', { type: 4, percent: 40 }],
+    ['cerberus', 'boss', 'cerberus_attacking', { type: 2, percent: 40 }, { type: 2, percent: 40 }],
+  ];
+  for (const [boss, role, symbol, normal, echo = null] of cases) {
+    const npc = spawn(symbol);
+    assert.deepEqual(npc.getCurrentDefinition().getElementalWeakness(), normal, symbol);
+    for (const league of [5, 6, 9]) {
+      const player = leaguePlayer('Weakness test', { league });
+      const request = { player, boss };
+      Sessions.claim(request);
+      assert.ok(request.token, `${boss}: league ${league}`);
+      const actor = spawn(symbol);
+      const configure = { ...request, role, npc: actor };
+      Sessions.configure(configure);
+      assert.equal(configure.configured, true);
+      const expected = league === 9 ? echo : normal;
+      const definition = actor.getCurrentDefinition(viewer);
+      assert.deepEqual(definition.getElementalWeakness(), expected, `${symbol}: league ${league}`);
+      assert.equal(elemental.elementWeakness(viewer, actor, null, normal.type), expected?.percent ?? 0);
+      const statsText = core.LunarSpells.monsterStats(actor);
+      const examineText = combatFacts(core, viewer, actor, definition).join(' ');
+      if (expected) {
+        const element = ['', 'Air', 'Water', 'Earth', 'Fire'][expected.type];
+        assert.match(statsText, new RegExp(`${expected.percent}% ${element} weakness`, 'i'));
+        assert.match(examineText, new RegExp(`Weakness: .*?${element} \\+${expected.percent}%`));
+      } else {
+        assert.doesNotMatch(statsText, /\d+% (Air|Water|Earth|Fire) weakness/i);
+        assert.doesNotMatch(examineText, /Weakness:/);
+        const equipment = viewer.getEquipment().getItems();
+        const shield = equipment[core.Equipment.SHIELD_SLOT];
+        equipment[core.Equipment.SHIELD_SLOT] = new core.Item(ItemIdentifiers.DEVILS_ELEMENT);
+        for (const element of [1, 2, 3, 4]) {
+          assert.equal(elemental.elementWeakness(viewer, actor, null, element), 30);
+        }
+        equipment[core.Equipment.SHIELD_SLOT] = shield;
+      }
+      Sessions.release(request);
+    }
+    assert.deepEqual(spawn(symbol).getCurrentDefinition().getElementalWeakness(), normal);
+  }
 });
 
 test('Sessions dresses and marks only its own actors, and completes an encounter once', () => {

@@ -14,6 +14,7 @@
     },
     "taskCompletionVarps": [6398],
     "echoEquipmentTypes": [6, 5],
+    "echoWeaknessSourceType": 6,
     "echoBosses": {
       "cerberus": { "sourceType": 6, "region": 3 },
       "thermonuclear-smoke-devil": { "sourceType": 6, "region": 4 },

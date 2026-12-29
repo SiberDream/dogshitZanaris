@@ -45,4 +45,10 @@ function hasEchoes(type) {
   return data.leagues.includes(type) || Object.keys(variants[type]?.echoBosses ?? {}).some((boss) => orbIn(type, boss));
 }
 
-module.exports = { orbIn, orbFor, hasEchoes, sourceIn, rewardSources };
+/** Whether this season opts into the source league's Echo weakness values. */
+function usesEchoWeakness(type, boss) {
+  const source = sourceIn(type, boss);
+  return source !== null && variants[type]?.echoWeaknessSourceType === source;
+}
+
+module.exports = { orbIn, orbFor, hasEchoes, sourceIn, rewardSources, usesEchoWeakness };

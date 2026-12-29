@@ -60,6 +60,13 @@ export type NpcTransparency = { startCycles: number; endCycles: number; from: nu
 /** The base animation slots the npc update block carries (the client maps them to its movement set). */
 export const BASE_ANIMATION_SLOT = { IDLE: 0, WALK: 1, TURN_LEFT: 2, TURN_RIGHT: 3 } as const;
 
+type NpcCombatOverride = {
+    stats?: number[];
+    maxHit?: number;
+    attackSpeed?: number;
+    elementalWeakness?: ReturnType<NpcDefinition["getElementalWeakness"]>;
+};
+
 export class NPC extends Mobile {
     private static sameLocation(a: Location | null | undefined, b: Location | null | undefined): boolean {
         if (a == null && b == null) {
@@ -134,7 +141,7 @@ export class NPC extends Mobile {
     private movementCoordinator: NPCMovementCoordinator = new NPCMovementCoordinator(this);
     private hitpoints: number;
     private maxHitpointsOverride = -1;
-    private combatOverride: { stats?: number[]; maxHit?: number; attackSpeed?: number } | null = null;
+    private combatOverride: NpcCombatOverride | null = null;
     private combatOverrideViews: Map<NpcDefinition, NpcDefinition> | null = null;
     /** Multiplies this NPC's attack and defence rolls (raid scaling); 1 leaves them alone. */
     private rollFactor = 1;
@@ -571,12 +578,16 @@ export class NPC extends Mobile {
     }
 
     /**
-     * Gives this one NPC its own combat stats (NpcDefinition.getStats layout), max hit and/or
-     * attack speed, e.g. a raid scaling its monsters by party; null restores the definition's.
+     * Gives this NPC its own combat values. An omitted weakness inherits the definition's;
+     * an explicit null clears it. Passing null restores all combat values from the definition.
      */
-    public setCombatOverride(override: { stats?: number[]; maxHit?: number; attackSpeed?: number } | null): NPC {
+    public setCombatOverride(override: NpcCombatOverride | null): NPC {
         this.combatOverride = override
-            ? { stats: override.stats ? [...override.stats] : undefined, maxHit: override.maxHit, attackSpeed: override.attackSpeed }
+            ? {
+                ...override,
+                stats: override.stats ? [...override.stats] : undefined,
+                elementalWeakness: override.elementalWeakness ? { ...override.elementalWeakness } : override.elementalWeakness,
+            }
             : null;
         this.combatOverrideViews = null;
         return this;
@@ -587,11 +598,14 @@ export class NPC extends Mobile {
         if (!this.combatOverride || !definition) return definition;
         let view = this.combatOverrideViews?.get(definition);
         if (!view) {
-            const { stats, maxHit, attackSpeed } = this.combatOverride;
+            const { stats, maxHit, attackSpeed, elementalWeakness } = this.combatOverride;
             view = Object.create(definition) as NpcDefinition;
             if (stats) view.getStats = () => stats;
             if (maxHit != null) view.getMaxHit = () => maxHit;
             if (attackSpeed != null) view.getAttackSpeed = () => attackSpeed;
+            if (elementalWeakness !== undefined) {
+                view.getElementalWeakness = () => elementalWeakness ? { ...elementalWeakness } : null;
+            }
             (this.combatOverrideViews ??= new Map()).set(definition, view);
         }
         return view;
