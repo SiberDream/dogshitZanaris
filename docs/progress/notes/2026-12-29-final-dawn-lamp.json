@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-29, branch fix/final-dawn-antique-lamp: Rubbing a Final Dawn antique lamp opens the XP picker and grants 55,000 base XP in one combat skill of level 40 or higher, including Prayer, as documented by the OSRS Wiki Antique lamp (The Final Dawn) page. The lamp is consumed only when XP is awarded. The Final Dawn quest test verifies an existing lamp, invalid choices, and a single successful confirmation. A rendered client and reclaiming a destroyed lamp remain unverified. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/TheFinalDawn.Quest.js", "server/tests/final-dawn-queen-place.test.cjs"]
+}

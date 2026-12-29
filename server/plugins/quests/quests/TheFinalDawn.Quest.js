@@ -368,6 +368,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const KEYSTONE_FRAGMENT_ITEM = ItemIdentifiers.KEYSTONE_FRAGMENT; // 30961
   const ARKAN_BLADE_ITEM = ItemIdentifiers.ARKAN_BLADE; // 30955
   const ANTIQUE_LAMP_ITEM = ItemIdentifiers.ANTIQUE_LAMP_37; // 30960
+  const LAMP_XP = 55000;
+  const LAMP_MIN_LEVEL = 40;
+  const LAMP_SKILLS = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS, Skill.RANGED, Skill.MAGIC, Skill.PRAYER];
   const SANDY_COIN_PURSE_ITEM = ItemIdentifiers.SANDY_COIN_PURSE; // 30943
   const COIN_PURSE_ITEM = ItemIdentifiers.COIN_PURSE; // 30941
   const EMPTY_COIN_PURSE_ITEM = ItemIdentifiers.EMPTY_COIN_PURSE; // 30942
@@ -4301,6 +4304,28 @@ module.exports = function registerTheFinalDawnQuest(api) {
     player.getInventory().adds(ANTIQUE_LAMP_ITEM, 1);
   }
 
+  function rubLamp({ player, itemId, item, slot }) {
+    if (itemId !== ANTIQUE_LAMP_ITEM || !quest.isComplete(player)) return false;
+    const inventory = player.getInventory();
+    if (!item || inventory.get(slot) !== item) return false;
+    api.emitCustomEvent("xpreward:open", {
+      player,
+      minLevel: LAMP_MIN_LEVEL,
+      skills: LAMP_SKILLS,
+      onConfirm: (skill, name) => {
+        if (inventory.get(slot) !== item) return null;
+        const skills = player.getSkillManager();
+        const before = skills.getExperience(skill);
+        skills.addExperience(skill, LAMP_XP);
+        const awarded = skills.getExperience(skill) - before;
+        if (awarded <= 0) return null;
+        inventory.deleteAtSlot(slot, 1);
+        return `You have been awarded ${awarded.toLocaleString("en-US")} ${name} XP!`;
+      },
+    });
+    return true;
+  }
+
   api.persistAttribute(BITS_ATTRIBUTE);
   api.persistAttribute(SUN_ATTRIBUTE);
   api.persistAttribute(MOON_ATTRIBUTE);
@@ -4359,6 +4384,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onItemAction("Coin purse", { Open: emptyCoinPurse, Empty: emptyCoinPurse });
   api.onItemAction("Emissary scroll", { Read: readEmissaryScroll });
   api.onItemAction("Stone tablet", { Read: readMokhaiotlTablet });
+  api.onItemAction("Antique lamp", { Rub: rubLamp });
   api.onObjectInteraction(handleObject);
   api.onObjectInteraction(handleGlowingSymbol);
   const CamTorumArrival = require("../finaldawn/CamTorumArrival.TheFinalDawn")(api, {

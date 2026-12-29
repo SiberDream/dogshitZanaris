@@ -292,3 +292,42 @@ test("the journal names the place where she is", (t) => {
   assert.match(journal(26), /Queen Zyanyi.*gate of Cam Torum/);
   assert.match(journal(27), /Queen Zyanyi.*gate of Cam Torum/);
 });
+
+test("an existing Final Dawn lamp opens the combat XP picker and is spent only on a valid confirmation", (t) => {
+  const { player } = actor(t, 68, [1680, 3172, 0]);
+  const { CacheDefinitions, Item, ItemIdentifiers, Skill, GameConstants } = h.core;
+  const inventory = player.getInventory();
+  const skills = player.getSkillManager();
+  const itemId = ItemIdentifiers.ANTIQUE_LAMP_37;
+  const sender = player.getPacketSender();
+  const opened = t.mock.method(sender, "sendInterface", () => sender);
+  const clickType = CacheDefinitions.getItem(itemId).inventoryActions.indexOf("Rub") + 1;
+  assert.ok(clickType > 0);
+
+  inventory.add(new Item(itemId, 1), false);
+  const slot = inventory.getSlotForItemId(itemId);
+  const item = inventory.get(slot);
+  skills.setMaxLevels(Skill.PRAYER, 39, false);
+  skills.setMaxLevels(Skill.COOKING, 99, false);
+  const confirm = (skill) => {
+    const slotEntry = [...CacheDefinitions.getEnumValues(681)].find(([, stat]) => stat === skill.getClientId());
+    assert.ok(slotEntry);
+    h.PM.emitInterfaceActionClick({
+      player, buttonId: 240 << 16, action: slotEntry[0] - 1, handled: false,
+    });
+  };
+
+  h.PM.emitItemAction({ player, itemId, slot, item, option: "Rub", clickType, handled: false });
+  assert.ok(opened.mock.calls.some(({ arguments: args }) => args[0] === 240));
+  confirm(Skill.COOKING);
+  confirm(Skill.PRAYER);
+  assert.equal(inventory.get(slot), item, "an ineligible skill leaves the lamp in place");
+
+  skills.setMaxLevels(Skill.PRAYER, 40, false);
+  const before = skills.getExperience(Skill.PRAYER);
+  confirm(Skill.PRAYER);
+  assert.equal(inventory.getAmount(itemId), 0);
+  assert.equal(skills.getExperience(Skill.PRAYER) - before, 55000 * GameConstants.EXPERIENCE_MULTIPLIER);
+  confirm(Skill.PRAYER);
+  assert.equal(skills.getExperience(Skill.PRAYER) - before, 55000 * GameConstants.EXPERIENCE_MULTIPLIER);
+});
