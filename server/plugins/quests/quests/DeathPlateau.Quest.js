@@ -431,6 +431,27 @@ module.exports = function registerDeathPlateauQuest(api) {
     if (ARCHER_NPC_IDS.has(npcId)) {
       return "finding-the-combination-talking-to-archer-upstairs-in-the-equipment-room";
     }
+    // After the quest Breoca and Ceolburg give their relieved random talks instead of the troll-panic set
+    // (Transcript:Breoca / Transcript:Ceolburg, "standard-dialogue-after-completing-death-plateau").
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.BREOCA) {
+      return { page: "Breoca", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.CEOLBURG) {
+      return { page: "Ceolburg", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    // The other Burthorpe townsfolk have the same relieved random set after the quest.
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.HILD_2) {
+      return { page: "Hild", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.HYGD) {
+      return { page: "Hygd", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.OCGA) {
+      return { page: "Ocga", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.PENDA) {
+      return { page: "Penda", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
     return null;
   }
 

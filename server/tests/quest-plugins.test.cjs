@@ -5017,6 +5017,19 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(inventory.contains(I.ANCIENT_SHIELD), false);
   object({ player, definition: { getName: () => 'Crate' }, location: { x: 2439, y: 7378, z: 0 }, handled: false });
   assert.equal(inventory.contains(I.ANCIENT_SHIELD), true, 'the captured crate supplies the ancient shield after the symbol is found');
+  // Before assembly, while the mount is still empty: the bare shield gets live's near-fit
+  // mesbox (rsprox 4288 ticks 13914, 13921) and stays in the bag.
+  const bareShield = handlers.itemOnObject.find((handler) => handler.name === 'handleBareShieldOnMount');
+  assert.ok(bareShield, 'a bare-shield-on-mount handler is registered');
+  const bareEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(bareEvent);
+  assert.equal(bareEvent.handled, true);
+  assert.equal(boxes.at(-1),
+    "You try to place the shield on the mount. It almost fits, bit it doesn't quite sit in place properly.");
+  assert.equal(inventory.contains(I.ANCIENT_SHIELD), true, 'the bare shield is not consumed');
+  const awayEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2439, y: 7378, z: 0 }, handled: false };
+  bareShield(awayEvent);
+  assert.equal(awayEvent.handled, false, 'the bare shield on another object is unaffected');
   handlers.itemOnItem.find((handler) => handler.name === 'handleAncientShieldAssembly')({
     player, usedItemId: I.ANCIENT_SYMBOL, usedWithItemId: I.ANCIENT_SHIELD, handled: false,
   });
@@ -5035,6 +5048,13 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(prompts.at(-1).title, 'Search the compartment?');
   prompts.at(-1).pairs[1]();
   assert.equal(inventory.contains(I.SOLID_KEY), true, 'searching the mounted shield yields the solid key');
+
+  // With the shield mounted, the bare shield no longer gets the empty-mount line.
+  const boxesBefore = boxes.length;
+  const occupiedEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(occupiedEvent);
+  assert.equal(occupiedEvent.handled, false, 'an occupied mount does not claim the bare shield');
+  assert.equal(boxes.length, boxesBefore, 'no near-fit mesbox on an occupied mount');
 });
 
 test('Blood Moon Castle supplies the tinderbox, gated explosive barrel, and first emblem in their rooms', () => {
@@ -5254,6 +5274,8 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
   assert.equal(boss.flags['combat:no-retaliate'], true, 'early player hits cannot retarget Lowerniel from Vanescula');
   assert.equal(boss.scriptedMovement, undefined,
     'First Blood leaves Lowerniel on the normal NPC combat path instead of pausing scripted movement each tick');
+  const random = Math.random;
+  Math.random = () => 0; // every attack is the spear combo
   try {
     worldCycle = 102;
     area.process(boss);
@@ -5300,7 +5322,7 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
     for (let i = 0; i < 12; i++) { worldCycle++; area.process(boss); }
     assert.equal(graphics.length, graphicsBefore, 'safe sparkles disappear once Lowerniel passes 2,900 HP');
     assert.equal(messages.length, messagesBefore, 'the fight sends no game message');
-  } finally { api.core.World.getProcessCycle = originalCycle; }
+  } finally { api.core.World.getProcessCycle = originalCycle; Math.random = random; }
 });
 
 test('Blood Moon post-breach chapter restores actors and follows the captured native 124–136 handoff', () => {
@@ -9844,7 +9866,9 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
         setNpcTransformationId(value) { this.transformedTo = value; }, setMaxHitpoints(value) { this.maxHp = value; },
         setHitpoints(value) { this.hp = value; }, getHitpoints() { return this.hp; }, getMaxHitpoints() { return this.maxHp; },
         getOwner() { return this.owner; }, getArea() { return this.area; }, getLocation() { return this.location; },
-        setScriptedMovement(value) { this.scriptedMovement = value; }, getCombat() { return {
+        setScriptedMovement(value) { this.scriptedMovement = value; },
+        getMovementQueue() { return this.movementQueue ??= { blocked: false, setBlockMovement(value) { this.blocked = value === true; } }; },
+        getCombat() { return {
           attack: target => { this.combatTarget = target; },
           getTarget: () => this.combatTarget ?? null,
           setAttackDelay: ticks => { this.attackDelay = ticks; (this.attackDelayCalls ??= []).push(ticks); },
@@ -10039,6 +10063,8 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
     assert.equal(ketlaCombat.hits(current, p).length, 1, 'Ketla keeps her second normal ranged auto');
     const clones = queue.filter(npc => npc.id === 12330 && npc.owner === p);
     assert.ok(clones.length === 4 || clones.length === 5, 'Ketla summons four or five one-hit shadow clones');
+    assert.ok(clones.every(clone => clone.getMovementQueue().blocked === true),
+      'Ketla clones hold their cover tiles instead of chasing the player off the line');
     assert.equal(current.__dt2KetlaBatch.postCloneAutos, 0);
     assert.equal(current.__dt2KetlaCharge, undefined, 'the charge does not begin immediately when clones spawn');
     const cloneProvider = combatProviders.find(provider => provider.ids === 12330)?.method;
@@ -13476,14 +13502,18 @@ test('Rescued Silif acknowledges the rescue before quest completion', () => {
 
 
 test('Silif’s unlocked cell visibly opens and leaves a walkable exit', () => {
- const {api,handlers,player}=movarioFixture(),changed=[];let progress=490;
- api.core={...api.core,ObjectManager:{deregister:(o)=>changed.push(['remove',o.getId()]),register:o=>changed.push(['add',o.getId(),o.getLocation().getX(),o.getLocation().getY(),o.getFace()])}};
+ const {api,handlers,player}=movarioFixture(),changed=[],tasks=[];let progress=490;
+ player.getLocation=()=>new api.core.Location(4131,4791,2);
+ let crossing=null;player.getForceMovement=()=>crossing;player.setForceMovement=move=>crossing=move;
+ player.getCombat=()=>({reset(){}});player.getMovementQueue=()=>({reset(){}});
+ api.core={...api.core,TaskManager:{submit:t=>tasks.push(t)},ObjectManager:{deregister:(o)=>changed.push(['remove',o.getId()]),register:o=>changed.push(['add',o.getId(),o.getLocation().getX(),o.getLocation().getY(),o.getFace()])}};
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress,advance:(p,n)=>progress=Math.max(progress,n)});
  const open=handlers.objects.find(h=>h.name==='Gate').options.Open;
  const object=new api.core.GameObject(53443,new api.core.Location(4132,4791,2),0,0,null);
  assert.equal(open({player,objectId:53443,object}),true);assert.equal(progress,520);
- assert.deepEqual(changed,[['remove',53443],['add',53444,4131,4791,1]]);
- assert.equal(player.position,null,'opening the gate leaves movement to the player');
+ assert.deepEqual(changed,[['remove',53443],['add',38848,4132,4791,0],['add',53444,4131,4791,1]]);
+ assert.equal(player.position,null,'the opener on the tile beside the gate is stepped across, not teleported');
+ assert.equal(crossing.getEnd().getX(),1,'one tile east, into the cell');assert.equal(tasks.length,2,'the step across and the close');
 });
 
 
@@ -15689,10 +15719,12 @@ test('Blood Moon prayer at either real Castle Drakan shrine unlocks its cache tr
   ['quest.the_blood_moon_rises.stage',30],
   ['quest.the_blood_moon_rises.slepe-story',{refineryComplete:true}],
   ['the-blood-moon-rises:refinery-progress',{started:true,phase:'escaped',killed:[0,1,2,3,4]}],
- ]),bits=new Map();const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v)}),sendMessage(){}};
+ ]),bits=new Map(),boxes=[],sounds=[];const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v),sendSound:(id,v,d)=>sounds.push([id,v,d])}),getDialogueManager:()=>bmrBoxes(text=>boxes.push(text)),sendMessage(){}};
  const pray=handlers.objects.find(handler=>{const event={player,objectId:61225,definition:{id:61226,getName:()=>'Shrine'},location:{x:3168,y:7707,z:0},option:'Pray-to',handled:false};return handler(event)===true;});
  assert.ok(pray,'the active stage claims the cache Shrine/Pray-to action');
  assert.equal(attrs.get('quest.the_blood_moon_rises.castle-shrine-prayed'),true);assert.equal(bits.get(15470),1);
+ assert.deepEqual(boxes,["You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here."],'the recorded mesbox text');
+ assert.deepEqual(sounds,[[2655,1,0]],'synth 2655 with the box (Blood_moon_rises_p1 t3303)');
  bits.clear();handlers.playerLogin.find(login=>login.name==='syncCastleShrine')({player});assert.equal(bits.get(15470),1,'the prayer unlock is restored after relog');
  const blocked={player,objectId:61225,definition:{id:61226,getName:()=>'Shrine'},location:{x:3168,y:7707,z:0},option:'Pray-to',handled:false};
  attrs.set('quest.the_blood_moon_rises.stage',20);assert.equal(handlers.objects.some(handler=>handler(blocked)===true),false,'the unrelated hideout chapter cannot claim a shrine click');
@@ -18921,14 +18953,14 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
 
 test('DT2 shared NPC hooks fall through outside their own chapter and cannot spawn another chapter boss', () => {
   const { api, handlers } = mockApi(), runtime = require('../plugins/quests/QuestRuntime');
-  const original = runtime.startTranscript;
-  runtime.startTranscript = () => { throw Error('wrong chapter dialogue'); };
+  const original = runtime.startTranscript, played = [];
+  runtime.startTranscript = (_api, _p, _npcId, _page, variant) => { played.push(variant); return true; };
   try {
     require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
     const quest = runtime.getRegisteredQuests().at(-1), attrs = new Map();
     const player = { getAttribute:key=>attrs.get(key), setAttribute:(key,value)=>attrs.set(key,value), getPacketSender:()=>new Proxy({}, {get:()=>()=>{}}) };
     const ids = api.core.NpcIdentifiers;
-    for (const stage of [0, 1, 6, 12]) {
+    for (const stage of [0, 1, 6]) {
       quest.setStage(player,stage);
       for (const name of ['Elissa','Barus','Kasonde','Ramarno','Prescott','Wizard Persten','Captain Malleta','Ketla','Catalytic Guardian'])
         assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:ids[name.toUpperCase().replaceAll(' ','_')]}),false,name+' retains its normal dialogue');
@@ -18938,6 +18970,14 @@ test('DT2 shared NPC hooks fall through outside their own chapter and cannot spa
     attrs.set('desert-treasure-ii:medallions-placed', 14);
     for (const [name,id] of [['Wizard Persten',ids.WIZARD_PERSTEN_5],['Captain Malleta',ids.CAPTAIN_MALLETA],['Ketla',ids.KETLA]])
       assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:id}),false,'unrelated NPCs cannot trigger Vardorvis');
+    assert.deepEqual(played,[],'no dialogue plays outside the chapter');
+    // After completion Malleta plays her post-quest variant instead of falling through;
+    // the other NPCs still fall through at completion.
+    quest.setStage(player,quest.completionValue);
+    assert.equal(handlers.npcInteractions.get('Captain Malleta')['Talk-to']({player,npcId:ids.CAPTAIN_MALLETA}),true);
+    assert.deepEqual(played,['standard-dialogue-after-completing-desert-treasure-ii']);
+    for (const name of ['Elissa','Barus','Kasonde','Ramarno','Prescott','Wizard Persten','Ketla','Catalytic Guardian'])
+      assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:ids[name.toUpperCase().replaceAll(' ','_')]}),false,name+' retains its normal dialogue at completion');
   } finally { runtime.startTranscript = original; }
 });
 
@@ -23552,6 +23592,14 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
       if (prop === 'onNpcsInteraction') return (names, actions) => {
         for (const name of names) if (actions?.['Talk-to']) interactions.push({ name, action: actions['Talk-to'] });
       };
+      // Forgettable Tale plays its own people's talks through NpcDialogues, for their cancel.
+      if (prop === 'emitCustomEvent') return (name, event) => {
+        if (name === 'npc-dialogue:start') {
+          started.push({ npcId: event.npcId, page: event.variant.page, variant: event.variant.variant });
+          event.handled = true;
+        }
+        return target[prop]?.(name, event);
+      };
       return target[prop];
     },
   });
@@ -23573,6 +23621,8 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({ getAmount: () => 0 }),
+    getLocation: () => ({ clone() { return this; }, equals: () => true }),
+    getDialogueManager: () => ({ getOwner: () => undefined }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
   const talk = (npcId, name) => {

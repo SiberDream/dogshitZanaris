@@ -17,6 +17,7 @@ import { Graphic } from "../../game/model/Graphic";
 import type { Animation } from "../../game/model/Animation";
 import type { NPC } from "../../game/entity/impl/npc/NPC";
 import { World } from "../../game/World";
+import { MultiChatboxPrompt } from "../../game/model/menu/MultiChatboxPrompt";
 import { DonatorRights } from "../../game/model/rights/DonatorRights";
 import { InterfaceLayoutRegistry } from "../../game/definition/InterfaceLayoutDefinition";
 import { Misc } from "../../util/Misc";
@@ -237,6 +238,12 @@ export class PacketSender {
   private afterInterfaceRemovalCallbacks: Array<() => void> = [];
   /** A main modal that live marks busy (varbit 12393) is open; cleared with the interface. */
   private busyModal = false;
+  private busyWrites = 0;
+
+  /** A second action can take busy by writing 1 while it is already 1. */
+  getBusyWrites(): number {
+    return this.busyWrites;
+  }
   private busyModalHeld = false;
   private chatboxUnclamped = false;
   private chatboxOwner: object | undefined;
@@ -385,6 +392,12 @@ export class PacketSender {
   }
 
   sendConfig(id: number, state: number): this {
+    // A full write also replaces busy, even when its bit doesn't change.
+    try {
+      if (CacheDefinitions.getVarbit(12393)?.baseVar === id) this.busyWrites++;
+    } catch {
+      // A partial cache may lack busy. Still send the requested varp.
+    }
     this.varps.set(id, state | 0);
     this.player.getSession().sendClientPacket(encodeVarp(id, state));
     return this;
@@ -1008,8 +1021,16 @@ export class PacketSender {
   }
 
   /** Close this owner's chatbox without removing an unrelated main modal. */
-  public closeChatboxFor(owner: object): boolean {
+  public closeChatboxFor(owner: object, mount?: SubInterfaceMount): boolean {
     if (this.chatboxGroupId < 0 || this.chatboxOwner !== owner) return false;
+    // A make menu can occupy the same target without replacing the logical chatbox.
+    if (mount && this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID) !== mount) {
+      const group = this.chatboxGroupId;
+      this.chatboxGroupId = -1;
+      this.chatboxOwner = undefined;
+      this.emitInterfaceClosed(group);
+      return true;
+    }
     this.closeCurrentChatbox(this.player.getDialogueManager?.()?.getOwner?.() === owner);
     return true;
   }
@@ -1035,6 +1056,26 @@ export class PacketSender {
    */
   public closeChatForPlayerAction(): this {
     if (this.chatboxGroupId >= 0) this.closeInterface(this.chatboxGroupId);
+    return this;
+  }
+
+  /**
+   * A question still waiting for its answer (an option menu, a make-X menu) ends when the player is
+   * moved: live sends trigger_ondialogabort and if_closesub on the tick of the move (rsprox 237/01149
+   * tick 10898, 235/03897 tick 78, 234/03276 tick 6520). A line of a talk stays: a scene moves the player under it.
+   */
+  public closeChatboxQuestion(): this {
+    if (this.chatboxGroupId >= 0) {
+      // A newer line can cover a make menu without clearing the pending selection.
+      if (this.player.getCreationMenu?.()) this.player.setCreationMenu(null);
+      if (!MultiChatboxPrompt.getPending(this.player) && !this.player.getDialogueManager?.()?.isAwaitingAnswer?.()) return this;
+      this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+      return this.closeCurrentChatbox();
+    }
+    if (this.player.getCreationMenu?.()) {
+      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) return this.closeCreationMenu();
+      this.player.setCreationMenu?.(null);
+    }
     return this;
   }
 
@@ -1491,6 +1532,10 @@ export class PacketSender {
   // legacy opcode via PlayerSession.write(), which is an unported no-op stub, so the menu
   // never reached the client at all.
   sendCreationMenu(menu: any): this {
+    if (this.player.getDialogueManager?.()?.refusesQuestion?.()) {
+      this.player.getDialogueManager().reset();
+      return this.sendInterfaceRemoval();
+    }
     if (
       !menu ||
       typeof menu.getItems !== "function" ||
@@ -1648,6 +1693,7 @@ export class PacketSender {
   }
 
   sendVarbit(id: number, value: number): this {
+    if (id === 12393) this.busyWrites++;
     const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(id);
     let mask = BIT_MASKS[endBit - startBit];
     // Match the client's varbit range handling and shared backing varp.
