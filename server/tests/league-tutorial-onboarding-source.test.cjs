@@ -7,6 +7,7 @@ const { test } = require('node:test');
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const data = JSON.parse(read('plugins/modes/data/league-tutorial.json'));
+const leagueData = JSON.parse(read('plugins/modes/data/leagues.json'));
 const tutorial = read('plugins/modes/league/Tutorial.LeagueMode.js');
 // Extract the actual listener declarations/registration, without evaluating require().
 const listeners = tutorial.slice(tutorial.indexOf('const STAGE_ATTRIBUTE'));
@@ -57,6 +58,7 @@ function harness(options = {}) {
     onPlayerLogout() {}, onInterfaceActionButton() {},
   };
   const Common = {
+    data: leagueData,
     api: { emitCustomEvent: emit },
     leagueOf: player => player?.getProfile() === 'league' ? player.type : null,
     later: (_p, _ticks, fn) => tasks.push(fn),
@@ -127,7 +129,7 @@ for (const late of [false, true]) test(`explicit skip ${late ? 'after' : 'before
   h.login(); if (late) { h.flush(); assert.equal(h.p.main, 677); }
   h.skip(); h.flush();
   assert.equal(h.attributes.get('league:tutorial-stage'), 12);
-  assert.equal(h.sender.varbits.get(10037), 12);
+  assert.equal(h.sender.varbits.get(10037), 14);
   assert.equal(h.sender.varbits.get(4084), 0);
   assert.equal(h.p.main, -1); assert.equal(h.sender.subInterfaceTargets.size, 0);
   if (late) assert.equal(h.sender.varbits.get(10690), 0);
@@ -160,7 +162,7 @@ for (const type of [2, 4, 5, 6]) test(`uses source flow final for league ${type}
 test('stage0 without owned login state changes only domain stage, not arbitrary UI/settings', () => {
   const h = initial(); h.sender.sendInterface(999); h.skip();
   assert.equal(h.p.main, 999); assert.equal(h.closed.length, 0);
-  assert.deepEqual([...h.sender.varbits], [[10037, 12]]);
+  assert.deepEqual([...h.sender.varbits], [[10037, 14]]);
   assert.ok(!h.events.includes('settings:restore-data-orbs'));
 });
 for (const sameGroup of [false, true]) test(`replacement before skip preserved (same group ${sameGroup})`, () => {

@@ -9,7 +9,7 @@
  * (ScreenHighlight). It can always be finished: a section whose screen never opens is skipped, a
  * relic or area chosen before its page counts, and a page or screen closed mid-way comes back.
  *
- *   api.emitCustomEvent("league:tutorial-stage", { player })  -> stage (league_tutorial_completed)
+ *   api.emitCustomEvent("league:tutorial-stage", { player })  -> { stage, complete }
  */
 const Common = require("./Common.LeagueMode");
 const data = require("../data/league-tutorial.json");
@@ -161,7 +161,7 @@ function skipInitialOnboarding({ player }) {
   initialPresentation.delete(player);
   player.setAttribute(STAGE_ATTRIBUTE, flow.final);
   const sender = player.getPacketSender();
-  sender.sendVarbit(data.varbits.stage, flow.final);
+  sender.sendVarbit(data.varbits.stage, Common.data.tutorialCompletedValue);
   if (!initial) return;
   // Snapshot before cleanup: callbacks may replace even the same group at the same target.
   const owned = initial.mounts.slice();
@@ -410,7 +410,7 @@ function pageButton({ player, buttonId }) {
 function finish(player, flow) {
   player.setAttribute(STAGE_ATTRIBUTE, flow.final);
   const sender = player.getPacketSender();
-  sender.sendVarbit(data.varbits.stage, flow.final);
+  sender.sendVarbit(data.varbits.stage, Common.data.tutorialCompletedValue);
   sender.sendVarbit(data.varbits.orbsDisabled, 0);
   // The login left the orbs closed while it ran; they open again (or stay hidden by the player's setting).
   Common.api.emitCustomEvent("settings:restore-data-orbs", { player });
@@ -481,14 +481,15 @@ function joined({ player, league }) {
 }
 
 /**
- * `league:tutorial-stage` { player } -> stage: where a tutorial in progress resumes; the league's
- * finished value (12, Leagues VI's 14) once it is over or for a character from before it.
+ * `league:tutorial-stage` { player } -> { stage, complete }: where an active tutorial resumes,
+ * or the cache's completed value (including characters made before the tutorial).
  */
 function answerStage(query) {
-  const flow = query?.player ? flowOf(Common.leagueOf(query.player)) : null;
-  if (!flow) return;
+  if (!query?.player) return;
+  const flow = flowOf(Common.leagueOf(query.player));
   const stage = activeStage(query.player);
-  query.stage = stage === null ? flow.final : resumeStage(flow, stage);
+  query.complete = stage === null;
+  query.stage = query.complete ? Common.data.tutorialCompletedValue : resumeStage(flow, stage);
 }
 
 /** Opens the current page once nothing else is up (the welcome screen, the display name screen, the character design). */

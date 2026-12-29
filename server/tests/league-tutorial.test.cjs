@@ -317,7 +317,7 @@ test("a new Raging Echoes character runs the whole tutorial as recorded", async 
   // End Tutorial (button_1).
   assert.equal(click(league, uid(MAIN, 8)), true);
   assert.equal(league.getAttribute("league:tutorial-stage"), 12);
-  assert.equal(league.sent.varbits.get(STAGE), 12);
+  assert.equal(league.sent.varbits.get(STAGE), 14, "the current client enables area teleports");
   assert.equal(league.sent.varbits.get(4084), 0, "orbs back");
   assert.equal(league.sent.varbits.get(10690), 0, "chatoverlay_allowmesoverlap back");
   assert.equal(points(league), 20, "Complete the Leagues Tutorial, 10 more");
@@ -328,7 +328,7 @@ test("a new Raging Echoes character runs the whole tutorial as recorded", async 
   assert.equal(click(league, uid(MAIN, 8)), false, "the buttons do nothing once it is over");
 
   const back = character("rookie", { isNewAccount: false, stage: 12 });
-  assert.equal(back.sent.varbits.get(STAGE), 12, "finished: the journal's value at every login");
+  assert.equal(back.sent.varbits.get(STAGE), 14, "the current client sees a finished legacy save");
   await tick();
   assert.equal(back.open.has(MAIN), false);
 });
@@ -430,7 +430,7 @@ test("a tutorial in progress resumes at its page; a finished or older character 
   assertPage(midway, 5);
   const veteran = character("veteran", { isNewAccount: false, joined: true });
   assert.equal(veteran.getAttribute("league:tutorial-stage"), undefined);
-  assert.equal(veteran.sent.varbits.get(STAGE), 12, "no stage: finished, as every Raging Echoes capture's login shows");
+  assert.equal(veteran.sent.varbits.get(STAGE), 14, "no saved stage counts as finished");
   assert.equal(veteran.sent.varbits.has(4084), false);
   const pactsVeteran = character("pacts-veteran", { league: 6, isNewAccount: false, joined: true });
   assert.equal(pactsVeteran.sent.varbits.get(STAGE), 14, "Leagues VI's finished value (243 logins sent 14)");
@@ -438,7 +438,7 @@ test("a tutorial in progress resumes at its page; a finished or older character 
   assert.equal(pactsDone.sent.varbits.get(STAGE), 14, "a finished Leagues VI character relogs at 14");
   const twisted = character("twisted-new", { league: 1 });
   assert.equal(twisted.getAttribute("league:tutorial-stage"), undefined, "Twisted's struct has no tutorial");
-  assert.equal(twisted.sent.varbits.get(STAGE), 12);
+  assert.equal(twisted.sent.varbits.get(STAGE), 14);
   const main = character("main-new", { profile: "main" });
   assert.equal(main.sent.varbits.has(STAGE), false, "a main character has no league tutorial");
 });
@@ -689,7 +689,7 @@ test("explicit Agent onboarding skip ends only the initial league tutorial witho
     const unlocked = league.getAttribute("league:areas");
     emit("account:skip-onboarding", { player: league });
     assert.equal(league.getAttribute("league:tutorial-stage"), 12);
-    assert.equal(league.sent.varbits.get(STAGE), 12);
+    assert.equal(league.sent.varbits.get(STAGE), 14);
     assert.equal(points(league), before, "skipping earns no tutorial task");
     assert.equal(league.getAttribute("league:areas"), unlocked);
     assert.equal(league.getInterfaceId(), -1);

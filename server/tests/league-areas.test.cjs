@@ -863,7 +863,9 @@ test("the details' Teleport casts to an unlocked area's hub (the cache's coord),
       }
     });
   };
-  const league = character("traveller");
+  worldLeague = 9;
+  const league = character("traveller", "league-x");
+  worldLeague = 4;
   cleanup(league);
   league.setRegistered(true);
   openAreas(league);
@@ -871,6 +873,13 @@ test("the details' Teleport casts to an unlocked area's hub (the cache's coord),
   assert.equal(hooks[`button:${uid(AREAS, 84)}`]({ player: league }), false, "locked: nothing happens");
   viewArea(league, KARAMJA);
   const start = league.getLocation().clone();
+  assert.equal(hooks[`button:${uid(AREAS, 84)}`]({ player: league }), false, "tutorial in progress: no cast");
+  assert.equal(league.sent.removals, 0, "the modal stays open");
+  league.setAttribute("league:tutorial-stage", 12);
+  hooks.onPlayerLogin({ player: league, username: "traveller", isNewAccount: false, profile: "league-x" });
+  assert.equal(league.sent.varbits.get(10037), 14, "saved League X completion enables the native button");
+  openAreas(league);
+  viewArea(league, KARAMJA);
   assert.equal(hooks[`button:${uid(AREAS, 84)}`]({ player: league }), true);
   assert.equal(league.sent.removals, 1, "the modal closes");
   for (let tick = 0; tick < 26; tick++) core.TaskManager.process();
@@ -892,6 +901,7 @@ test("the details' Teleport casts to an unlocked area's hub (the cache's coord),
   const echoes = character("echoestraveller");
   cleanup(echoes);
   worldLeague = 4;
+  echoes.setAttribute("league:tutorial-stage", 12);
   echoes.setRegistered(true);
   const xyz = location => location === null ? null : [location.getX(), location.getY(), location.getZ()];
   const areaCommon = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
@@ -1040,6 +1050,7 @@ test("Demonic Pacts: Varlamore to start, Misthalin shut but Zanaris and the Abys
   hooks.onPlayerLogin({ player: pacts, username: "pactsareas", isNewAccount: false, profile: "league" });
   assert.deepEqual(ours("league:complete-quests").slice(2).map((payload) => payload.quests[0]), ["Perilous Moons", "Shilo Village"], "a character saved before it existed gets its areas' content at login");
 
+  pacts.setAttribute("league:tutorial-stage", 14);
   pacts.setRegistered(true);
   openAreas(pacts);
   viewArea(pacts, KARAMJA);

@@ -29,7 +29,8 @@
     "label": "LEAGUE WORLD",
     "flags": 1073741824
   },
-  "tutorialCompletedValue": 12,
+  "_tutorialCompletedValue": "Revision 243 scripts 3719 and 2449 require 14 to enable area teleports. Older tutorial flows still persist their own final stage.",
+  "tutorialCompletedValue": 14,
   "ironmanMode": "ironman",
   "journal": {
     "_comment": "The side journal's Leagues tab (side_journal 629:34) mounts the league side panel (656) in the journal's content container (629:43), as the other tabs do on this client; live mounted it in its own tab slot. Script 3226 fills the panel's points bar (656:23) after every award, as captured.",

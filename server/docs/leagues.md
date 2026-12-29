@@ -202,7 +202,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:statistics` | `{ player } -> { counters }` (the summary's rows by name) | LeagueMode (Statistics) |
 | `league:joined` | `{ player, league }` the first time a character joins its league | LeagueMode (Tutorial) listens |
 | `league:area-unlocked` | `{ player, league, area, slot, lines }` when an area is unlocked; chat lines pushed to `lines` are sent just before the area's own | Area unlocks (#1352) emits; Tutorial and the area items listen |
-| `league:tutorial-stage` | `{ player } -> { stage }` (league_tutorial_completed while a tutorial runs) | LeagueMode (Tutorial) |
+| `league:tutorial-stage` | `{ player } -> { stage, complete }` (client stage and whether the tutorial is finished) | LeagueMode (Tutorial) |
 | `screen-highlight:show` / `:close` / `:finished` | a walkthrough in an interface (see Tutorial) | ScreenHighlight |
 | `interface:opened` | `{ player, groupId, targetUid, type }` whenever a group is mounted (core, PacketSender) | Tutorial listens |
 | `welcome-screen:shown` | `{ player }` when the welcome screen is up | Tutorial, Welcome listen |
@@ -349,7 +349,7 @@ From the rsprox Leagues V recordings (osrs-captures 227/00070 and 227/00075; the
 same for every league):
 
 - Login: varbits `league_account` 10031 = 1, `league_type` 10032, `league_tutorial_completed`
-  10037 = 12, `league_total_tasks_completed` 10046, `league_rank_notification` 17299 (the ranks
+  10037 = 14 on completion for the revision 243 area teleport check (scripts 3719 and 2449), `league_total_tasks_completed` 10046, `league_rank_notification` 17299 (the ranks
   reached), `current_runeday` 9535 (whole days since 27 February 2002: live sends it with the
   journal tabs and the Info panel's script reads it); varps `league_points_completed` 2614,
   `league_points_claimed` 2615, `league_points_previous` 2807, the summary's tracking varps

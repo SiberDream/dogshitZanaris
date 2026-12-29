@@ -86,6 +86,9 @@ function teleportClicked({ player }) {
   const area = Common.area(viewing.get(player) ?? -1);
   if (type === null || !area) return false;
   if (!Common.unlocked(player).includes(area.id)) return false;
+  const tutorial = { player, complete: true };
+  Common.api.emitCustomEvent("league:tutorial-stage", tutorial);
+  if (!tutorial.complete) return false;
   return Teleport.cast(player, type, area);
 }
 
