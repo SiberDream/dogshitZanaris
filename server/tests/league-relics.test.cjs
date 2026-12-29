@@ -610,6 +610,53 @@ test("a reload restores the picks, and another league never answers for them", (
   assert.equal(main.getAttribute("league:relics"), undefined);
 });
 
+test("leaguerelic resets only the requested League X tier and can claim Clue Compass", () => {
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const player = character("x-reset-tier", "league-x", { login: false });
+  player.setAttribute("league:type", 9);
+  player.setAttribute(Common.RELICS_ATTRIBUTE, { 0: 1, 1: 2, 2: 2, 4: 1 });
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.GLOBETROTTER_PENDANT, 1));
+  hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });
+  givePoints(player, 4000);
+  const command = (...args) => hooks["command:leaguerelic"]({ player, parts: ["leaguerelic", ...args] });
+
+  command("reset");
+  command("reset", "9");
+  assert.deepEqual(Common.chosen(player), { 0: 1, 1: 2, 2: 2, 4: 1 });
+  command("reset", "2");
+  assert.equal(player.sent.varbits.get(Common.data.selectionVarbits[1]), 0);
+  assert.deepEqual(Common.chosen(player), { 0: 1, 2: 2, 4: 1 });
+  assert.match(player.sent.messages.at(-1), /Choose a new Tier 2 relic/);
+  assert.equal(Common.points(player), 4000);
+  assert.ok(player.getInventory().contains(core.ItemIdentifiers.GLOBETROTTER_PENDANT));
+  assert.ok(emitted.some(([name, event]) => name === "persistence:save" && event.player === player && event.reason === "league-relic-reset"));
+
+  openBank(player);
+  command("2", "3");
+  assert.deepEqual(Common.chosen(player), { 0: 1, 1: 3, 2: 2, 4: 1 });
+  assert.ok(player.getInventory().contains(core.ItemIdentifiers.CLUE_COMPASS));
+  command();
+  assert.match(player.sent.messages.at(-1), /T2 Clue Compass/);
+});
+
+test("a tier reset preserves Reloaded's pick unless it belongs to that tier or loses its source", () => {
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  worldLeague = 6;
+  const player = character("reset-reloaded");
+  worldLeague = 4;
+  const command = (...args) => hooks["command:leaguerelic"]({ player, parts: ["leaguerelic", ...args] });
+  const extra = { tier: 1, slot: 2 };
+  player.setAttribute(Common.RELICS_ATTRIBUTE, { 0: 1, 1: 1, 6: 2 });
+  player.setAttribute(Common.RELOADED_ATTRIBUTE, extra);
+  command("reset", "1");
+  assert.deepEqual(player.getAttribute(Common.RELOADED_ATTRIBUTE), extra);
+  command("reset", "2");
+  assert.equal(player.getAttribute(Common.RELOADED_ATTRIBUTE), null);
+  player.setAttribute(Common.RELOADED_ATTRIBUTE, extra);
+  command("reset", "7");
+  assert.equal(player.getAttribute(Common.RELOADED_ATTRIBUTE), null);
+});
+
 test("Demonic Pacts' slots count each tier's relics, as client script 3189 does: tier 7 holds two, so tier 8 is slots 20-22", () => {
   const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
   const { slotToRelic } = require("../plugins/modes/leaguerelics/Interface.LeagueRelics");

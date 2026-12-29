@@ -3445,7 +3445,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 - `::leaguetask <id> [points] [name]` - complete a catalog task by its id, or award an ad-hoc task
   with the points given, through the real award path.
 - `::leaguetasks <search>` - find a league's tasks by name or id, with tier, points and whether done.
-- `::relic [tier 1-8] [slot 1-3]` - list your relics, or choose one through the usual checks.
+- `::leaguerelic [tier 1-8] [slot 1-3]` - list your relics, or choose one through the usual checks.
+- `::leaguerelic reset <tier|all>` - reopen one tier or all tiers. Points and previously granted items are kept.
 - `::leaguerecords <trophies|statistics|rankings|firsts>` - open a main-game record screen.
 - `::leagueshop` - open the Leagues Reward Shop.
 - `::mastery` - your combat masteries, points and challenges; `::mastery <melee|ranged|magic>

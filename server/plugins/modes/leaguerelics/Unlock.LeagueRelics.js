@@ -352,15 +352,23 @@ function answerRelics(query) {
 }
 
 /**
- * Developer (`::relic reset`): no relics, Reloaded's extra pick forgotten, the selection varbits
- * cleared, and `league:relics-reset` { player, league } for the effects that keep state (Abundance's
- * boost). The relics' items stay where they are.
+ * Clear one tier or all tiers. Reloaded's extra pick goes with its tier or with Reloaded itself.
+ * Keep the granted items and refresh effects that cache state, such as Abundance's boost.
  */
-function reset(player) {
-  player.setAttribute(Common.RELICS_ATTRIBUTE, {});
-  player.setAttribute(Common.RELOADED_ATTRIBUTE, null);
+function reset(player, tier) {
+  const type = Common.leagueOf(player);
+  const extra = player.getAttribute(Common.RELOADED_ATTRIBUTE);
+  const picks = tier === undefined ? {} : { ...Common.savedPicks(player) };
+  if (tier !== undefined && picks[tier] === undefined && extra?.tier !== tier) return false;
+  delete picks[tier];
+  player.setAttribute(Common.RELICS_ATTRIBUTE, picks);
+  if (tier === undefined || (extra && (extra.tier === tier || !holdsReloaded(type, Common.chosen(player))))) {
+    player.setAttribute(Common.RELOADED_ATTRIBUTE, null);
+  }
   sendSelections(player);
-  Common.api.emitCustomEvent("league:relics-reset", { player, league: Common.leagueOf(player) });
+  Common.api.emitCustomEvent("league:relics-reset", { player, league: type });
+  Common.api.emitCustomEvent("persistence:save", { player, reason: "league-relic-reset" });
+  return true;
 }
 
 /** Ordinary items a relic also hands out (Trailblazer Reloaded's rune pouch) keep their own death rule. */

@@ -1,6 +1,6 @@
 /**
- * Developer commands: `::relic` lists the chosen relics; `::relic <tier> <slot>` chooses one through the usual checks;
- * `::relic reset` clears every pick (Unlock.reset), so the tiers can be chosen again.
+ * League relic developer commands. Use `::leaguerelic` to avoid the official client's Relic unlock
+ * emote shortcut; `::relic` remains available for clients that forward it as a server command.
  * `::leagueunlock` (`league:dev-unlock-all`): the League Points every tier costs, through the real award path, so
  * each tier can be chosen in the interface (one relic a tier, as live).
  */
@@ -14,8 +14,19 @@ function relicCommand({ player, parts }) {
     return true;
   }
   if (String(parts[1] ?? "").toLowerCase() === "reset") {
-    Unlock.reset(player);
-    player.sendMessage("Your relics have been reset; every tier can be chosen again.");
+    const target = parts[2]?.toLowerCase();
+    if ((target === "all" || (target === undefined && parts[0].toLowerCase() === "relic")) && parts.length <= 3) {
+      Unlock.reset(player);
+      player.sendMessage("Your relics have been reset; every tier can be chosen again.");
+      return true;
+    }
+    const tier = Number(target);
+    if (parts.length !== 3 || !Number.isInteger(tier) || tier < 1 || tier > Common.catalog(type).tiers.length) {
+      player.sendMessage(Common.message("relicUsage"));
+      return true;
+    }
+    const reset = Unlock.reset(player, tier - 1);
+    player.sendMessage(reset ? `Choose a new Tier ${tier} relic in the Leagues menu.` : `You have no Tier ${tier} relic to reset.`);
     return true;
   }
   if (parts.length < 3) {
@@ -55,5 +66,6 @@ function unlockAllTiers(request) {
 
 module.exports = function attach(api) {
   api.onCustomEvent("league:dev-unlock-all", unlockAllTiers);
-  api.registerCommand("relic", relicCommand, api.core.PlayerRights.DEVELOPER, "List your relics, choose one, or reset them: ::relic [tier 1-8] [slot 1-3] | ::relic reset");
+  api.registerCommand("leaguerelic", relicCommand, api.core.PlayerRights.DEVELOPER, "List, choose, or reset league relics: ::leaguerelic [tier] [slot] | ::leaguerelic reset <tier|all>");
+  api.registerCommand("relic", relicCommand, api.core.PlayerRights.DEVELOPER, "Alias for ::leaguerelic.");
 };
