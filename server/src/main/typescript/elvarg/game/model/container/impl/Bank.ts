@@ -508,27 +508,28 @@ export class Bank extends ItemContainer {
      * item as itself so it keeps its metadata (charges, contents). A stack
      * moves from the clicked slot only. Unstackable items go from the first
      * (top-left) bankable slot holding the same item onward, wherever the
-     * click landed, as in OSRS; a dragged item (`dragTarget`) starts at
-     * the slot it was dragged from.
+     * click landed, as in OSRS. A drag moves only the selected slot.
      */
     private static depositFromSlots(player: Player, slot: number, amount: number, dragTarget?: Bank) {
         const inventory = player.getInventory();
         const clicked = inventory.getItems()[slot];
-        if (clicked.getDefinition().isStackable()) {
+        if (dragTarget || clicked.getDefinition().isStackable()) {
             inventory.switchItem(Bank.depositBank(player, clicked, dragTarget),
                 clicked.clone().setAmount(Math.min(amount, clicked.getAmount())), false, slot, false);
             return;
         }
         const id = clicked.getId();
-        const indexes = inventory.getItems().map((_, index) => index);
-        const slots = dragTarget ? [slot, ...indexes.filter((index) => index !== slot)] : indexes;
         let moved = 0;
-        for (const index of slots) {
+        let refused = false;
+        for (const [index, item] of inventory.getItems().entries()) {
             if (moved >= amount) break;
-            const item = inventory.getItems()[index];
             if (item.getId() !== id || getPluginManager().emitCanBankItem(player, item) === false) continue;
-            inventory.switchItem(Bank.depositBank(player, item, dragTarget), item.clone(), false, index, false);
-            moved++;
+            const before = item.getAmount();
+            // A later copy may fit an existing stack even if this one was refused.
+            inventory.switchItem(Bank.depositBank(player, item), item.clone(), false, index, false, !refused);
+            const transferred = before - inventory.getAmountForSlot(index);
+            if (transferred > 0) moved += transferred;
+            else refused = true;
         }
     }
 

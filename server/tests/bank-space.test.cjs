@@ -174,6 +174,46 @@ test("a full bank deposit of an unnoted item it holds moves it, never copies it"
   assert.equal(player.inventory.getAmount(SWORD), 0);
 });
 
+test("Deposit-X counts only copies that fit in a full bank", () => {
+  capacity(1);
+  const player = createPlayer();
+  player.setInterfaceId(Bank.MAIN_INTERFACE_ID);
+  const bank = player.getBank(1);
+  bank.add(new Item(SWORD, 1, { charges: 20 }), false);
+  [10, 30, 20, 20, 20].forEach((charges, slot) => {
+    player.inventory.setItem(slot, new Item(SWORD, 1, { charges }));
+  });
+
+  Bank.deposits(player, SWORD, 0, 2);
+
+  assert.equal(bank.getAmount(SWORD), 3);
+  assert.equal(bank.getItems()[0].getMetaValue("charges"), 20);
+  assert.deepEqual(player.inventory.getValidItems().map(item => item.getMetaValue("charges")), [10, 30, 20]);
+  assert.deepEqual(player.messages, ["Not enough space in bank."]);
+});
+
+test("dragging a refused item into a full bank leaves other copies alone", () => {
+  capacity(1);
+  const player = createPlayer();
+  player.setInterfaceId(Bank.MAIN_INTERFACE_ID);
+  const bank = player.getBank(0);
+  bank.add(new Item(SWORD, 1, { charges: 20 }), false);
+  player.inventory.setItem(0, new Item(SWORD, 1, { charges: 10 }));
+  player.inventory.setItem(1, new Item(SWORD, 1, { charges: 20 }));
+
+  Bank.handleDrag(player, {
+    sourceWidgetId: (Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_ITEMS_CHILD,
+    sourceSlot: 0,
+    sourceItemId: SWORD,
+    targetWidgetId: (Bank.MAIN_INTERFACE_ID << 16) | Bank.ITEMS_CHILD,
+    targetSlot: 0,
+  });
+
+  assert.equal(bank.getAmount(SWORD), 1);
+  assert.deepEqual(player.inventory.getValidItems().map(item => item.getMetaValue("charges")), [10, 20]);
+  assert.deepEqual(player.messages, ["Not enough space in bank."]);
+});
+
 test("bank:full sets the message", () => {
   capacity(0);
   handlers.set("bank:full", (event) => { event.message = "Set a Bank PIN to unlock more bank space."; });
