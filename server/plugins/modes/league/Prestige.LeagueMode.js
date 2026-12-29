@@ -4,9 +4,7 @@ const Common = require("./Common.LeagueMode");
 const Prestige = require("./PrestigeState.LeagueMode");
 const Relics = require("../leaguerelics/Common.LeagueRelics");
 const Tutorial = require("../../areas/tutorialisland/Common.TutorialIsland");
-const { starterKit } = require("../../areas/tutorialisland/Leave.TutorialIsland");
-
-const MAX_STACK = 0x7fffffff;
+const { starterBank } = require("./StarterKit.LeagueMode");
 const POUCHES = [
   [/rune pouch/i, "rune-pouch:runes"],
   [/bolt pouch/i, "bolt-pouch:bolts"],
@@ -15,6 +13,16 @@ const POUCHES = [
 ];
 const committing = new WeakSet();
 const previousRunDrops = new WeakMap();
+const PLAYER_PREFERENCES = new Set([
+  "appearance:pronouns",
+  "bank:custom-quantity", "bank:insert-mode", "bank:note-withdrawal", "bank:placeholders", "bank:quantity-mode",
+  "chat.filters", "client-layout-root", "client-layout317", "side-channels:tab", "teleports:favourites", "xp-drops:enabled",
+]);
+
+function keepPreference(key) {
+  return PLAYER_PREFERENCES.has(key) || /^keybind_\d+$/.test(key) ||
+    ["account-summary:", "bank-pin:", "bank-settings:", "settings:"].some(prefix => key.startsWith(prefix));
+}
 
 function skills() {
   const { Skill } = Common.core;
@@ -67,42 +75,30 @@ function loaded(player, item) {
 function inventoryFor(player, next) {
   if (player.getEquipment().getValidItems().length > 0) return { error: "Unequip everything before prestiging." };
   const items = player.getInventory().getValidItems();
-  if (items.length > next) return { error: `Bring at most ${next} occupied backpack slots. Full stacks count as one slot.` };
+  if (items.some(item => item.getDefinition().isNoted())) {
+    return { error: "You cannot keep noted items when prestiging. Unnote them or put them away." };
+  }
+  if (items.length > next) {
+    const slots = next === 1 ? "slot" : "slots";
+    return { error: `Bring at most ${next} occupied backpack ${slots}. Full stacks count as one slot.` };
+  }
   const container = items.find(item => loaded(player, item));
   if (container) return { error: `Empty your ${container.getDefinition().getName()} before prestiging.` };
   const fingerprint = JSON.stringify(items.map(item => [item.getId(), item.getAmount(), item.getMeta()]));
   return { items, fingerprint };
 }
 
-/** Kept items go in first. Any starter supplies which do not fit are banked. */
-function starterInventory(player, kept) {
-  const { Inventory, Item, ItemDefinition, ItemIdentifiers } = Common.core;
-  const inventory = new Inventory(player).resetItems();
-  kept.forEach((item, slot) => inventory.setItem(slot, item.clone()));
-  const bank = [new Item(ItemIdentifiers.COINS, Tutorial.BANK_COINS)];
-  for (const { id, amount } of starterKit(Common.api)) {
-    const item = new Item(id, amount);
-    const carried = inventory.getAddableAmount(item);
-    if (carried > 0) inventory.add(item.clone().setAmount(carried), false);
-    if (carried >= amount) continue;
-    const bankId = ItemDefinition.unnotedId(id);
-    const leftover = amount - carried;
-    const same = bank.find(entry => entry.getId() === bankId && entry.getAmount() + leftover <= MAX_STACK);
-    if (same) same.incrementAmountBy(leftover);
-    else bank.push(new Item(bankId, leftover));
-  }
-  return { inventory: inventory.getCopiedItems(), banks: new Map([[0, bank]]) };
-}
-
 function saveReset(player, items, current, relic) {
-  const { PlayerSave, Location, GameConstants } = Common.core;
+  const { PlayerSave, Location, GameConstants, Inventory } = Common.core;
   const persistence = GameConstants.PLAYER_PERSISTENCE;
   const original = PlayerSave.fromPlayer(player);
-  const { inventory, banks } = starterInventory(player, items);
-  const pinSettings = Object.fromEntries(Object.entries(original.attributes).filter(([key]) => key.startsWith("bank-pin:")));
+  const inventory = new Inventory(player).resetItems();
+  items.forEach((item, slot) => inventory.setItem(slot, item.clone()));
+  const banks = new Map([[0, starterBank(Common.api)]]);
+  const preferences = Object.fromEntries(Object.entries(original.attributes).filter(([key]) => keepPreference(key)));
   const next = current.count + 1;
-  original.resetProgress(new Location(3222, 3218, 0), inventory, banks, {
-    ...pinSettings,
+  original.resetProgress(new Location(3222, 3218, 0), inventory.getCopiedItems(), banks, {
+    ...preferences,
     [Common.LEAGUE_TYPE_ATTRIBUTE]: Prestige.TYPE,
     [Prestige.ATTRIBUTE]: { count: next, relics: [...current.relics, relic.key] },
     [Tutorial.PROGRESS_ATTRIBUTE]: Tutorial.STEP.COMPLETED,
@@ -153,6 +149,11 @@ function refusePreviousRunDrop(request) {
   request.player.sendMessage("That item is from before your last prestige.");
 }
 
+function closeWithMessage(player, message) {
+  player.getPacketSender().closeChatForPlayerAction();
+  player.sendMessage(message);
+}
+
 function confirm(player, npc, expected, relic, fingerprint) {
   if (!atSage(player, npc) || committing.has(player)) return;
   const refusal = player.logoutRefusal();
@@ -162,8 +163,8 @@ function confirm(player, npc, expected, relic, fingerprint) {
   if (current.count !== expected || !goal || !options(player, current).includes(relic) ||
       requirements(player, goal).some(([, have, need]) => have < need)) return;
   const kept = inventoryFor(player, current.count + 1);
-  if (kept.error) return player.sendMessage(kept.error);
-  if (kept.fingerprint !== fingerprint) return player.sendMessage("Your backpack changed. Review your prestige again with the Sage.");
+  if (kept.error) return closeWithMessage(player, kept.error);
+  if (kept.fingerprint !== fingerprint) return closeWithMessage(player, "Your backpack changed. Review your prestige again with the Sage.");
   committing.add(player);
   try {
     saveReset(player, kept.items, current, relic);
@@ -194,7 +195,7 @@ function review(player, npc, current, relic) {
   if (!atSage(player, npc)) return;
   const next = current.count + 1;
   const kept = inventoryFor(player, next);
-  if (kept.error) return player.sendMessage(kept.error);
+  if (kept.error) return closeWithMessage(player, kept.error);
   const chain = new Common.core.DialogueChainBuilder();
   const lines = kept.items.map(item => `${item.getAmount().toLocaleString("en-US")} × ${item.getDefinition().getName()}`);
   for (let start = 0; start < lines.length; start += 4) {
@@ -233,7 +234,7 @@ function open({ player, npc }) {
     : "You have reached Prestige 15. Reach tier 8 again to finish your relic collection."));
   if (goal) {
     chain.add(new Common.core.StatementDialogue(1,
-      `Bring up to ${current.count + 1} occupied backpack slots. Full stacks count as one slot.<br>Unequip everything and empty any containers you want to keep.`));
+      `Bring up to ${current.count + 1} occupied backpack slots. Full stacks count as one slot.<br>No noted items. Unequip everything and empty any containers you want to keep.`));
   }
   const choices = ["Show my permanent relics.", "Close."];
   if (complete) choices.push("Choose a relic and review my prestige.");

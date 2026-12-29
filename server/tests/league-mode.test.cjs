@@ -301,3 +301,21 @@ test("a new Demonic Pacts character starts with the recorded kit and a Dramen st
   login(echoes, true);
   assert.equal(held(echoes).length, 0, "Trailblazer Reloaded's start has no recorded kit");
 });
+
+test("new League X characters receive the full Tutorial Island kit once, in their inventory", () => {
+  const { starterKit } = require("../plugins/areas/tutorialisland/Leave.TutorialIsland");
+  const expected = starterKit({ core, getPluginConfig: () => undefined }).map(({ id, amount }) => [id, amount]);
+  const held = player => player.getInventory().getValidItems().map(item => [item.getId(), item.getAmount()]);
+  worldLeague = 9;
+  try {
+    const player = character("leaguexkit", "league-x");
+    login(player, true);
+    assert.deepEqual(held(player), expected);
+    assert.deepEqual(player.getBank(0).getValidItems().map(item => [item.getId(), item.getAmount()]), [[core.ItemIdentifiers.COINS, 25]]);
+    login(player);
+    assert.deepEqual(held(player), expected);
+    assert.equal(player.getBank(0).getAmount(core.ItemIdentifiers.COINS), 25);
+  } finally {
+    worldLeague = 4;
+  }
+});

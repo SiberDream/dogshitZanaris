@@ -47,6 +47,7 @@ function open({ player }) {
   // Read before the modal replaces the bank as the main interface.
   const bankOpen = Common.core.Bank.isOpen(player);
   Common.api.emitCustomEvent("league:send-content", { player });
+  if (Common.permanentKeys(player).length > 0) Unlock.sendSelections(player);
   Common.api.emitCustomEvent("league:modal-opening", { player, group });
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(ui().modalSize[0], ui().modalSize[1]);

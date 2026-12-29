@@ -5,6 +5,10 @@
  * selection varbits at login. Relics are permanent (Wiki: a tier's choice cannot be changed).
  */
 const Common = require("./Common.LeagueRelics");
+const Prestige = require("../league/PrestigeState.LeagueMode");
+
+// Read by the League X gateway's native Display Relics buff rows.
+const LEAGUE_X_RELICS_VARP = 6399;
 
 function uid(group, child) {
   return (group << 16) | child;
@@ -21,19 +25,32 @@ function sendSelections(player) {
   const type = Common.leagueOf(player);
   const permanent = Common.permanentKeys(player);
   const catalog = permanent.length ? Common.catalog(type, Common.seasonOf(player)) : null;
-  Common.data.selectionVarbits.forEach((varbit, tier) => {
-    const covered = catalog?.tiers[tier];
-    const first = covered && Common.earnedPrestigeTier(player, tier)
-      ? covered.relics.findIndex(relic => permanent.includes(relic.key)) + 1 : 0;
-    sender.sendVarbit(varbit, picks[tier] ?? first);
-  });
   const extra = Common.prestigeExtra(player, type) ??
     (Common.reloadedPick(player, type, picks) ? player.getAttribute(Common.RELOADED_ATTRIBUTE) : null);
-  Common.data.selectionOtherVarbits.forEach((varbit, tier) => sender.sendVarbit(varbit, extra?.tier === tier ? extra.slot : 0));
+  Common.data.selectionVarbits.forEach((varbit, tier) => {
+    const slots = catalog?.tiers[tier]?.relics.flatMap((relic, index) =>
+      permanent.includes(relic.key) ? [index + 1] : []) ?? [];
+    const [first, second] = slots;
+    // The native grid checks two slots. Keep the regular pick in the primary slot
+    // when one permanent relic fits in the secondary, and prioritise permanent
+    // relics when the tier has two. The server still tracks every unlocked relic.
+    sender.sendVarbit(varbit, second ? first : (picks[tier] ?? 0));
+    sender.sendVarbit(Common.data.selectionOtherVarbits[tier], second ?? first ?? (extra?.tier === tier ? extra.slot : 0));
+  });
   sendRepick(player, type, !extra && holdsReloaded(type, picks));
   const lastTier = (catalog?.tiers.length ?? 0) - 1;
   if (lastTier >= 0 && Common.canSpendCarry(player, lastTier)) {
     sender.sendVarbit(Common.data.repickVarbits[lastTier], 1);
+  }
+  const season = Common.seasonOf(player);
+  if (season === Prestige.TYPE) {
+    let active = 0;
+    Common.catalog(type, season).tiers.forEach(({ relics }, tier) => relics.forEach((relic, slot) => {
+      if (permanent.includes(relic.key) || picks[tier] === slot + 1 || (extra?.tier === tier && extra.slot === slot + 1)) {
+        active |= 1 << (tier * 3 + slot);
+      }
+    }));
+    sender.sendConfig(LEAGUE_X_RELICS_VARP, active);
   }
   sender.sendVarbit(Common.data.lastViewedVarbit, 0);
 }
@@ -299,7 +316,7 @@ function unlock(player, tier, slot, { bankOpen = Common.core.Bank.isOpen(player)
   present(player, type, selections[tier], slot);
   grant(player, relic);
   announce(player, type, relic);
-  if (Common.permanentKeys(player).length > 0) {
+  if (Common.seasonOf(player) === Prestige.TYPE) {
     sendSelections(player);
     if (Common.canSpendCarry(player, tier)) player.sendMessage("Your unused tier 3 pick can unlock another tier 8 relic.");
   }
@@ -444,3 +461,4 @@ module.exports.refusal = refusal;
 module.exports.reloadedRefusal = reloadedRefusal;
 module.exports.uid = uid;
 module.exports.grantedItems = grantedItems;
+module.exports.sendSelections = sendSelections;

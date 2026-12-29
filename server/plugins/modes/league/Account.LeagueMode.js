@@ -11,6 +11,8 @@ const Common = require("./Common.LeagueMode");
 
 /** world.json pluginConfig: when the league started (an ISO date), for the client's league clock; beside `league:type`. */
 const START_CONFIG = "league:start";
+const Prestige = require("./PrestigeState.LeagueMode");
+const { giveStarterInventory } = require("./StarterKit.LeagueMode");
 
 /**
  * The varbits a league account carries (capture 227/00070 login): account, type, the tutorial's
@@ -55,6 +57,10 @@ function applyStartingLevels(player, type) {
  * tests check every name).
  */
 function giveStarterKit(player, type) {
+  if (type === Prestige.TYPE) {
+    giveStarterInventory(Common.api, player);
+    return;
+  }
   const { starterKit, starterBank } = Common.league(type);
   for (const [kit, container] of [[starterKit, () => player.getInventory()], [starterBank, () => player.getBank(0)]]) {
     for (const [name, amount] of kit ?? []) {

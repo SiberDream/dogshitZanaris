@@ -48,6 +48,10 @@ before(async () => {
   Prestige(api);
   api.persistAttribute("prestige-test:vault");
   api.persistAttribute("bank-pin:hash");
+  api.persistAttribute("settings:values");
+  api.persistAttribute("keybind_4668");
+  api.persistAttribute("client-layout-root");
+  api.persistAttribute("xp-drops:enabled");
 });
 
 function player(profile = "league-x", type = 9) {
@@ -58,18 +62,24 @@ function player(profile = "league-x", type = 9) {
   p.setRegistered(true);
   p.setLocation(new Location(3223, 3215, 0));
   const messages = [];
-  const sender = new Proxy({}, { get: () => () => sender });
+  const varbits = new Map();
+  const varps = new Map();
+  const nativeSender = p.getPacketSender();
+  const sender = new Proxy({}, { get: (_, key) => {
+    const values = key === "sendVarbit" ? varbits : key === "sendConfig" ? varps : null;
+    return values ? (id, value) => { values.set(id, value); return sender; } : () => sender;
+  } });
   p.sendMessage = message => messages.push(message);
   p.getPacketSender = () => sender;
   p.requestLogout = () => { p.relogged = true; };
-  return { p, messages };
+  return { p, messages, nativeSender, varbits, varps };
 }
 
 function goalPoints(p, points) {
   p.setAttribute("league:tasks", { "test-fixture": points });
 }
 
-function chooseThroughSage(p) {
+function openRelicSelection(p) {
   // Sage's ID comes from the stock catalog data. A registered fixture at the real spawn is enough.
   const { npc: npcId, spawn } = Relics.data.leagues[4].sage;
   const npc = { getLocation: () => new Location(...spawn), isRegistered: () => true };
@@ -81,6 +91,11 @@ function chooseThroughSage(p) {
   dialogues.advance();
   assert.ok(dialogues.getCurrent().getOptions().includes("Choose a relic and review my prestige."));
   dialogues.handleOption(3);
+  return dialogues;
+}
+
+function chooseThroughSage(p) {
+  const dialogues = openRelicSelection(p);
   dialogues.handleOption(1);
   assert.match(dialogues.getCurrent().getText(), /200,000 × Coins/i);
   dialogues.advance();
@@ -88,6 +103,29 @@ function chooseThroughSage(p) {
   assert.match(dialogues.getCurrent().getTitle(), /Reset your League X character/);
   return dialogues;
 }
+
+test("Sage closes the native relic selection before explaining an inventory refusal", t => {
+  const { p, messages, nativeSender } = player();
+  t.mock.method(p, "getPacketSender", () => nativeSender);
+  t.mock.method(p, "getSession", () => ({ sendClientPacket() {} }));
+  goalPoints(p, 4000);
+  p.getInventory().add(new Item(Items.COINS, 1), false);
+  p.getInventory().add(new Item(Items.BRONZE_AXE, 1), false);
+
+  const dialogues = openRelicSelection(p);
+  const group = core.OptionDialogue.OPTIONS_WIDGET_ID >>> 16;
+  assert.equal(nativeSender.isChatboxInterface(group), true);
+  t.mock.method(p, "sendMessage", message => {
+    assert.equal(nativeSender.isChatboxInterface(group), false, "the refusal is visible in chat");
+    messages.push(message);
+  });
+
+  dialogues.handleOption(1);
+
+  assert.equal(dialogues.isActive(), false);
+  assert.match(messages.at(-1), /Bring at most 1 occupied backpack slot\./);
+  assert.equal(p.relogged, undefined);
+});
 
 test("the goal ladder uses base levels and ten current-run Echoes, excluding Sailing", () => {
   const { p } = player();
@@ -109,6 +147,22 @@ test("the goal ladder uses base levels and ten current-run Echoes, excluding Sai
   assert.deepEqual(Prestige.requirements(p, GOALS[13]).map(([, have]) => have), [24000, 99, 23]);
 });
 
+test("the gateway's League X relic catalog has an icon for every selectable relic", () => {
+  const { structRows, enumRows } = require("../plugins/modes/leaguerelics/Catalog.LeagueRelics");
+  const ids = Relics.ids(4);
+  const structs = new Map(structRows(4, 9).map(({ structId, params }) => [structId, params]));
+  const tiers = enumRows(4, 9).filter(({ enumId }) => enumId !== ids.tiersEnum);
+  assert.equal(tiers.length, 8);
+  assert.equal(tiers.reduce((count, { entries }) => count + entries.length, 0), 23);
+  for (const [tier, { entries }] of tiers.entries()) {
+    for (const [slot, structId] of entries) {
+      assert.equal(structId, ids.relicStruct(tier, slot));
+      const params = structs.get(structId);
+      assert.ok(Number.isInteger(params[884] ?? params[881]), `${params[879]} needs a buff icon`);
+    }
+  }
+});
+
 test("Sage commits one safely reset League X save with the exact stack and new prestige", async t => {
   const { p } = player();
   goalPoints(p, 4000);
@@ -117,6 +171,10 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   p.getSkillManager().setMaxLevels(Skill.ATTACK, 80, false);
   p.setAttribute("prestige-test:vault", [{ id: Items.COINS, amount: 50 }]);
   p.setAttribute("bank-pin:hash", "preserved-test-pin");
+  p.setAttribute("settings:values", { 7: 1 });
+  p.setAttribute("keybind_4668", 2);
+  p.setAttribute("client-layout-root", 164);
+  p.setAttribute("xp-drops:enabled", true);
   let stored;
   const persistence = GameConstants.PLAYER_PERSISTENCE;
   let finishWrite;
@@ -144,9 +202,15 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   assert.equal(stored.attributes["league:tasks"], undefined);
   assert.equal(stored.attributes["prestige-test:vault"], undefined);
   assert.equal(stored.attributes["bank-pin:hash"], "preserved-test-pin");
-  assert.equal(stored.getInventory().find(item => item.getId() === Items.COINS).getAmount(), 200000);
-  assert.ok(stored.getInventory().some(item => item.getId() === Items.BRONZE_AXE));
-  assert.deepEqual(stored.getBanks().get(0).map(item => [item.getId(), item.getAmount()]), [[Items.COINS, 25]]);
+  assert.deepEqual(stored.attributes["settings:values"], { 7: 1 });
+  assert.equal(stored.attributes.keybind_4668, 2);
+  assert.equal(stored.attributes["client-layout-root"], 164);
+  assert.equal(stored.attributes["xp-drops:enabled"], true);
+  assert.deepEqual(stored.getInventory().filter(item => item.getId() >= 0)
+    .map(item => [item.getId(), item.getAmount()]), [[Items.COINS, 200000]]);
+  const bank = stored.getBanks().get(0);
+  assert.equal(bank.find(item => item.getId() === Items.COINS).getAmount(), 25);
+  assert.ok(bank.some(item => item.getId() === Items.BRONZE_AXE));
   assert.equal(stored.getSkills().maxLevel[Skill.ATTACK.getIndex()], 1);
   assert.equal(stored.getSkills().maxLevel[Skill.HITPOINTS.getIndex()], 10);
   assert.equal(core.SkillManager.calculateCombatLevel(stored.getSkills().maxLevel), 3);
@@ -207,6 +271,49 @@ test("only backpack slots count and loaded containers must be emptied", () => {
   p.getInventory().add(new Item(core.CacheDefinitions.getObjId("rcu_pouch_small"), 1), false);
   p.setAttribute("runecrafting:pouches", { small: { amount: 3, type: 2, decay: 0 } });
   assert.match(Prestige.inventoryFor(p, 1).error, /Empty your Small pouch/i);
+});
+
+test("noted stacks cannot be retained but ordinary stacks still can", () => {
+  const { p, messages } = player();
+  goalPoints(p, 4000);
+  const noted = new Item(core.ItemDefinition.forId(Items.BRONZE_AXE).getNoteId(), 100);
+  assert.equal(noted.getDefinition().isNoted(), true);
+  p.getInventory().add(noted, false);
+  assert.match(Prestige.inventoryFor(p, 1).error, /cannot keep noted items/i);
+  openRelicSelection(p).handleOption(1);
+  assert.match(messages.at(-1), /cannot keep noted items/i);
+  assert.equal(p.relogged, undefined);
+
+  p.getInventory().resetItems();
+  p.getInventory().add(new Item(Items.COINS, 100), false);
+  assert.equal(Prestige.inventoryFor(p, 1).items[0].getAmount(), 100);
+});
+
+test("the relic menu highlights permanent picks without spending a regular choice", () => {
+  const { p, varbits, varps } = player();
+  const { selectionVarbits, selectionOtherVarbits } = Relics.data;
+  p.setAttribute(ATTRIBUTE, { count: 1, relics: ["endless-harvest"] });
+
+  assert.equal(RelicInterface.open({ player: p }), true);
+  assert.equal(varbits.get(selectionVarbits[0]), 0);
+  assert.equal(varbits.get(selectionOtherVarbits[0]), 1);
+  assert.equal(varps.get(6399), 0b001);
+  assert.equal(Relics.chosen(p)[0], undefined);
+  assert.equal(Unlock.unlock(p, 0, 2, { bankOpen: true }), true);
+  assert.equal(varbits.get(selectionVarbits[0]), 2);
+  assert.equal(varbits.get(selectionOtherVarbits[0]), 1);
+  assert.equal(varps.get(6399), 0b011, "both tier-one relics are published to Display Relics");
+
+  const prior = [];
+  for (let rank = 0; rank < 9; rank++) prior.push(Prestige.options(p, { count: rank, relics: prior })[0].key);
+  p.setAttribute(ATTRIBUTE, { count: 9, relics: prior });
+  p.setAttribute(Relics.RELICS_ATTRIBUTE, {});
+  assert.equal(RelicInterface.open({ player: p }), true);
+  assert.deepEqual([varbits.get(selectionVarbits[0]), varbits.get(selectionOtherVarbits[0])], [1, 2]);
+  assert.equal(Relics.chosen(p)[0], undefined);
+  assert.equal(Unlock.unlock(p, 0, 3, { bankOpen: true }), true);
+  assert.equal(Relics.hasRelic(p, "trickster"), true);
+  assert.equal(varps.get(6399) & 7, 0b111);
 });
 
 test("the 15th reset leaves a final run path to all 23 relics", () => {

@@ -142,16 +142,21 @@ requirements. The final goal needs access to more regions than the current three
 limit allows.
 
 Bring at most as many occupied backpack slots as the prestige you are starting.
-Full stacks count as one slot. Unequip everything and empty any containers you are
-keeping. The Sage previews the exact items and quantities before the final confirmation.
+Full stacks of unnoted items count as one slot. Unequip everything and empty any
+containers you are keeping. The Sage previews the exact items and quantities before
+the final confirmation.
 The reset logs you out and starts the League X character at combat level 3 in Lumbridge,
-with the retained items and the Tutorial Island starter kit. Fresh starter supplies that
-don't fit go to the bank. The reset clears previous progress and item storage, including
-the old bank. Other character profiles are unaffected.
+with the retained items in the backpack. Fresh League X characters receive the
+Tutorial Island kit in their backpack, with the tutorial's 25 coins in the bank.
+After prestige, the full kit goes directly to the bank. The reset clears previous
+progress and item storage, including the old bank. Preferences such as roof visibility, keybinds, and layout
+carry over. Other character profiles are unaffected.
 
 The first eight prestiges unlock one permanent relic from tiers one through eight.
 Prestige 9 returns to tier one. These relics are active immediately when you log back
-in, and the Sage can supply their associated items. Progress still earns the regular
+in and are highlighted in the relic menu. RuneLite's Display Relics buff bar includes
+both permanent relics and picks for the current run. The Sage can supply their associated items.
+Progress still earns the regular
 tier passives and a choice from each tier where there is another relic to unlock.
 Once both tier 3 relics are permanent, its unused pick can be spent at tier 8
 after the regular tier 8 choice. On the final run this unlocks all 23 relics.
