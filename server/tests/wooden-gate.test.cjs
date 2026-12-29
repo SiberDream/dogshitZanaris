@@ -1617,10 +1617,22 @@ test('the Al Kharid gate refuses a locked destination before charging coins or t
     locked.setAttribute('alkharid-gate:leaf', '3268,3227,0');
     h.handlers.custom.get('npc-dialogue:action')({ player: locked, npcId: NpcIdentifiers.BORDER_GUARD, stepId: 'hyXjU_' });
     assert.equal(locked.getCoins(), 10, 'a pending dialogue cannot charge the toll');
+    locked.setAttribute('alkharid-gate:leaf', null);
+    const talk = (stepId) => {
+      const action = {
+        player: locked, npcId: NpcIdentifiers.BORDER_GUARD, stepId,
+        npc: { getLocation: () => new Location(3267, 3226, 0) },
+      };
+      h.handlers.custom.get('npc-dialogue:action')(action);
+      assert.equal(action.handled, undefined, 'direct conversation does not start crossing');
+    };
+    talk('hyXjU_');
+    assert.equal(locked.getCoins(), 10, 'a direct conversation cannot charge the toll');
     locked.setAttribute('quest.prince_ali_rescue.stage', 110);
+    talk('jt5lUt');
     open();
     assert.equal(locked.getAttribute('agility.obstacle'), undefined);
-    assert.deepEqual(locked.messages, Array(4).fill("You haven't unlocked that area yet."));
+    assert.deepEqual(locked.messages, Array(6).fill("You haven't unlocked that area yet."));
     assert.deepEqual(h.submitted, []);
     assert.deepEqual(locked.packets, []);
     assert.deepEqual(locked.steps, []);
