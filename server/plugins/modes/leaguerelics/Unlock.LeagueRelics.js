@@ -18,11 +18,23 @@ function uid(group, child) {
 function sendSelections(player) {
   const sender = player.getPacketSender();
   const picks = Common.chosen(player);
-  Common.data.selectionVarbits.forEach((varbit, tier) => sender.sendVarbit(varbit, picks[tier] | 0));
   const type = Common.leagueOf(player);
-  const extra = Common.reloadedPick(player, type, picks) ? player.getAttribute(Common.RELOADED_ATTRIBUTE) : null;
+  const permanent = Common.permanentKeys(player);
+  const catalog = permanent.length ? Common.catalog(type, Common.seasonOf(player)) : null;
+  Common.data.selectionVarbits.forEach((varbit, tier) => {
+    const covered = catalog?.tiers[tier];
+    const first = covered && Common.earnedPrestigeTier(player, tier)
+      ? covered.relics.findIndex(relic => permanent.includes(relic.key)) + 1 : 0;
+    sender.sendVarbit(varbit, picks[tier] ?? first);
+  });
+  const extra = Common.prestigeExtra(player, type) ??
+    (Common.reloadedPick(player, type, picks) ? player.getAttribute(Common.RELOADED_ATTRIBUTE) : null);
   Common.data.selectionOtherVarbits.forEach((varbit, tier) => sender.sendVarbit(varbit, extra?.tier === tier ? extra.slot : 0));
   sendRepick(player, type, !extra && holdsReloaded(type, picks));
+  const lastTier = (catalog?.tiers.length ?? 0) - 1;
+  if (lastTier >= 0 && Common.canSpendCarry(player, lastTier)) {
+    sender.sendVarbit(Common.data.repickVarbits[lastTier], 1);
+  }
   sender.sendVarbit(Common.data.lastViewedVarbit, 0);
 }
 
@@ -140,7 +152,9 @@ function refusal(player, type, tier, slot, bankOpen) {
   if (type === null) return "notLeague";
   const relic = Common.relic(type, tier, slot, Common.seasonOf(player));
   if (!Common.canPick(player, relic)) return "noSuchRelic";
-  if (Common.chosen(player)[tier] !== undefined) return "alreadyChosen";
+  const picked = Common.chosen(player)[tier];
+  if (Common.permanentKeys(player).includes(relic.key) || picked === slot ||
+      (picked !== undefined && !Common.canSpendCarry(player, tier))) return "alreadyChosen";
   if (Common.points(player) < Common.catalog(type).tiers[tier].cost) return "notEnoughPoints";
   if (relic.requiresBank && grantedItems(relic).length > 0 && !mayReceiveItems(player, type, bankOpen)) return "needsBank";
   if (!canDeliver(player, relic)) return "noRoom";
@@ -278,10 +292,17 @@ function unlock(player, tier, slot, { bankOpen = Common.core.Bank.isOpen(player)
     return false;
   }
   const relic = Common.relic(type, tier, slot, Common.seasonOf(player));
-  player.setAttribute(Common.RELICS_ATTRIBUTE, { ...Common.savedPicks(player), [tier]: relic.replaces ? relic.key : slot });
-  present(player, type, Common.data.selectionVarbits[tier], slot);
+  const carried = Common.canSpendCarry(player, tier);
+  if (carried) player.setAttribute(Common.PRESTIGE_EXTRA_ATTRIBUTE, relic.key);
+  else player.setAttribute(Common.RELICS_ATTRIBUTE, { ...Common.savedPicks(player), [tier]: relic.replaces ? relic.key : slot });
+  const selections = carried ? Common.data.selectionOtherVarbits : Common.data.selectionVarbits;
+  present(player, type, selections[tier], slot);
   grant(player, relic);
   announce(player, type, relic);
+  if (Common.permanentKeys(player).length > 0) {
+    sendSelections(player);
+    if (Common.canSpendCarry(player, tier)) player.sendMessage("Your unused tier 3 pick can unlock another tier 8 relic.");
+  }
   if (relic.key === Common.data.effects.reloaded?.key && holdsReloaded(type, Common.chosen(player))) offerRepick(player, type, tier);
   Common.api.emitCustomEvent("league:relic-unlocked", { player, league: type, tier, slot, relic: relic.key });
   return true;
@@ -293,8 +314,12 @@ function pointsChanged({ player, points, previous }) {
   if (type === null) return;
   const picks = Common.chosen(player);
   const popup = Common.data.notifications.relicAvailable;
-  Common.catalog(type).tiers.forEach((tier, tierIndex) => {
+  Common.catalog(type, Common.seasonOf(player)).tiers.forEach((tier, tierIndex) => {
     if (picks[tierIndex] !== undefined || tier.cost <= previous || tier.cost > points) return;
+    if (Common.prestigeTierOwned(player, tierIndex)) {
+      sendSelections(player);
+      return;
+    }
     Common.api.emitCustomEvent("notification:show", {
       player,
       title: popup.title,
@@ -362,6 +387,9 @@ function reset(player, tier) {
   if (tier !== undefined && picks[tier] === undefined && extra?.tier !== tier) return false;
   delete picks[tier];
   player.setAttribute(Common.RELICS_ATTRIBUTE, picks);
+  if (tier === undefined || tier === (Common.catalog(type)?.tiers.length ?? 0) - 1) {
+    player.setAttribute(Common.PRESTIGE_EXTRA_ATTRIBUTE, null);
+  }
   if (tier === undefined || (extra && (extra.tier === tier || !holdsReloaded(type, Common.chosen(player))))) {
     player.setAttribute(Common.RELOADED_ATTRIBUTE, null);
   }
@@ -402,6 +430,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("league:relic-items", perkItems);
   api.persistAttribute(Common.RELICS_ATTRIBUTE, {});
   api.persistAttribute(Common.RELOADED_ATTRIBUTE, null);
+  api.persistAttribute(Common.PRESTIGE_EXTRA_ATTRIBUTE, null);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("league:points-changed", pointsChanged);
   api.onCustomEvent("league:highest-tier", answerHighestTier);

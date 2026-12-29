@@ -6,9 +6,12 @@
 const fs = require("fs");
 const path = require("path");
 const variants = require("../data/league-variants.json");
+const Prestige = require("../league/PrestigeState.LeagueMode");
 
 /** Chosen relics: tier index (0-7) -> slot (1-3). */
 const RELICS_ATTRIBUTE = "league:relics";
+const PRESTIGE_EXTRA_ATTRIBUTE = "league-x:prestige-extra-relic";
+const CARRY_FROM_TIER = 2;
 
 let api = null;
 let core = null;
@@ -199,13 +202,51 @@ function points(player) {
 
 /** The highest tier index chosen, or -1. */
 function highestTier(player) {
-  return Object.keys(chosen(player)).reduce((highest, tier) => Math.max(highest, Number(tier)), -1);
+  const season = seasonOf(player);
+  const highest = Object.keys(chosen(player, season)).reduce((value, tier) => Math.max(value, Number(tier)), -1);
+  return earnedPrestigeTier(player, CARRY_FROM_TIER, season) ? Math.max(highest, CARRY_FROM_TIER) : highest;
+}
+
+function permanentKeys(player, season = seasonOf(player)) {
+  return Prestige.state(player, season).relics;
+}
+
+function prestigeTierOwned(player, tier, season = seasonOf(player)) {
+  const keys = permanentKeys(player, season);
+  if (keys.length === 0) return false;
+  const choices = catalog(leagueOf(player), season).tiers[tier]?.relics.filter(relic => canPick(player, relic));
+  return choices?.length > 0 && choices.every(relic => keys.includes(relic.key));
+}
+
+function earnedPrestigeTier(player, tier, season = seasonOf(player)) {
+  return prestigeTierOwned(player, tier, season) && points(player) >= catalog(leagueOf(player), season).tiers[tier].cost;
+}
+
+function prestigeExtra(player, type = leagueOf(player), season = seasonOf(player)) {
+  if (permanentKeys(player, season).length === 0) return null;
+  const tiers = catalog(type, season).tiers;
+  const tier = tiers.length - 1;
+  if (chosen(player, season)[tier] === undefined) return null;
+  const key = player.getAttribute(PRESTIGE_EXTRA_ATTRIBUTE);
+  const index = key ? tiers[tier].relics.findIndex(relic => relic.key === key) : -1;
+  if (index === -1 || !prestigeTierOwned(player, CARRY_FROM_TIER, season)) return null;
+  return { tier, slot: index + 1, relic: tiers[tier].relics[index] };
+}
+
+function canSpendCarry(player, tier) {
+  const { league, leagueType } = profileOf(player);
+  if (permanentKeys(player, leagueType).length === 0) return false;
+  const { tiers } = catalog(league, leagueType);
+  return tier === tiers.length - 1 && chosen(player, leagueType)[tier] !== undefined &&
+    !prestigeExtra(player, league, leagueType) && prestigeTierOwned(player, CARRY_FROM_TIER, leagueType) &&
+    points(player) >= tiers[tier].cost;
 }
 
 /** Whether the character chose relic `key` in its own league's catalog. */
 function hasRelic(player, key, { league: type, leagueType: season } = profileOf(player)) {
   if (type === null) return gridPerks(player)?.includes(key) === true;
   const picks = chosen(player, season);
+  if (permanentKeys(player, season).includes(key) || prestigeExtra(player, type, season)?.relic.key === key) return true;
   if (catalog(type, season).tiers.some((tier, tierIndex) => tier.relics[picks[tierIndex] - 1]?.key === key)) return true;
   return reloadedPick(player, type, picks)?.key === key;
 }
@@ -411,6 +452,7 @@ module.exports = {
   processedHasRoom, deliverProcessed,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,
   RELICS_ATTRIBUTE, savedPicks, structIds, canPick, seasonOf, retiredRelics,
+  PRESTIGE_EXTRA_ATTRIBUTE, permanentKeys, prestigeTierOwned, earnedPrestigeTier, prestigeExtra, canSpendCarry,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

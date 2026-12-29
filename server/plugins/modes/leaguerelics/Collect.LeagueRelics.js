@@ -16,6 +16,11 @@ function heldRelics(player, type) {
   const held = Object.entries(Common.chosen(player)).map(([tier, slot]) => Common.relic(type, Number(tier), slot, season));
   const extra = Common.reloadedPick(player, type);
   if (extra) held.push(extra);
+  const permanent = Common.permanentKeys(player, season);
+  if (permanent.length > 0) {
+    held.push(...Common.catalog(type, season).tiers.flatMap(tier => tier.relics.filter(relic => permanent.includes(relic.key))));
+    held.push(Common.prestigeExtra(player, type, season)?.relic);
+  }
   return held.filter(Boolean);
 }
 

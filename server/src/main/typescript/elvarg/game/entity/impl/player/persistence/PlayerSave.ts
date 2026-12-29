@@ -326,6 +326,42 @@ export class PlayerSave {
         this.skills = skills;
     }
 
+    /** Reset a character's progress in a detached snapshot while retaining its account identity. */
+    public resetProgress(position: Location, inventory: Item[], banks: Map<number, Item[]>, attributes: Record<string, unknown>): void {
+        const tokens = this.attributes[LOGIN_TOKENS_ATTRIBUTE];
+        this.attributes = { ...attributes };
+        if (tokens !== undefined) this.attributes[LOGIN_TOKENS_ATTRIBUTE] = tokens;
+        this.attributePlaces = undefined;
+        this.position = position.clone();
+        this.inventory = inventory;
+        this.equipment = this.equipment.map(() => new Item(-1, 0));
+        this.banks = banks;
+        const skills = new Skills();
+        skills.level = [...skills.maxLevel];
+        this.skills = skills;
+
+        this.spellBook = MagicSpellbook.NORMAL;
+        this.autocastSpellId = -1;
+        this.autocastDefensive = false;
+        this.fightType = FightType.UNARMED_PUNCH;
+        this.quickPrayers = [];
+        this.hasVengeance = false;
+        this.lastVengeanceTimer = 0;
+        this.specPercentage = 100;
+        this.poisonDamage = 0;
+        this.venomed = false;
+        this.poisonClock = undefined;
+        this.lastVenomDamage = undefined;
+        this.poisonImmunityTimer = 0;
+        this.fireImmunityTimer = 0;
+        this.teleblockTimer = 0;
+        this.skullTimer = 0;
+        this.skullType = SkullType.WHITE_SKULL;
+        this.runEnergy = 100;
+        this.flags = [];
+        this.sailing = undefined;
+    }
+
     public getDisplayName(): string {
         return this.displayName;
     }

@@ -40,7 +40,9 @@ function teleportBack(event) {
   const { player } = event;
   if (!ours(player)) return;
   event.handled = true;
-  if (Common.retiredRelics(Common.seasonOf(player)).includes(KEY) && Common.chosen(player)[PASSIVE_TIER - 1] === undefined) {
+  const tier = PASSIVE_TIER - 1;
+  if (Common.retiredRelics(Common.seasonOf(player)).includes(KEY) && Common.chosen(player)[tier] === undefined &&
+      !Common.earnedPrestigeTier(player, tier)) {
     player.sendMessage("Choose a Tier 3 relic before using the Crystal of Memories.");
     return;
   }

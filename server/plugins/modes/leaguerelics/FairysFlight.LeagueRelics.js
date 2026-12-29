@@ -150,6 +150,13 @@ function unlocked({ player, relic }) {
   if (quests?.length) Common.api.emitCustomEvent("league:complete-quests", { player, quests });
 }
 
+/** A permanent pick restores its travel unlock on the fresh run without giving quest rewards. */
+function restorePermanentTravel({ player }) {
+  if (!Common.permanentKeys(player).includes(effect.key)) return;
+  const quests = effect.completes?.[Common.effectLeague(player)];
+  if (quests?.length) Common.api.emitCustomEvent("league:complete-quests", { player, quests, items: false, announce: false });
+}
+
 module.exports = function attach(api) {
   effect = Common.data.effects.fairysFlight;
   api.persistAttribute(Teleports.lastAttribute(KEY), null);
@@ -162,6 +169,7 @@ module.exports = function attach(api) {
     "Tool-leprechauns": only(tools),
   });
   api.onCustomEvent("league:relic-unlocked", unlocked);
+  api.onCustomEvent("league:login", restorePermanentTravel);
 };
 
 module.exports._test = { leprechaunList, unlocked };

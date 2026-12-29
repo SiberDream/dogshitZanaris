@@ -37,6 +37,7 @@ module.exports = {
     require("./Points.LeagueMode").register(api);
     require("./Relics.LeagueMode").register(api);
     require("./Tasks.LeagueMode").register(api);
+    require("./league/Prestige.LeagueMode")(api);
   },
   registerDeferred: registerLateModules,
 };

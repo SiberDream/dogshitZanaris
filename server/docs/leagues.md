@@ -131,6 +131,33 @@ Runecraft 5; Twisted Herblore 3; Shattered Relics none, its skills being unlocke
 main character never has a league, whatever its attributes say. Leagues I-III have their names,
 colours and screens here but no relic, area or task catalogs yet.
 
+### League X prestige
+
+Talk to the Sage in the Lumbridge Castle courtyard and choose **League X prestige**.
+The Sage shows the requirements and current-run progress for your next prestige. The
+[15 goals](../plugins/modes/data/league-x-prestige.json) use League points, base skill
+levels and, for Prestige 15, one kill in each of League X's ten Echo encounters.
+The two Echoes in Varlamore count separately. Sailing is excluded from all skill
+requirements. The final goal needs access to more regions than the current three-pick
+limit allows.
+
+Bring at most as many occupied backpack slots as the prestige you are starting.
+Full stacks count as one slot. Unequip everything and empty any containers you are
+keeping. The Sage previews the exact items and quantities before the final confirmation.
+The reset logs you out and starts the League X character at combat level 3 in Lumbridge,
+with the retained items and the Tutorial Island starter kit. Fresh starter supplies that
+don't fit go to the bank. The reset clears previous progress and item storage, including
+the old bank. Other character profiles are unaffected.
+
+The first eight prestiges unlock one permanent relic from tiers one through eight.
+Prestige 9 returns to tier one. These relics are active immediately when you log back
+in, and the Sage can supply their associated items. Progress still earns the regular
+tier passives and a choice from each tier where there is another relic to unlock.
+Once both tier 3 relics are permanent, its unused pick can be spent at tier 8
+after the regular tier 8 choice. On the final run this unlocks all 23 relics.
+Each prestige adds +1x to the league XP multiplier. Use `::rate` to see the
+effective rates after the world rate and other XP multipliers.
+
 ### Characters and profiles
 
 An account can own several characters ([character slots](../../docs/character-slots.md)), and each has its own league save. The character picker lists them on a league world too; picking one loads its `league:` save, and a character with none starts a new league character. Credentials still come from the primary character's main save, with the existing fallback to its league save when it has no main save.

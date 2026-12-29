@@ -67,8 +67,10 @@ function viewState(player, type, tier, relicSlot, relic, cost) {
   const states = ui().viewStates;
   const picked = Common.chosen(player)[tier];
   const reloaded = Common.reloadedPick(player, type);
-  if (picked === relicSlot || reloaded === relic) return states.unlocked;
+  if (picked === relicSlot || reloaded === relic || Common.permanentKeys(player).includes(relic.key) ||
+      Common.prestigeExtra(player, type)?.relic === relic) return states.unlocked;
   if (picked !== undefined) {
+    if (Common.canSpendCarry(player, tier)) return states.repick;
     // Reloaded's extra pick may still take it: chosen tiers stay open to that one choice.
     const reloadedWhy = Unlock.reloadedRefusal(player, type, tier, relicSlot, true);
     return reloadedWhy === null || reloadedWhy === "alreadyChosen" ? states.tierTaken : states.repick;

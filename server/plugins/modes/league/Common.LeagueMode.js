@@ -7,6 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const variants = require("../data/league-variants.json");
+const Prestige = require("./PrestigeState.LeagueMode");
 
 /** Which league the profile joined, set on its first login. */
 const LEAGUE_TYPE_ATTRIBUTE = "league:type";
@@ -115,7 +116,7 @@ function xpMultiplier(player) {
   for (const [from, value] of Object.entries(fromTier ?? {})) {
     if (tier >= Number(from) - 1) rate = Math.max(rate, value);
   }
-  return rate;
+  return rate + Prestige.state(player, type).count;
 }
 
 /** The client's date varbit: whole days since 27 February 2002 (data.runedayEpoch). */

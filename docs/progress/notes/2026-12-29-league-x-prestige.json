@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. The Lumbridge Sage offers League X's fifteen prestige goals, a permanent relic choice and an inventory preview. A confirmed reset writes the new run and prestige rewards together in the League X save. Every prestige adds 1x league XP, and the last run can spend tier 3's unused choice at tier 8 for all 23 relics. The tests cover the Sage dialogue, stale confirmations, a failed save, full-stack retention, the final Echo kill requirement and the final relic collection. The Prestige 15 goal requires the planned expansion beyond three region picks. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/docs/leagues.md",
+    "server/plugins/modes/league/Prestige.LeagueMode.js",
+    "server/tests/league-x-prestige.test.cjs"
+  ]
+}

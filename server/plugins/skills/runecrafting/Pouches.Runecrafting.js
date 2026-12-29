@@ -604,6 +604,15 @@ function login({ player }) {
   for (const pouch of POUCHES) sync(player, pouch, stateOf(player, pouch));
 }
 
+function answerContents(event) {
+  const pouch = pouchFor(event.item.getId());
+  if (!pouch) return;
+  const state = stateOf(event.player, pouch);
+  const essence = essenceOfType(state.type);
+  if (essence && state.amount > 0) event.contents.push({ id: objId(essence.item), amount: state.amount });
+  event.handled = true;
+}
+
 /**
  * A death that empties the pouches (the storage items' death hook decides when) takes the
  * essence out of each carried pouch.
@@ -640,6 +649,7 @@ function attach(api) {
   api.onCustomEvent("runecrafting:repair-pouches", repairPouches);
   api.onCustomEvent("runecrafting:missing-pouch", answerMissingPouch);
   api.onCustomEvent("bank:empty-containers", bankEmptyContainers);
+  api.onCustomEvent("storage:contents", answerContents);
   api.onCustomEvent("storage:death-containers", (query) => query.containers.push(deathContainer));
   api.onNpcInteraction("Dark Mage", { Repairs: darkMageRepairs });
   api.onNpcDialogueCondition(darkMageCondition);

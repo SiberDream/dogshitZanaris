@@ -20,7 +20,7 @@ const LUMBRIDGE = Object.freeze({ x: 3222, y: 3218 });
 /** The progress of an account that never did the island (below the first step). */
 const NOT_STARTED = 0;
 
-let core, Items, pluginApi;
+let core, pluginApi;
 
 function clearItems(player) {
   const inv = player.getInventory();
@@ -49,7 +49,7 @@ const STARTER_KIT_CONFIG = "TutorialIsland:starterKit";
 const MAX_STACK_AMOUNT = 0x7fffffff;
 
 /** The starter kit, as captured on arrival in Lumbridge. */
-function capturedStarterKit() {
+function capturedStarterKit(Items) {
   return [
     ...[
       Items.BRONZE_AXE, Items.BRONZE_PICKAXE, Items.TINDERBOX, Items.SMALL_FISHING_NET, Items.SHRIMPS,
@@ -68,14 +68,14 @@ function capturedStarterKit() {
 }
 
 /** An entry's item id, from a number or an ItemIdentifiers name; null when it names no item. */
-function starterItemId(id) {
+function starterItemId(id, { ItemIdentifiers, ItemDefinition }) {
   // Number(null) and Number(true) are real items (0 and 1): only numbers and strings name one.
   if (typeof id !== "number" && typeof id !== "string") return null;
   const resolved = typeof id === "string" && !/^\d+$/.test(id.trim())
-    ? Items[id.trim().toUpperCase().replace(/[\s-]+/g, "_")]
+    ? ItemIdentifiers[id.trim().toUpperCase().replace(/[\s-]+/g, "_")]
     : Number(id);
   if (!Number.isInteger(resolved) || resolved < 0) return null;
-  return core.ItemDefinition.forId(resolved) === core.ItemDefinition.DEFAULT ? null : resolved;
+  return ItemDefinition.forId(resolved) === ItemDefinition.DEFAULT ? null : resolved;
 }
 
 const warnedStarterKit = new Set();
@@ -86,16 +86,16 @@ function warnStarterKit(problem) {
 }
 
 /** The kit to give: the world's own when it sets one, otherwise the captured kit. */
-function starterKit() {
-  const configured = pluginApi.getPluginConfig(STARTER_KIT_CONFIG);
-  if (configured === null || configured === undefined) return capturedStarterKit();
+function starterKit(api) {
+  const configured = api.getPluginConfig(STARTER_KIT_CONFIG);
+  if (configured === null || configured === undefined) return capturedStarterKit(api.core.ItemIdentifiers);
   if (!Array.isArray(configured)) {
     warnStarterKit("must be a list of { \"id\", \"amount\" } entries; the default kit is given");
-    return capturedStarterKit();
+    return capturedStarterKit(api.core.ItemIdentifiers);
   }
   const kit = [];
   for (const entry of configured) {
-    const id = starterItemId(entry && typeof entry === "object" ? entry.id : entry);
+    const id = starterItemId(entry && typeof entry === "object" ? entry.id : entry, api.core);
     const amount = entry && typeof entry === "object" && entry.amount !== undefined ? Number(entry.amount) : 1;
     if (id === null) warnStarterKit(`${JSON.stringify(entry)} names no item; skipped`);
     else if (!Number.isInteger(amount) || amount < 1 || amount > MAX_STACK_AMOUNT) {
@@ -113,7 +113,7 @@ function starterKit() {
 function giveStarterKit(player) {
   const inv = player.getInventory();
   const banks = T.canUseBank(player);
-  const kit = starterKit();
+  const kit = starterKit(pluginApi);
   if (!banks) kit.push({ id: core.ItemIdentifiers.COINS, amount: T.takeBankCoins(player) });
   const toDrop = [];
   for (const { id, amount } of kit) {
@@ -393,7 +393,6 @@ function stepBy(player, delta) {
 module.exports = function attach(api) {
   pluginApi = api;
   core = api.core;
-  Items = core.ItemIdentifiers;
   api.persistAttribute(T.PROGRESS_ATTRIBUTE);
   api.persistAttribute(T.BANK_COINS_ATTRIBUTE);
   api.persistAttribute(T.LEGACY_STAGE_ATTRIBUTE);
@@ -413,4 +412,4 @@ module.exports = function attach(api) {
   api.onCustomEvent("tutorial-island:leave", onLeave);
 };
 
-Object.assign(module.exports, { complete, skipTutorial, finishSkip, onLogin, skipOnboarding, SKIP_PENDING_ATTRIBUTE });
+Object.assign(module.exports, { complete, skipTutorial, finishSkip, onLogin, skipOnboarding, starterKit, SKIP_PENDING_ATTRIBUTE });

@@ -214,7 +214,7 @@ function showBoxes(player, boxes, then) {
 
 module.exports = {
   init, data, STEP, ORDER, IDS, NPCS, PROGRESS_ATTRIBUTE, LEGACY_STAGE_ATTRIBUTE, EXPERIENCE_ATTRIBUTE, BANK_COINS_ATTRIBUTE,
-  giveBankCoins, takeBankCoins, canUseBank,
+  giveBankCoins, takeBankCoins, canUseBank, BANK_COINS,
   appliesTo, progress, isActive, setProgress, advance, advanceFrom, onStep, step,
   inTutorial, atTutorial, hasItem, worn, pronoun, later, showBoxes,
   get api() { return api; },

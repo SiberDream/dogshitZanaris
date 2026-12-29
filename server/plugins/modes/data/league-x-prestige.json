@@ -1,0 +1,17 @@
+[
+  { "points": 4000 },
+  { "points": 7500, "maxed": 1 },
+  { "points": 7500, "maxed": 3 },
+  { "points": 10000, "total": 1250 },
+  { "points": 12500, "maxed": 6 },
+  { "points": 15000, "total": 1500 },
+  { "points": 15000, "total": 1750 },
+  { "points": 20000, "maxed": 9 },
+  { "points": 20000, "maxed": 12 },
+  { "points": 24000, "base": 70 },
+  { "points": 24000, "total": 2000 },
+  { "points": 24000, "base": 80 },
+  { "points": 24000, "maxed": 18 },
+  { "points": 24000, "base": 90, "maxed": 20 },
+  { "points": 24000, "total": 2277, "allEchoes": true }
+]
