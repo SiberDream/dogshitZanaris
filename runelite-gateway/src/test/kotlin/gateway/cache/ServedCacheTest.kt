@@ -60,6 +60,16 @@ class ServedCacheTest {
         }
         val scripts = CommandShortcuts.scripts()
         assertTrue(scripts.all { enabled.container(it.archive, it.group) != null })
+        val keyScript = scripts.single { it.name == "tsps_command_shortcut_key" }
+        val teleportsKeys = ByteBuffer.allocate(36)
+            .putShort(Op.ILOAD.id.toShort()).putInt(0)
+            .putShort(Op.ICONST.id.toShort()).putInt(36) // T
+            .putShort(Op.IF_ICMPEQ.id.toShort()).putInt(3)
+            .putShort(Op.ILOAD.id.toShort()).putInt(0)
+            .putShort(Op.ICONST.id.toShort()).putInt(57) // semicolon
+            .putShort(Op.IF_ICMPNE.id.toShort()).putInt(5)
+            .array()
+        assertTrue(keyScript.data.asList().windowed(teleportsKeys.size).contains(teleportsKeys.asList()))
         teleports = ""
         val disabled = served.refresh()
         assertTrue(scripts.all { disabled.container(it.archive, it.group) == plain.container(it.archive, it.group) })

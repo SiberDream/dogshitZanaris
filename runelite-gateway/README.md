@@ -116,7 +116,8 @@ Commands, Teleports, Custom shops, Max hits, Grouping, Duel Arena options, Prese
 the side-journal summary, the Pumpkin by Numbers map, Bots, Admin tools, the staff item and NPC
 spawners, Monster Examine and Bestiary with its map navigator, as those plugins are enabled on the world. Click a search field
 to type in it. Scroll with the mouse wheel or scrollbar. Searchable modals handle Escape inside
-the window. **Ctrl+/** opens Commands and **Ctrl+;** opens Teleports.
+the window. **Ctrl+/** opens Commands. **Ctrl+T** or **Ctrl+;** opens Teleports with the same
+permissions as `::teleports`.
 `::commands <search text>` and `::teleports <search text>` accept a prefill.
 RuneLite Key Remapping yields to a focused search field and resumes when you leave the field
 or close the window.

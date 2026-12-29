@@ -12,6 +12,7 @@ internal object CommandShortcuts {
     private const val SHIFT = 81
     private const val ALT = 86
     private const val SLASH = 73
+    private const val T = 36
     private const val SEMICOLON = 57
     private const val EVENT_KEY_CODE = Int.MIN_VALUE + 8
     private val roots = listOf(548, 161, 164)
@@ -51,7 +52,9 @@ internal object CommandShortcuts {
             op(ILOAD, 1); push(1); branch(IF_ICMPNE, "done")
             push("commands"); op(DOCHEAT); op(RETURN)
             label("teleports")
+            op(ILOAD, 0); push(T); branch(IF_ICMPEQ, "openTeleports")
             op(ILOAD, 0); push(SEMICOLON); branch(IF_ICMPNE, "done")
+            label("openTeleports")
             op(ILOAD, 2); push(1); branch(IF_ICMPNE, "done")
             push("teleports"); op(DOCHEAT)
             label("done")
