@@ -55,7 +55,7 @@ function currentStep(player) {
     return;
   }
   const { x, y, z } = step.location;
-  Teleports.go(player, KEY, { label: "Current step", location: new core.Location(x, y, z ?? 0) });
+  Teleports.go(player, KEY, { label: "Current step", location: new core.Location(x, y, z ?? 0), exact: step.exact });
 }
 
 function faloItem(request) {

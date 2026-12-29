@@ -1,0 +1,9 @@
+{
+  "item": "Clues, achievements & collections/Elite clues",
+  "note": "2026-12-29, dogshitZanaris. The Vannaka elite clue uses his Edgeville Dungeon spawn as its travel target. The Clue Compass and clue contracts land on the BIP dig tile. The BIP step also accepts a dig from a cardinally adjacent tile because the rev 243 fairy ring is solid for walking. The OSRS Wiki elite guide identifies Vannaka and BIP as the intended targets. Offline tests verify the landings against the map and the dig range. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/Runtime.TreasureTrails.js",
+    "server/tests/treasure-trails-elite.test.cjs",
+    "server/tests/league-relic-effects-items.test.cjs"
+  ]
+}

@@ -80,7 +80,7 @@ function teleportToClue(event) {
   const contract = core.ItemIdentifiers[effect.contract];
   if (!player.getInventory().contains(contract)) return true;
   const { x, y, z } = step.location;
-  Teleports.go(player, KEY, { label: "Current step", location: new core.Location(x, y, z ?? 0), remember: false },
+  Teleports.go(player, KEY, { label: "Current step", location: new core.Location(x, y, z ?? 0), exact: step.exact, remember: false },
     { item: contract, onStart: () => player.getInventory().deleteNumber(contract, 1) });
   return true;
 }

@@ -73,6 +73,7 @@ function fixture() {
   };
   const digHere = () => { const event = { player, itemId: I.SPADE, option: "Dig", allow: true }; Runtime.dig(event); return event.allow; };
   return { api, player, items, worn, skills, attributes, actions, sent, spawned, place, talk, digHere,
+    move: (x, y, z) => { position = new core.Location(x, y, z); },
     event: (slot = 0) => ({ player, slot, item: items[slot], itemId: items[slot]?.getId() }),
     // A challenge scroll is carried beside the clue (slot 0), linked by the trail's token.
     scrollSlot: id => items.findIndex((item, slot) => slot > 0 && item?.getId() === id && item.getAmount() > 0),
@@ -88,6 +89,23 @@ const outfit = step => step.equipment.filter(requirement => requirement.emptySlo
 const ofKind = (family, target) => steps().filter(step => step.family === family && (!target || step.target === target));
 const SKILL_CHALLENGES = require("../plugins/treasuretrails/trails/data/skill-challenges.json");
 const sherlockStep = () => steps().find(step => step.skill);
+
+test("the BIP elite clue accepts a dig on the ring or from its edge", () => {
+  const f = fixture();
+  const step = steps().find(({ text }) => text.startsWith("Right on the blessed border"));
+  const { x, y, z } = step.location;
+  f.place(step);
+  f.items[1] = new core.Item(I.SPADE, 1);
+  f.move(x, y + 2, z);
+  assert.equal(f.digHere(), true);
+  f.move(x, y + 1, z + 1);
+  assert.equal(f.digHere(), true);
+  f.move(x + 1, y, z);
+  assert.equal(f.digHere(), false);
+  assert.equal(f.state().completed, 2);
+  f.place(step);
+  assert.equal(f.digHere(), false, "digging on the ring still works");
+});
 
 /** Ground drops go to `dropped` instead of the world while `run` runs. */
 function catchingDrops(run) {

@@ -12,6 +12,8 @@ const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = Tiers;
 const SKILL_CHALLENGES = require("./data/skill-challenges.json");
 const NPC_SPAWNS = require("../../../data/definitions/npc-spawns.json");
 const MASTER_PARTS = require("./data/master-parts.json");
+const VANNAKA_CLUE = "cluehelper_cryptic_elite_vannaka";
+const BIP_DIG_CLUE = "cluehelper_cryptic_elite_0_53_51_18_60";
 // A three-part master step's torn parts, as the cache names them.
 const TORN_PARTS = ["trail_master_part1", "trail_master_part2", "trail_master_part3"];
 // The clue helper names a target tile but no area. Emote steps accept the beginner
@@ -73,6 +75,12 @@ function data(tier) {
 /** The tier's catalogue, with the steps and Sherlock tasks this server can finish. */
 function loadCatalogue(tier) {
   const loaded = Catalogue.load(core, tier);
+  // The cache's Vannaka target is inside the wall east of his actual Edgeville Dungeon spawn.
+  const vannaka = loaded.steps.find(step => step.key === VANNAKA_CLUE);
+  if (vannaka) {
+    const spawn = NPC_SPAWNS.find(entry => vannaka.npcIds.includes(entry.id ?? core.NpcIdentifiers[entry.key]));
+    if (spawn) vannaka.location = { x: spawn.x, y: spawn.y, z: spawn.level };
+  }
   loaded.supportedTasks = [...loaded.tasks.values()].filter(task => SKILL_CHALLENGES[task.key]);
   // Master's three-part steps draw their cryptics from these (Wiki: "three cryptic clues in one step").
   loaded.parts = loaded.steps.filter(step => isPart(loaded, step) && partRollable(step));
@@ -790,11 +798,19 @@ function killDrop({ killer, npc, npcId }) {
   killer.sendMessage("<col=ff0000>You spot a new clue falling to the floor.</col>");
 }
 
+function atDigSpot(player, step) {
+  const at = location(player);
+  const spot = step.location;
+  if (distance(at, spot) === 0) return true;
+  // BIP's centre is solid for walking. Digging from its edge lets players approaching on foot finish the clue.
+  return step.key === BIP_DIG_CLUE && at.z === spot.z && Math.abs(at.x - spot.x) + Math.abs(at.y - spot.y) === 1;
+}
+
 function dig(event) {
   const { player } = event;
   if (!isDig(core, event, itemId => player.getInventory().getItems().some(item => item && item.getId() === itemId))) return;
   const trail = startedTrails(player).find(entry => ["map", "cryptic", "coordinate", "fairyring"].includes(entry.step.family) &&
-    entry.step.target === "coord" && distance(location(player), entry.step.location) === 0);
+    entry.step.target === "coord" && atDigSpot(player, entry.step));
   if (!trail) return;
   event.allow = false;
   playDig(core, event);
@@ -1061,6 +1077,7 @@ const LAST_READ_ATTRIBUTE = "treasure-trails:last-read";
  * "treasure-trails:current-step" { player, location, target }: where the clue the player read last
  * leads (a league relic's clue compass), while that trail is still carried; `target` is the step's
  * kind of goal ("npc", "loc", "kill", "coord", ...) and `family` its step's ("hotcold", "emote", ...).
+ * BIP needs an exact landing, like a fairy-ring teleport, so the player can dig on the ring itself.
  */
 function currentStep(request) {
   if (!request?.player) return;
@@ -1070,6 +1087,7 @@ function currentStep(request) {
   request.location = trail.step.location;
   request.target = trail.step.target ?? null;
   request.family = trail.step.family ?? null;
+  if (trail.step.key === BIP_DIG_CLUE) request.exact = true;
 }
 
 module.exports = function attachTreasureTrails(pluginApi) {

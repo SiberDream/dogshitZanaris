@@ -587,3 +587,28 @@ test("Bank Heist: live's banks, names and order (rsprox 234/3278), each with a t
     assert.equal(teleports.length, before, `${player.getUsername()}'s briefcase does nothing`);
   }
 });
+
+test("Clue Compass lands by Vannaka and directly on the BIP dig tile against the real map", () => {
+  const { RegionManager } = core;
+  RegionManager.init();
+  RegionManager.loadMapFiles(3147, 9914);
+  RegionManager.loadMapFiles(3410, 3324);
+  assert.equal(RegionManager.blocked(new Location(3164, 9913, 0), null), true, "old Vannaka target is inside the wall");
+  assert.equal(RegionManager.blocked(new Location(3410, 3324, 0), null), true, "BIP's centre is solid for walking");
+  const { byName } = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails");
+  const tier = byName.get("elite");
+  for (const [key, expected] of [
+    ["cluehelper_cryptic_elite_vannaka", [3147, 9914, 0]],
+    ["cluehelper_cryptic_elite_0_53_51_18_60", [3410, 3324, 0]],
+  ]) {
+    const player = character(key, "league-x", { 1: "clue-compass" }, 9);
+    const step = TrailRuntime.data(tier).steps.find((entry) => entry.key === key);
+    const clue = new Item(step.itemId, 1).setMetaValue(TrailRuntime.metaKey(tier),
+      { version: 1, token: key, revision: 0, row: step.row, completed: 0, length: 5 });
+    player.getInventory().add(clue, false);
+    player.setAttribute("treasure-trails:last-read", { tier: tier.name, token: key });
+    click("Clue compass", "Current-step", player);
+    assert.deepEqual(at(teleports.at(-1)), expected, key);
+  }
+  assert.equal(teleports.length, 2);
+});
