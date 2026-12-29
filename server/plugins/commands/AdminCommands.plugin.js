@@ -1445,7 +1445,7 @@ module.exports = {
     api.registerCommand("bank", ({ player }) => {
       player.getBank(player.getCurrentBankTab()).open();
       return true;
-    }, PlayerRights.OWNER, "Open bank");
+    }, PlayerRights.ADMINISTRATOR, "Open bank");
 
     api.registerCommand("runes", ({ player }) => {
       const inventory = player.getInventory();

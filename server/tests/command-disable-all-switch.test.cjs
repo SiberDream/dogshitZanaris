@@ -98,13 +98,20 @@ test("switch on: a staff-level command is unchanged (a player gets the permissio
   assert.deepEqual(ran, ["probestaff:owner"]);
 });
 
-test("switch on: ::bank stays as it is (owner-only; a player gets the permission denial)", () => {
-  worldConfig({ "commands:disableAll": true });
-  ran.length = 0;
-  const low = player(PlayerRights.NONE);
-  chat(low, "bank");
-  assert.deepEqual(low.messages, [DENIED]);
-  assert.ok(!low.messages.includes(UNKNOWN));
+test("::bank opens the current tab for privilege 2 and above, even with player commands disabled", () => {
+  for (const disabled of [false, true]) {
+    worldConfig({ "commands:disableAll": disabled });
+    for (const rights of [PlayerRights.NONE, PlayerRights.MODERATOR, PlayerRights.ADMINISTRATOR, PlayerRights.OWNER, PlayerRights.DEVELOPER]) {
+      const p = player(rights);
+      const opened = [];
+      p.getCurrentBankTab = () => 2;
+      p.getBank = (tab) => ({ open: () => opened.push(tab) });
+      chat(p, "bank");
+      const allowed = rights.getId() >= 2;
+      assert.deepEqual(opened, allowed ? [2] : []);
+      assert.deepEqual(p.messages, allowed ? [] : [DENIED]);
+    }
+  }
 });
 
 test("switch on: a commands:permissions rank that raises a player-level command still applies", () => {
