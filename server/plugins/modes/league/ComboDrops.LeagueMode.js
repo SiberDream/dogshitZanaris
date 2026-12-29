@@ -56,7 +56,7 @@ function anyPiece(player, league, itemId) {
 /** "npc-drops:roll" / "drops:rolled": a league character's parts become their finished items. */
 function finishDrops(event) {
   if (!Array.isArray(event?.drops)) return;
-  const league = Common.leagueOf(event.player);
+  const league = Common.leagueTypeOf(event.player);
   if (league === null) return;
   const all = table();
   let npc;
@@ -79,7 +79,7 @@ function finishDrops(event) {
  * three weapons, so each raid names its own as its loot is claimed.
  */
 function logPart(request) {
-  const league = Common.leagueOf(request.player);
+  const league = Common.leagueTypeOf(request.player);
   if (league === null || request.loggedId != null) return;
   const parts = DATA.items.filter(({ finished, leagues }) => leagues.includes(league)
     && core.CacheDefinitions.getObjId(finished) === request.itemId);
@@ -90,7 +90,7 @@ function logPart(request) {
 
 /** "quest:equipment-waived": a finished item whose training sits in a region its league does not ask for (`noTraining`). */
 function waiveTraining(request) {
-  const league = Common.leagueOf(request.player);
+  const league = Common.leagueTypeOf(request.player);
   if (league !== null && DATA.items.some(({ finished, leagues, noTraining }) => noTraining && leagues.includes(league)
     && core.CacheDefinitions.getObjId(finished) === request.itemId)) request.waived = true;
 }

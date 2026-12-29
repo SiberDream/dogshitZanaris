@@ -1,4 +1,4 @@
-// Demonic Pacts' Dizana's quiver saves ammo by default (Wiki, Demonic_Pacts_League boss and drop changes).
+// Demonic Pacts and League X: a worn Dizana's quiver saves ammo without an Ava's device.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -22,12 +22,15 @@ before(async () => {
   Quiver = require("../plugins/items/DizanasQuiver.plugin");
 });
 
-function character(t, profile) {
+function character(t, type) {
+  const profile = type === 9 ? "league-x" : type === null ? "main" : "league";
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setIndex(next++);
   player.setUsername(`qvr${next}`);
   player.setProfile(profile);
+  player.setAttribute("bot-skip-persistence", true);
+  if (type !== null) player.setAttribute("league:type", type);
   player.setRegistered(true);
   player.setLocation(new core.Location(2475, 5144, 0));
   player.needsPlacement = false;
@@ -45,17 +48,26 @@ function character(t, profile) {
 }
 after(() => PM.emitServerShutdown({}));
 
-test("a Demonic Pacts character's worn quiver saves ammo with no Ava's device applied", (t) => {
-  const getConfig = PM.getPluginConfig.bind(PM);
-  let leagueType = 6;
-  t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? leagueType : getConfig(key, fallback));
-  const saving = (profile) => {
-    const player = character(t, profile);
-    player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(core.ItemIdentifiers.DIZANAS_QUIVER, 1));
-    return Quiver._test.avaRecovery(player);
-  };
-  assert.equal(saving("league"), 80); // the owner's decision (Ava's assembler's rate), not sourced
-  assert.equal(saving("main"), null);
-  leagueType = 5;
-  assert.equal(saving("league"), null);
+test("Demonic Pacts and League X recover ammunition with a worn quiver and no Ava upgrade", (t) => {
+  const { DIZANAS_QUIVER, MAGIC_SHORTBOW, RUNE_ARROW } = core.ItemIdentifiers;
+  let roll = 20;
+  const getRandom = core.Misc.getRandom.bind(core.Misc);
+  t.mock.method(core.Misc, "getRandom", (max) => max === 99 ? roll : getRandom(max));
+
+  for (const [type, recovery] of [[6, 80], [9, 80], [5, 0], [4, 0], [null, 0]]) {
+    const player = character(t, type);
+    assert.equal(PM.rangedAmmoRecovery(player), 0, "the passive requires a worn quiver");
+    player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(DIZANAS_QUIVER, 1));
+    player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(MAGIC_SHORTBOW, 1));
+    player.setAttribute(Quiver.ATTRIBUTE, { id: RUNE_ARROW, amount: 5 });
+    assert.equal(Number(player.getAttribute(Quiver.AVA_ATTRIBUTE)) || 0, 0);
+    assert.equal(PM.rangedAmmoRecovery(player), recovery, `recovery in league ${type}`);
+
+    roll = 20;
+    assert.ok(PM.decrementRangedAmmo(player, null, 1), "uses the quiver's ammo stack");
+    assert.equal(Quiver.stored(player).amount, recovery ? 5 : 4, "the first roll above the break chance is saved only in the opted-in leagues");
+    roll = 19;
+    assert.ok(PM.decrementRangedAmmo(player, null, 1));
+    assert.equal(Quiver.stored(player).amount, recovery ? 4 : 3, "the ammo can still break");
+  }
 });

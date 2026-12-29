@@ -31,7 +31,7 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 afterEach(() => { Math.random = realRandom; });
 
-/** A real player of league 5 or 6, or a main one; `lines` are its collection log lines. */
+/** A real player of the selected season or a main character; `lines` are its collection log lines. */
 function character(t, league = 0) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
@@ -42,7 +42,7 @@ function character(t, league = 0) {
   player.needsPlacement = false;
   player.setLocation(new core.Location(3200, 3200, 0));
   if (league) {
-    player.setProfile("league");
+    player.setProfile(league === 9 ? "league-x" : "league");
     player.setAttribute("league:type", league);
   }
   const lines = [];
@@ -154,7 +154,7 @@ test("the brimstone chest: its hasta fills the broken hasta's slot, and the line
   const Chests = require("../plugins/objects/keychests/Chests.KeyChests");
   const chest = require("../plugins/objects/keychests/Data.KeyChests").get().chests.find((entry) => entry.key === "brimstone");
   // As recorded: "Broken dragon hasta" on a normal world (234/819 t8712), "Dragon hasta" in Raging Echoes (227/910489 t15738).
-  for (const [league, given, line] of [[5, "brut_dragon_spear", "Dragon hasta"], [0, "broken_dragon_hasta", "Broken dragon hasta"]]) {
+  for (const [league, given, line] of [[5, "brut_dragon_spear", "Dragon hasta"], [9, "brut_dragon_spear", "Dragon hasta"], [0, "broken_dragon_hasta", "Broken dragon hasta"]]) {
     const { player, lines } = character(t, league);
     player.getInventory().add(new core.Item(chest.keyId, 1), false);
     const object = new core.GameObject(chest.locId, new core.Location(1309, 3783, 0), 10, 0);

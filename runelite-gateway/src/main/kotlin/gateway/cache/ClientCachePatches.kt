@@ -10,6 +10,10 @@ object ClientCachePatches {
     private const val SPELL_MEETS_QUEST_REQUIREMENT = 4128
     // Unused in revision 242, shared with PacketSender and the browser script patch.
     private const val VARP_BYPASS_SPELL_QUEST_REQUIREMENTS = 6244
+    private const val LEAGUE_TASK_COMPLETE = 9470
+    private const val STOCK_TASK_POSITIONS = 1984
+    // League X's taskCompletionVarps in league-variants.json, also read by the browser CS2 patch.
+    const val LEAGUE_X_TASK_COMPLETION_VARP = 6398
 
     /**
      * Enum 850: the world the Grouping tab (interface 76) suggests for each activity. Script 435
@@ -43,6 +47,33 @@ object ClientCachePatches {
             ByteBuffer.wrap(patched).putInt(footer + prefix.size, input.getInt(footer) + 5)
             patched
         }
+    }
+
+    /** Leave all stock task positions on the original script, including its relative switch offsets. */
+    val leagueXTaskCompletion = FilePatch.of(CLIENTSCRIPT_ARCHIVE, LEAGUE_TASK_COMPLETE, 0) { script ->
+        val input = ByteBuffer.wrap(script)
+        require(input.get(0).toInt() == 0 && input.getShort(1).toInt() == 33 && input.getInt(3) == 0 &&
+            input.getShort(7).toInt() == 0 && input.getInt(9) == 32) { "unexpected League task completion script" }
+        // For positions in the appended word, return testbit(varp, position - 1984).
+        val prefix = ByteBuffer.allocate(63)
+            .putShort(33).putInt(0)
+            .putShort(0).putInt(STOCK_TASK_POSITIONS)
+            .putShort(9).putInt(9)
+            .putShort(33).putInt(0)
+            .putShort(0).putInt(STOCK_TASK_POSITIONS + Int.SIZE_BITS)
+            .putShort(32).putInt(6)
+            .putShort(1).putInt(LEAGUE_X_TASK_COMPLETION_VARP)
+            .putShort(33).putInt(0)
+            .putShort(0).putInt(STOCK_TASK_POSITIONS)
+            .putShort(4001).put(0)
+            .putShort(4010).put(0)
+            .putShort(21).put(0)
+            .array()
+        val switchLength = input.getShort(script.size - 2).toInt() and 0xffff
+        val footer = script.size - 2 - switchLength - 16
+        val patched = script.copyOfRange(0, 1) + prefix + script.copyOfRange(1, script.size)
+        ByteBuffer.wrap(patched).putInt(footer + prefix.size, input.getInt(footer) + 12)
+        patched
     }
 
     /** Tin to perfect gold (2924-2933), then lead and nickel ore, as `ORES` in Furnace.BlastFurnace.js. */

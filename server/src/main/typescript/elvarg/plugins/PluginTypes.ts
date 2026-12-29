@@ -1874,6 +1874,7 @@ export interface PluginCoreApi {
   LOGIN_FLAG_CHARACTER_SELECT: number;
   MAIN_PROFILE: import("../game/entity/impl/player/persistence/PlayerProfile").PlayerProfile;
   LEAGUE_PROFILE: import("../game/entity/impl/player/persistence/PlayerProfile").PlayerProfile;
+  isLeagueProfile: typeof import("../game/entity/impl/player/persistence/PlayerProfile").isLeagueProfile;
   HARDCORE_PROFILE: import("../game/entity/impl/player/persistence/PlayerProfile").PlayerProfile;
   /** Every character profile, the main one first (persistence/PlayerProfile). */
   PLAYER_PROFILES: readonly import("../game/entity/impl/player/persistence/PlayerProfile").PlayerProfile[];

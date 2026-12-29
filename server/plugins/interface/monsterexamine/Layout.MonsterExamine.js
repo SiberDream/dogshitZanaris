@@ -42,7 +42,7 @@ function buildInterface() {
   add(C.PREVIEW_BACKGROUND, preview, { type: TYPE_RECTANGLE, widthMode: 1, heightMode: 1,
     filled: true, color: COLOR.inset });
   add(C.MODEL, preview, { type: TYPE_MODEL, rawX: 2, rawY: 2, rawWidth: 214, rawHeight: 150,
-    modelId: -1, npcFullBody: true, rotationX: 160, rotationY: 256 });
+    modelId: -1, npcFullBody: true, npcPreviewFit: true, rotationX: 160, rotationY: 256, modelZoom: 600 });
   add(C.PREVIEW_BORDER, preview, { type: TYPE_RECTANGLE, widthMode: 1, heightMode: 1, filled: false, color: 0x685438 });
   add(C.SUMMARY, root, { ...text, rawX: 14, rawY: 195, rawWidth: 218, rawHeight: 20,
     fontId: FONT.normal, xTextAlignment: 1, yTextAlignment: 1 });

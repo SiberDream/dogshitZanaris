@@ -164,6 +164,8 @@ locally and never send a widget gameplay packet. Empty info fields omit that men
 
 ## Panel and list behaviour
 
+- `nativeGeometry` overrides component positions and dimensions in the revision-243 gateway.
+  Use it when a stock gameframe needs a compact arrangement of the same components and actions.
 - `lifecycle.persistOnWorldInteraction: true` keeps the custom main panel open during
   walking, item actions (including equips and drops), combat hits, teleports and skill
   starts via `SkillManager.startSkillable`. Those actions still end input prompts and

@@ -14,7 +14,7 @@ const Common = require("./Common.LeagueMode");
 
 /** The passive `key` of the player's league if its gate tier (`fromTier`, a number) is reached, else null. */
 function passive(player, key) {
-  const type = Common.leagueOf(player);
+  const type = Common.leagueTypeOf(player);
   if (type === null) return null;
   const entry = Common.passives(type)[key];
   if (!entry || typeof entry.fromTier !== "number") return null;
@@ -23,7 +23,7 @@ function passive(player, key) {
 
 /** The value of the passive `key` for the highest tier reached (`fromTier` a map of tier -> value), or null below its first tier. */
 function tierValue(player, key) {
-  const type = Common.leagueOf(player);
+  const type = Common.leagueTypeOf(player);
   if (type === null) return null;
   const entry = Common.passives(type)[key];
   if (!entry || typeof entry.fromTier !== "object") return null;
@@ -374,7 +374,7 @@ function minigameXpReward(request) {
   request.message = entry.message;
 }
 
-/** `tormented-synapse:instant` { player, instant }: Raging Echoes' Inspect converts a synapse to emberlight, a scorching bow or a purging staff. */
+/** `tormented-synapse:instant` { player, instant }: Inspect offers Emberlight, a scorching bow or a purging staff in seasons with the passive. */
 function synapseInstant(request) {
   if (passive(request.player, "synapseInstant")) request.instant = true;
 }
@@ -406,7 +406,7 @@ function teamUniques(request) {
   if (request.raid === "tob" ? request.hardMode : request.raidLevel >= rules.toaRaidLevel) request.team = true;
 }
 
-/** `scythe:blood-cost` { player, runesPerCharge }: Raging Echoes' and Demonic Pacts' scythe of vitur charges with blood runes only. */
+/** `scythe:blood-cost` { player, runesPerCharge }: the season's blood-rune-only cost per charge. */
 function scytheBloodCost(request) {
   const cost = passive(request.player, "scytheBloodRunes");
   if (cost) request.runesPerCharge = cost.runesPerCharge;

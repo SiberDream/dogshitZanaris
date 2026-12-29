@@ -13,10 +13,13 @@ import gateway.cache.StructTypes
 import gateway.headless.HeadlessClient
 import gateway.headless.TestCache
 import gateway.tsps.TspsContent
+import net.rsprox.protocol.game.outgoing.model.interfaces.IfOpenSub
 import net.rsprox.protocol.game.outgoing.model.misc.client.ServerTickEnd
 import net.rsprox.protocol.game.outgoing.model.varp.VarpLarge
 import net.rsprox.protocol.game.outgoing.model.varp.VarpSmall
+import net.rsprox.protocol.v243.game.incoming.decoder.prot.GameClientProt
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
@@ -24,7 +27,7 @@ import java.nio.file.Files
 /**
  * A league world through the gateway: the content data tsps sends its league characters
  * (/api/league-content) comes out of JS5 in the cache, as the browser client applies it. Needs tsps
- * running a league world whose content the cache lacks (`league:type` 4 or 5); the task test also
+ * running a league world whose content the cache lacks (for example `league:type` 4, 5 or 9); the task test also
  * needs `DEV_USERNAME`, and completes a task on that account.
  */
 class LeagueContentTest {
@@ -39,12 +42,74 @@ class LeagueContentTest {
     }
 
     @Test
+    fun `League X awards the inherited Leagues Menu task on a fresh native login`() {
+        assumeTrue(league == 9, "requires a League X world")
+        val tasks = checkNotNull(catalog(9))
+        val position = tasks.indexOfFirst { (id, _) -> id == "open-the-leagues-menu" }
+        check(position in 0 until COMPLETION_POSITIONS)
+        val served = Served(LiveGateway.client())
+        val list = EnumDefinition.decode(served.files(ENUM_GROUP).getValue(TASK_ENUM)).entries
+        val row = DbTypes.decodeRow(served.files(DbTypes.ROW_GROUP).getValue(list.getValue(position) as Int))
+        assertEquals(listOf(tasks[position].second), row.columns.getValue(NAME_COLUMN).values, "League X serves the inherited task row")
+        assertEquals(tasks.size + 160 + 228 + 116 + 2, list.size, "the native list also includes both pilot tasks")
+        val last = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Obtain 50 Million XP in 3 non-combat skills") }
+        assertEquals(last.id, list.getValue(1983), "the final General task retains the last stock bit")
+        val echo = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Defeat 1 unique Echo Boss") }
+        assertEquals(echo.id, list.getValue(1984), "the first Echo task starts the extended completion word")
+        val rumours = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Complete a Hunter Rumour") }
+        val importedSlot = list.entries.single { it.value == rumours.id }.key
+        assertTrue(importedSlot >= tasks.size, "imported task uses a new completion position")
+        assertEquals(rumours.columns[NAME_COLUMN],
+            DbTypes.decodeRow(served.files(DbTypes.ROW_GROUP).getValue(rumours.id)).columns.getValue(NAME_COLUMN).values)
+        assertEquals(40, EnumDefinition.decode(served.files(ENUM_GROUP).getValue(2671)).entries.getValue(2))
+
+        val name = LiveGateway.newAccount("gwlx")
+        LiveGateway.login(name).use { game ->
+            var page = game.awaitInterface(378, 558, 677, 679)
+            repeat(3) {
+                if (page == 677) return@repeat
+                when (page) {
+                    378 -> game.button(378, 72) // Play on the welcome screen.
+                    558 -> {
+                        game.sendVarByte(GameClientProt.RESUME_P_STRINGDIALOG.opcode, name.toByteArray(Charsets.US_ASCII) + byteArrayOf(0))
+                        game.ticks(TICKS, HashMap())
+                        game.button(558, 18) // Set display name after lookup.
+                    }
+                    679 -> game.button(679, 74) // Confirm the character designer.
+                }
+                page = game.awaitInterface(378, 558, 677, 679)
+            }
+            assertEquals(677, page, "the League tutorial opens after character setup")
+            game.button(677, 9) // Get Started.
+            val varps = HashMap<Int, Int>()
+            game.ticks(TICKS, varps)
+            val varp = FIRST_COMPLETION_VARP + position / 32
+            val mask = 1 shl (position % 32)
+            assertEquals(0, (varps[varp] ?: 0) and mask)
+            game.button(629, 34) // Open the Leagues tab.
+            game.ticks(TICKS, varps)
+            assertEquals(mask, (varps[varp] ?: 0) and mask, "the inherited task's completion bit")
+        }
+    }
+
+    private fun HeadlessClient.Game.awaitInterface(vararg ids: Int): Int {
+        val opened = mutableSetOf<Int>()
+        // Lumbridge's map updates can precede the first interface by several thousand packets.
+        for (message in generateSequence(::next).take(25_000).filterIsInstance<IfOpenSub>()) {
+            if (message.interfaceId in ids) return message.interfaceId
+            opened.add(message.interfaceId)
+        }
+        error("the client opened $opened while waiting for interfaces ${ids.joinToString()}")
+    }
+
+    @Test
     fun `js5 serves every enum, struct and db row of the league's content`() {
         assumeTrue(!content.isEmpty, "tsps runs no league with content (league $league)")
         val served = Served(LiveGateway.client())
         val cacheEnums = TestCache.cache.files(CONFIG_ARCHIVE, ENUM_GROUP)
+        val servedEnums = served.files(ENUM_GROUP)
         for (row in content.enums) {
-            val enum = EnumDefinition.decode(served.files(ENUM_GROUP).getValue(row.id))
+            val enum = EnumDefinition.decode(servedEnums.getValue(row.id))
             assertEquals(row.entries, enum.entries, "entries of enum ${row.id}")
             assertEquals(row.default, enum.default, "default of enum ${row.id}")
             cacheEnums[row.id]?.let { assertEquals(EnumDefinition.decode(it).valueType, enum.valueType, "a cache enum keeps its value type: ${row.id}") }
@@ -58,7 +123,9 @@ class LeagueContentTest {
             for ((param, value) in row.params) {
                 val old = (before[param] as? Int)?.let(cacheEnums::get)?.let(EnumDefinition::decode) ?: continue
                 if (value == before[param] || value !is Int || cacheEnums.containsKey(value)) continue
-                val new = EnumDefinition.decode(served.files(ENUM_GROUP).getValue(value))
+                // An integer param can point to a struct whose old ID also exists as an enum.
+                val replacement = servedEnums[value] ?: continue
+                val new = EnumDefinition.decode(replacement)
                 assertEquals(old.keyType to old.valueType, new.keyType to new.valueType, "enum $value in struct ${row.id} param $param")
             }
         }
@@ -110,8 +177,11 @@ class LeagueContentTest {
 
     /** A league's tasks (id, name) in list order, where its position is its completion bit; null when the cache carries its list. */
     private fun catalog(league: Int): List<Pair<String, String>>? {
-        val json = JsonParser.parseString(Files.readString(TestCache.config.root.resolve("server/plugins/modes/data/league-tasks.json"))).asJsonObject
-        val catalog = json.getAsJsonObject("leagues").getAsJsonObject(league.toString()) ?: return null
+        val data = TestCache.config.root.resolve("server/plugins/modes/data")
+        val variants = JsonParser.parseString(Files.readString(data.resolve("league-variants.json"))).asJsonObject
+        val rulesType = variants.getAsJsonObject(league.toString())?.get("baseType")?.asInt ?: league
+        val json = JsonParser.parseString(Files.readString(data.resolve("league-tasks.json"))).asJsonObject
+        val catalog = json.getAsJsonObject("leagues").getAsJsonObject(rulesType.toString()) ?: return null
         if (catalog.get("fromCache")?.asBoolean == true) return null
         return catalog.getAsJsonArray("tasks").map { it.asJsonObject.let { task -> task.get("id").asString to task.get("name").asString } }
     }

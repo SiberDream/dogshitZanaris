@@ -26,9 +26,9 @@ function completionVarps() {
 }
 
 /** The completion varp values for a set of task ids. */
-function bitsOf(type, ids) {
+function bitsOf(type, ids, varps) {
   const { byId } = Common.catalog(type);
-  const values = new Array(VARPS.length).fill(0);
+  const values = new Array(varps.length).fill(0);
   for (const id of ids) {
     const task = byId.get(String(id));
     if (!task) continue;
@@ -39,17 +39,19 @@ function bitsOf(type, ids) {
 }
 
 /** Sends the varps whose value changed since the last send (every one on `all`). */
-function sendBits(player, values, { all = false } = {}) {
+function sendBits(player, type, ids, { all = false } = {}) {
+  const varps = [...VARPS, ...Common.extraCompletionVarps(type)];
+  const values = bitsOf(type, ids, varps);
   const previous = lastSent.get(player) ?? [];
   const sender = player.getPacketSender();
-  VARPS.forEach((varp, slot) => {
+  varps.forEach((varp, slot) => {
     if (all || previous[slot] !== values[slot]) sender.sendConfig(varp, values[slot]);
   });
   lastSent.set(player, values);
 }
 
 function syncBits(player, type, options) {
-  sendBits(player, bitsOf(type, Common.completedIds(player)), options);
+  sendBits(player, type, Common.completedIds(player), options);
 }
 
 /**
@@ -105,7 +107,7 @@ function complete(player, id, type = Common.leagueOf(player), gift = false) {
   const external = Common.catalog(type).external;
   if (external) return external.complete(player, task);
   if (!gift && areaLocked(player, task)) return false;
-  sendBits(player, bitsOf(type, [...completed, task.id]));
+  sendBits(player, type, [...completed, task.id]);
   const award = { player, id: task.id, points: task.points, name: task.name, awarded: false };
   Common.api.emitCustomEvent("league:award-task", award);
   if (!award.awarded) return false;
@@ -127,18 +129,31 @@ function completeRequest(request) {
   request.completed = request.found ? complete(request.player, request.id, type, request.gift === true) : false;
 }
 
+/** A non-mutating check for an activity that needs to know whether a deed can still award credit. */
+function availableRequest(request) {
+  if (!request?.player) return;
+  const { player, id } = request;
+  const type = Common.leagueOf(player);
+  const task = Common.task(type, id);
+  request.leagueType = type;
+  request.available = !!task && !Common.completedIds(player).includes(task.id) && !areaLocked(player, task);
+}
+
 function pointsChanged({ player }) {
   const type = Common.leagueOf(player);
   if (type !== null) syncBits(player, type);
 }
 
-function login({ player, league }) {
+function login(event) {
+  const { player } = event;
+  const league = Common.effectiveType(event);
   if (Common.catalog(league)) syncBits(player, league, { all: true });
 }
 
 module.exports = function attach(api) {
   VARPS = completionVarps();
   api.onCustomEvent("league:complete-task", completeRequest);
+  api.onCustomEvent("league:task-available", availableRequest);
   api.onCustomEvent("league:points-changed", pointsChanged);
   api.onCustomEvent("league:login", login);
 };

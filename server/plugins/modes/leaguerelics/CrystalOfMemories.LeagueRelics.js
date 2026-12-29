@@ -16,6 +16,7 @@ const { recallAllowed } = require("../league/FragmentSage.LeagueMode");
 const MEMORY_ATTRIBUTE = "league:memories";
 const READY_ATTRIBUTE = "league:memories-ready";
 const KEY = "crystal-of-memories";
+const PASSIVE_TIER = 3;
 
 let core;
 let effect;
@@ -39,6 +40,10 @@ function teleportBack(event) {
   const { player } = event;
   if (!ours(player)) return;
   event.handled = true;
+  if (Common.retiredRelics(Common.seasonOf(player)).includes(KEY) && Common.chosen(player)[PASSIVE_TIER - 1] === undefined) {
+    player.sendMessage("Choose a Tier 3 relic before using the Crystal of Memories.");
+    return;
+  }
   const saved = player.getAttribute(MEMORY_ATTRIBUTE);
   if (!saved || !Number.isInteger(saved.x)) {
     player.sendMessage(Common.message("memoriesNothing"));

@@ -81,7 +81,7 @@ function character(name, profile = "league", leagueType = DEMONIC_PACTS) {
   player.getPacketSender = () => sender;
   player.messages = [];
   player.sendMessage = (text) => player.messages.push(text);
-  if (profile === "league") player.setAttribute("league:type", leagueType);
+  if (profile === "league" || profile === "league-x") player.setAttribute("league:type", leagueType);
   hooks.onPlayerLogin({ player, username: name, isNewAccount: false, profile });
   return player;
 }
@@ -145,6 +145,27 @@ test("Amoxliatl's orb comes from the regular boss, not the quest's guardian", ()
   const player = character("amox");
   assert.equal(kill(player, "Amoxliatl", core.NpcIdentifiers.AMOXLIATL)[0].itemId, ORB().VARLAMORE_ECHO_ORB);
   assert.deepEqual(kill(player, "Amoxliatl", core.NpcIdentifiers.AMOXLIATL_2), []);
+});
+
+test("League X opens only Echo Amoxliatl and only after the Varlamore pick", (t) => {
+  Math.random = () => 0;
+  const player = character("x-amox", "league-x", 9);
+  let unlocked = [1, 2];
+  custom["league:areas"] = [query => { if (query.player === player) query.unlocked = unlocked; }];
+  t.after(() => { delete custom["league:areas"]; });
+  const regular = () => kill(player, "Amoxliatl", core.NpcIdentifiers.AMOXLIATL);
+  const prompt = (boss) => emit("echo-boss:entry", { player, boss, enter() {}, handled: false }).handled;
+  player.getInventory().add(new Item(ORB().VARLAMORE_ECHO_ORB));
+  assert.deepEqual(regular(), []);
+  assert.equal(prompt("amoxliatl"), false);
+
+  unlocked = [1, 2, 21];
+  assert.equal(regular()[0].itemId, ORB().VARLAMORE_ECHO_ORB);
+  assert.deepEqual(kill(player, "Amoxliatl", core.NpcIdentifiers.AMOXLIATL_2), []);
+  assert.equal(prompt("amoxliatl"), true);
+  assert.equal(prompts.at(-1).title, "Fight the Echo of Amoxliatl?");
+  assert.equal(prompt("sol-heredit"), false, "the shared orb cannot admit the League V boss");
+  assert.deepEqual(kill(player, "Cerberus", 1), [], "no other Echo source is enabled for League X");
 });
 
 test("the Corrupted Gauntlet's chest rolls the Tirannwn orb (1/15); the normal Gauntlet's does not", () => {

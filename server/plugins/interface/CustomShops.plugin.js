@@ -19,6 +19,7 @@ const COMPONENT = {
   LEFT_VIEW: 4,
   LEFT_SCROLLBAR: 5,
   NOTED_TOGGLE: 6,
+  BROWSE: 7,
   LEFT_BACKGROUND_START: 20,
   LEFT_ICON_START: 60,
   LEFT_LABEL_START: 100,
@@ -27,6 +28,7 @@ const uid = (component) => (GROUP_ID << 16) | component;
 const LEFT_ROW_UIDS = Array.from({ length: LEFT_ROW_COUNT }, (_, row) => uid(COMPONENT.LEFT_LABEL_START + row));
 const LIST_CONTENT_HEIGHT = LEFT_ROW_COUNT * LEFT_ROW_HEIGHT;
 const selectedShopIds = new WeakMap();
+const nativeBrowsing = new WeakSet();
 
 let pluginApi;
 let CombatFactory;
@@ -103,6 +105,22 @@ function buildInterface() {
     text: "Buy noted: Off", fontId: 494, textColor: 0xe8ded0, textShadowed: true, xTextAlignment: 1, yTextAlignment: 1,
     actions: ["Toggle"], flags: FLAG_OP1,
   });
+  add(COMPONENT.BROWSE, root, {
+    type: TYPE_TEXT, hidden: true, isHidden: true, text: "Browse shops", fontId: 494, textColor: 0xffd27f,
+    textShadowed: true, xTextAlignment: 1, yTextAlignment: 1, actions: ["Browse"], flags: FLAG_OP1,
+  });
+
+  const box = (rawX, rawY, rawWidth, rawHeight) => ({ rawX, rawY, rawWidth, rawHeight, width: rawWidth, height: rawHeight });
+  const nativeGeometry = {
+    [COMPONENT.ROOT]: box(0, 0, 490, 320),
+    [COMPONENT.LEFT_PANEL]: box(14, 28, 462, 278),
+    [COMPONENT.SHOP_CONTAINER]: box(1, 0, 488, 320),
+    [COMPONENT.LEFT_TITLE]: box(20, 33, 450, 24),
+    [COMPONENT.LEFT_VIEW]: { ...box(22, 60, 424, 237), scrollWidth: 424, scrollHeight: LIST_CONTENT_HEIGHT },
+    [COMPONENT.LEFT_SCROLLBAR]: box(451, 60, 16, 237),
+    [COMPONENT.BROWSE]: box(7, 1, 113, 19),
+    [COMPONENT.NOTED_TOGGLE]: box(362, 1, 120, 19),
+  };
 
   for (let row = 0; row < LEFT_ROW_COUNT; row++) {
     const y = row * LEFT_ROW_HEIGHT;
@@ -118,11 +136,14 @@ function buildInterface() {
       type: TYPE_TEXT, rawX: 32, rawY: y, rawWidth: 104, rawHeight: 26, width: 104, height: 26,
       text: "", fontId: 494, textColor: 0xe8ded0, textShadowed: true, yTextAlignment: 1, actions: ["Select"], flags: FLAG_OP1,
     });
+    nativeGeometry[COMPONENT.LEFT_BACKGROUND_START + row] = box(0, y, 424, 26);
+    nativeGeometry[COMPONENT.LEFT_LABEL_START + row] = box(32, y, 388, 26);
   }
 
   return {
     groupId: GROUP_ID,
     widgets,
+    nativeGeometry,
     scroll: [{ viewComponent: COMPONENT.LEFT_VIEW, scrollbarComponent: COMPONENT.LEFT_SCROLLBAR, contentHeight: LIST_CONTENT_HEIGHT }],
   };
 }
@@ -157,8 +178,33 @@ function open(player, shop = selectedShop(player, customShops())) {
   selectedShopIds.set(player, shop.definition.getId());
   player.getPacketSender().sendSubInterface(OVERLAY_HOST_UID, GROUP_ID, 0);
   if (ShopManager.open(player, shop.definition.getId(), true, uid(COMPONENT.SHOP_CONTAINER))) {
+    if (isNative(player)) showNativeBrowser(player, false);
     render(player, customShops());
   }
+}
+
+function isNative(player) {
+  return player.getAttribute(pluginApi.core.NATIVE_CLIENT_ATTRIBUTE) === true;
+}
+
+function showNativeBrowser(player, browsing) {
+  if (browsing) nativeBrowsing.add(player);
+  else nativeBrowsing.delete(player);
+  const sender = player.getPacketSender();
+  sender.sendInterfaceDisplayState(uid(COMPONENT.BROWSE), false);
+  sender.sendString(browsing ? "Back to shop" : "Browse shops", uid(COMPONENT.BROWSE));
+  sender.sendInterfaceDisplayState(uid(COMPONENT.SHOP_CONTAINER), browsing);
+  for (const component of [COMPONENT.LEFT_PANEL, COMPONENT.LEFT_TITLE, COMPONENT.LEFT_VIEW, COMPONENT.LEFT_SCROLLBAR]) {
+    sender.sendInterfaceDisplayState(uid(component), !browsing);
+  }
+}
+
+function browse({ player }) {
+  if (isNative(player) && player.getInterfaceId() === ShopManager.MAIN_INTERFACE_ID &&
+      player.getPacketSender().isSubInterfaceOpen(GROUP_ID) && canUseShops(player)) {
+    showNativeBrowser(player, !nativeBrowsing.has(player));
+  }
+  return true;
 }
 
 function selectShop(player, row) {
@@ -213,6 +259,7 @@ module.exports = {
     api.persistAttribute(BUY_NOTED_ATTRIBUTE, false);
     api.registerCustomInterface(INTERFACE_DEFINITION);
     api.registerCommand("shops", openShops, api.core.PlayerRights.NONE, "Browse custom shops");
+    api.onInterfaceActionButton(uid(COMPONENT.BROWSE), browse);
     api.onInterfaceActionButton(LEFT_ROW_UIDS, selectShopButton);
     api.onInterfaceActionButton(uid(COMPONENT.NOTED_TOGGLE), toggleNoted);
     api.onCustomEvent("shop:delivery", deliverNoted);

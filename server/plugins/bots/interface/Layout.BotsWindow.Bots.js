@@ -33,10 +33,6 @@ const GROUP_ID = 30127;
 const MAIN_MODAL_UID = (161 << 16) | 16;
 const FRAME_SCRIPT = 227;
 
-// The expanded main modal (script 917 [-1, -3]) like the Bestiary and the admin panel: the window is
-// this big when the client has room for it, and the root never grows past it.
-const PANEL = { width: 700, height: 444 };
-
 // Stock colours and fonts (custom interface guide, Language B).
 const C = Object.freeze({
   LINE_OUTER: 0x0e0e0c, LINE_INNER: 0x474745, BAND: 0x000000,
@@ -52,27 +48,34 @@ const SPRITE = Object.freeze({
 const TABS = Object.freeze(["Bot plans", "Running"]);
 const TAB = Object.freeze({ PLANS: 0, RUNNING: 1 });
 
-// Geometry inside the panel. Content clears the frame's title bar (y 39) and border.
-const TAB_BOX = { x: 12, y: 42, width: 150, height: 26, step: 154 };
-const SEARCH = { x: 12, y: 74, width: 300, height: 22 };
-// Whole rows only: the view is a multiple of the row height.
-const ROW = { height: 22, slots: 64, visible: 12, labelX: 20, labelWidth: 160, detailX: 184, detailWidth: 90 };
-const LIST = { x: 12, width: 300, wellY: 102 };
-LIST.view = { x: LIST.x + 2, y: LIST.wellY + 2, width: 280, height: ROW.height * ROW.visible };
-LIST.scrollbar = { x: LIST.view.x + LIST.view.width, y: LIST.view.y, width: 16, height: LIST.view.height };
-LIST.wellHeight = LIST.view.height + 4;
-const INSPECT = { x: 324, y: 42, width: 364 };
-INSPECT.wellY = LIST.wellY;
-INSPECT.view = { x: INSPECT.x + 2, y: INSPECT.wellY + 2, width: 344, height: LIST.view.height };
-INSPECT.scrollbar = { x: INSPECT.view.x + INSPECT.view.width, y: INSPECT.view.y, width: 16, height: INSPECT.view.height };
-INSPECT.wellHeight = INSPECT.view.height + 4;
-// The description under the title: three lines fit above the well, never more (the window cuts it).
-INSPECT.subtitle = { y: INSPECT.y + 19, height: 39, lines: 3, lineHeight: 13 };
-// Enough fields for a plan with several rows, each with its script's parameters (the view scrolls).
-const FIELD = { height: 22, slots: 48, labelWidth: 150, valueX: 154, valueWidth: 184 };
-const STATUS = { x: 12, y: LIST.wellY + LIST.wellHeight + 6, width: PANEL.width - 24, height: 16 };
-const FOOTER = { y: STATUS.y + 22, height: 34 };
-const BUTTONS = Object.freeze(Array.from({ length: 7 }, (_, index) => ({ x: 12 + index * 98, width: 92 })));
+// Keep the row and field IDs stable between the expanded browser and the fixed RuneLite modal.
+function geometry(compact) {
+  const PANEL = compact ? { width: 494, height: 316 } : { width: 700, height: 444 };
+  const TAB_BOX = compact ? { x: 12, y: 34, width: 96, height: 22, step: 100 }
+    : { x: 12, y: 42, width: 150, height: 26, step: 154 };
+  const ROW = compact ? { height: 18, slots: 64, visible: 10, labelX: 20, labelWidth: 110, detailX: 132, detailWidth: 56 }
+    : { height: 22, slots: 64, visible: 12, labelX: 20, labelWidth: 160, detailX: 184, detailWidth: 90 };
+  const LIST = { x: 12, width: compact ? 210 : 300, wellY: compact ? 88 : 102 };
+  const SEARCH = { x: LIST.x, y: compact ? 62 : 74, width: LIST.width, height: 22 };
+  const INSPECT = { x: compact ? 232 : 324, width: compact ? 250 : 364, y: TAB_BOX.y, wellY: LIST.wellY };
+  for (const pane of [LIST, INSPECT]) {
+    pane.view = { x: pane.x + 2, y: pane.wellY + 2, width: pane.width - 20, height: ROW.height * ROW.visible };
+    pane.scrollbar = { x: pane.view.x + pane.view.width, y: pane.view.y, width: 16, height: pane.view.height };
+    pane.wellHeight = pane.view.height + 4;
+  }
+  INSPECT.subtitle = { y: INSPECT.y + 19, height: compact ? 32 : 39, lines: 3, lineHeight: compact ? 10 : 13 };
+  const FIELD = compact ? { height: 18, slots: 48, labelWidth: 104, valueX: 112, valueWidth: 114 }
+    : { height: 22, slots: 48, labelWidth: 150, valueX: 154, valueWidth: 184 };
+  const STATUS = { x: 12, y: LIST.wellY + LIST.wellHeight + (compact ? 2 : 6), width: PANEL.width - 24, height: 16 };
+  const FOOTER = { y: STATUS.y + (compact ? 16 : 22), height: compact ? 22 : 34 };
+  const BUTTONS = Object.freeze(Array.from({ length: 7 }, (_, index) => ({
+    x: 12 + index * (compact ? 67 : 98), width: compact ? 64 : 92,
+  })));
+  return { PANEL, TAB_BOX, SEARCH, LIST, ROW, INSPECT, FIELD, STATUS, FOOTER, BUTTONS };
+}
+const BROWSER_LAYOUT = geometry(false);
+const NATIVE_LAYOUT = geometry(true);
+const { ROW, FIELD, BUTTONS } = BROWSER_LAYOUT;
 
 // Each tab's footer buttons (slot -> label variants); a slot with two variants shows one of them.
 const PAGE_BUTTONS = Object.freeze({
@@ -202,7 +205,7 @@ function rivetButton(add, parent, pieces, x, y, width, height) {
   add(bottom, parent, sprite(x + c, y + height - c, width - c * 2, c, SPRITE.RIVET.B, tiled));
 }
 
-function buildInterface() {
+function buildLayout({ PANEL, TAB_BOX, SEARCH, LIST, ROW, INSPECT, FIELD, STATUS, FOOTER, BUTTONS }, center = false) {
   const { widgets, add } = createWidgetGroup(GROUP_ID);
   const K = COMPONENT;
   // The expanded modal's root, as the Bestiary has it: the modal minus its border, never bigger than the design.
@@ -212,6 +215,7 @@ function buildInterface() {
   });
   const panel = add(K.PANEL, root, {
     rawWidth: PANEL.width, rawHeight: PANEL.height, width: PANEL.width, height: PANEL.height, noClickThrough: true,
+    ...(center ? { xPositionMode: 1, yPositionMode: 1 } : {}),
   });
   add(K.FRAME, panel, { rawWidth: PANEL.width, rawHeight: PANEL.height, width: PANEL.width, height: PANEL.height });
 
@@ -264,7 +268,7 @@ function buildInterface() {
     add(K.ROW_HEADER[slot], list, text(4, slot * ROW.height, LIST.view.width - 8, ROW.height, { fontId: FONT.BOLD, textColor: C.WHITE, ...hidden }));
   }
   for (let slot = 0; slot < ROW.slots; slot++) {
-    add(K.ROW_STAR[slot], list, sprite(4, slot * ROW.height + 3, 13, 13, SPRITE.STAR, hidden));
+    add(K.ROW_STAR[slot], list, sprite(4, slot * ROW.height + Math.floor((ROW.height - 15) / 2), 13, 13, SPRITE.STAR, hidden));
   }
   for (let slot = 0; slot < ROW.slots; slot++) {
     add(K.ROW_LABEL[slot], list, text(ROW.labelX, slot * ROW.height, ROW.labelWidth, ROW.height, { ...hidden }));
@@ -289,10 +293,10 @@ function buildInterface() {
     }));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_CHECK_OFF[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + 2, 18, 18, SPRITE.CHECK_OFF, hidden));
+    add(K.FIELD_CHECK_OFF[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + (FIELD.height - 18) / 2, 18, 18, SPRITE.CHECK_OFF, hidden));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
-    add(K.FIELD_CHECK_ON[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + 2, 18, 18, SPRITE.CHECK_ON, hidden));
+    add(K.FIELD_CHECK_ON[slot], fields, sprite(INSPECT.view.width - 22, slot * FIELD.height + (FIELD.height - 18) / 2, 18, 18, SPRITE.CHECK_ON, hidden));
   }
   for (let slot = 0; slot < FIELD.slots; slot++) {
     add(K.FIELD_LABEL[slot], fields, text(4, slot * FIELD.height, FIELD.labelWidth, FIELD.height, hidden));
@@ -333,7 +337,19 @@ function buildInterface() {
   };
 }
 
+function buildInterface() {
+  const definition = buildLayout(BROWSER_LAYOUT);
+  const native = buildLayout(NATIVE_LAYOUT, true);
+  const dimensions = ["rawX", "rawY", "rawWidth", "rawHeight", "width", "height", "xPositionMode", "yPositionMode",
+    "scrollWidth", "scrollHeight", "lineHeight"];
+  definition.nativeGeometry = Object.fromEntries(native.widgets.flatMap((widget, index) => {
+    const overrides = dimensions.filter((field) => widget[field] !== definition.widgets[index][field]);
+    return overrides.length ? [[widget.fileId, Object.fromEntries(overrides.map((field) => [field, widget[field]]))]] : [];
+  }));
+  return definition;
+}
+
 module.exports = {
-  GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, PANEL, C, FONT, SPRITE, TABS, TAB, TAB_BOX, SEARCH, LIST, ROW, INSPECT, FIELD, STATUS, FOOTER,
-  BUTTONS, PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, plain, fit, clampLines, buildInterface,
+  GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, ...BROWSER_LAYOUT, NATIVE_LAYOUT, C, FONT, SPRITE, TABS, TAB,
+  PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, plain, fit, clampLines, buildInterface,
 };

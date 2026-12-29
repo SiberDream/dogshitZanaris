@@ -55,7 +55,8 @@ function hiddenRows(catalog) {
 
 /** `league:content-rows` { league, enums, dbRows }: this league's task list. */
 function content(query) {
-  const type = query?.league;
+  if (!query) return;
+  const type = Common.effectiveType(query);
   const catalog = Common.catalog(type);
   if (!catalog) return;
   if (catalog.fromCache) {

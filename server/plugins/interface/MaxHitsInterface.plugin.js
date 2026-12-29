@@ -53,6 +53,32 @@ function combatSpells() {
 let SPELLS = null;
 const MAGIC_LIST_HEIGHT = MAGIC_ROW_COUNT * MAGIC_ROW_HEIGHT;
 
+function compactGeometry() {
+  const box = (rawX, rawY, rawWidth, rawHeight) => ({ rawX, rawY, rawWidth, rawHeight, width: rawWidth, height: rawHeight });
+  const geometry = {
+    [COMPONENT.ROOT]: box(0, 0, 490, 300),
+    [COMPONENT.FRAME]: box(0, 0, 0, 0),
+    [COMPONENT.DESCRIPTION]: box(14, 33, 462, 28),
+    [COMPONENT.PLAYER_PANEL]: box(14, 66, 100, 216),
+    [COMPONENT.PLAYER_TITLE]: box(14, 72, 100, 20),
+    [COMPONENT.PLAYER_MODEL]: { ...box(14, 96, 100, 160), modelZoom: 380 },
+    [COMPONENT.MAGIC_PANEL]: box(278, 66, 198, 216),
+    [COMPONENT.MAGIC_PANEL + 3]: box(278, 72, 198, 20),
+    [COMPONENT.MAGIC_LIST]: { ...box(285, 98, 171, 174), scrollWidth: 171, scrollHeight: MAGIC_LIST_HEIGHT },
+    [COMPONENT.MAGIC_SCROLLBAR]: box(456, 98, 14, 174),
+  };
+  for (const [panel, normal, special, y] of [
+    [COMPONENT.MELEE_PANEL, COMPONENT.MELEE_NORMAL, COMPONENT.MELEE_SPECIAL, 66],
+    [COMPONENT.RANGED_PANEL, COMPONENT.RANGED_NORMAL, COMPONENT.RANGED_SPECIAL, 178],
+  ]) {
+    geometry[panel] = box(122, y, 148, 104);
+    geometry[panel + 3] = box(122, y + 6, 148, 20);
+    geometry[normal] = box(133, y + 30, 126, 24);
+    geometry[special] = box(133, y + 57, 126, 42);
+  }
+  return geometry;
+}
+
 function buildInterface() {
   const { widgets, add } = createWidgetGroup(GROUP_ID);
   const root = add(COMPONENT.ROOT, -1, {
@@ -125,6 +151,7 @@ function buildInterface() {
   return {
     groupId: GROUP_ID,
     widgets,
+    nativeGeometry: compactGeometry(),
     scroll: [{ viewComponent: COMPONENT.MAGIC_LIST, scrollbarComponent: COMPONENT.MAGIC_SCROLLBAR, contentHeight: MAGIC_LIST_HEIGHT }],
   };
 }

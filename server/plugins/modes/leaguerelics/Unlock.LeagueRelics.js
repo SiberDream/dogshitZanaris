@@ -47,19 +47,30 @@ function grantedItems(relic) {
   return (relic.grants ?? []).map((name) => (Number.isInteger(name) ? name : ItemIdentifiers[name])).filter((id) => Number.isInteger(id));
 }
 
+/** A replacement pick grants its items, skipping shared grants the character already owns. */
+function itemsForPick(player, relic) {
+  const items = grantedItems(relic);
+  const retired = Common.retiredRelics(Common.seasonOf(player));
+  if (items.length === 0 || retired.length === 0) return items;
+  const tier = Common.catalog(Common.leagueOf(player))?.tiers.find(({ relics }) => relics.includes(relic));
+  const shared = tier?.relics.filter(({ key }) => retired.includes(key)).flatMap(grantedItems) ?? [];
+  return items.filter((id) => !shared.includes(id) || !Common.core.Bank.owns(player, id));
+}
+
 /**
- * Where an item relic may be unlocked: with the bank open, or (a cache-read league with a `tutor`,
- * Demonic Pacts) within a bank or near its Leagues Tutor, as live says (237/01102). "Within a bank"
- * is a bank loc or banker within the tutor data's `bankReach` (LeagueMode's `league:near-bank`);
- * `reach` and `bankReach` are ours.
+ * An open bank always qualifies. Some leagues also accept standing by a bank, and
+ * cache-read leagues can accept proximity to their Leagues Tutor.
  */
 function mayReceiveItems(player, type, bankOpen) {
   if (bankOpen) return true;
   const tutor = Common.cacheLeague(type)?.tutor;
+  const bankReach = tutor?.bankReach ?? Common.catalog(type)?.itemRelicBankReach;
+  if (bankReach !== undefined) {
+    const bank = { player, distance: bankReach, near: false };
+    Common.api.emitCustomEvent("league:near-bank", bank);
+    if (bank.near) return true;
+  }
   if (!tutor) return false;
-  const bank = { player, distance: tutor.bankReach, near: false };
-  Common.api.emitCustomEvent("league:near-bank", bank);
-  if (bank.near) return true;
   const here = player.getLocation();
   return (player.getLocalNpcs?.() ?? []).some((npc) => npc.getDefinition?.()?.getName?.() === tutor.name
     && npc.getLocation().getZ() === here.getZ() && npc.getLocation().isWithinDistance(here, tutor.reach));
@@ -91,7 +102,7 @@ function deliveryPlan(player, relic) {
   };
   const placed = { inventory: new Set(), bank: new Map(tabs.map((tab) => [tab, new Set()])) };
   const steps = [];
-  for (const id of grantedItems(relic)) {
+  for (const id of itemsForPick(player, relic)) {
     const item = new Item(id, 1);
     const stackable = item.getDefinition().isStackable();
     if (stackable && (placed.inventory.has(id) || (inventory.contains(id) && inventory.getAddableAmount(item) >= 1))) {
@@ -128,7 +139,7 @@ function canDeliver(player, relic) {
 function refusal(player, type, tier, slot, bankOpen) {
   if (type === null) return "notLeague";
   const relic = Common.relic(type, tier, slot);
-  if (!relic) return "noSuchRelic";
+  if (!Common.canPick(player, relic)) return "noSuchRelic";
   if (Common.chosen(player)[tier] !== undefined) return "alreadyChosen";
   if (Common.points(player) < Common.catalog(type).tiers[tier].cost) return "notEnoughPoints";
   if (relic.requiresBank && grantedItems(relic).length > 0 && !mayReceiveItems(player, type, bankOpen)) return "needsBank";
@@ -235,7 +246,7 @@ function reloadedRefusal(player, type, tier, slot, bankOpen) {
   if (picks[tier] === undefined || !holdsReloaded(type, picks)) return null;
   if (!Common.reloadedTiers(effect, type).includes(tier) || player.getAttribute(Common.RELOADED_ATTRIBUTE)) return null;
   const relic = Common.relic(type, tier, slot);
-  if (!relic) return "noSuchRelic";
+  if (!Common.canPick(player, relic)) return "noSuchRelic";
   if (picks[tier] === slot) return "alreadyChosen";
   if (relic.requiresBank && grantedItems(relic).length > 0 && !mayReceiveItems(player, type, bankOpen)) return "needsBank";
   if (!canDeliver(player, relic)) return "noRoom";
@@ -295,7 +306,25 @@ function pointsChanged({ player, points, previous }) {
 }
 
 function login({ player }) {
+  const retired = Common.retiredRelics(Common.seasonOf(player));
+  const removed = [];
+  if (retired.length > 0) {
+    const type = Common.leagueOf(player);
+    const picks = { ...Common.chosen(player) };
+    for (const [tier, slot] of Object.entries(picks)) {
+      const relic = Common.relic(type, Number(tier), slot);
+      if (!retired.includes(relic?.key)) continue;
+      delete picks[tier];
+      removed.push({ tier: Number(tier) + 1, name: relic.name });
+    }
+    if (removed.length > 0) player.setAttribute(Common.RELICS_ATTRIBUTE, picks);
+  }
   sendSelections(player);
+  if (removed.length === 0) return;
+  for (const { tier, name } of removed) {
+    player.sendMessage(`Your Tier ${tier} ${name} choice was retired. Choose a new Tier ${tier} relic in the Leagues menu.`);
+  }
+  Common.api.emitCustomEvent("persistence:save", { player, reason: "league-retired-relic-pick" });
 }
 
 /** `league:highest-tier` { player } -> tier: the highest tier index chosen (LeagueMode's XP rate reads it). */

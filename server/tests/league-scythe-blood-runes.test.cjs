@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/league-scythe-blood-runes.test.cjs
-// Raging Echoes and Demonic Pacts: the Scythe of vitur charges with 3 blood runes a charge, no vials
+// Raging Echoes, Demonic Pacts and League X: the Scythe of vitur charges with 3 blood runes a charge, no vials
 // (rsprox 227/01845 ticks 5122-5125: 2,000 runes, "Up to 666"). Real engine: the item's Charge option.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -25,7 +25,7 @@ function charger(t, type, runes) {
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername("scy" + p.getIndex()); p.setRegistered(true);
   p.setAttribute("bot-skip-persistence", true);
-  if (type !== null) { p.setProfile("league"); p.setAttribute("league:type", type); }
+  if (type !== null) { p.setProfile(type === 9 ? "league-x" : "league"); p.setAttribute("league:type", type); }
   p.setLocation(new core.Location(3222, 3218, 0)); p.needsPlacement = false;
   p.sendMessage = () => {};
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p); });
@@ -38,7 +38,7 @@ const charge = (p) => PM.emitItemAction({
   option: "Charge", optionName: "Charge", slot: 0, clickType: 4, handled: false,
 });
 
-for (const type of [5, 6]) {
+for (const type of [5, 6, 9]) {
   test(`league ${type}: Charge takes 3 blood runes a charge and no vial`, (t) => {
     const p = charger(t, type, 2000);
     charge(p);
@@ -50,12 +50,31 @@ for (const type of [5, 6]) {
   });
 }
 
-test("a main character's scythe is not charged with runes alone", (t) => {
-  const p = charger(t, null, 2000);
-  charge(p);
-  p.getEnteredAmountAction()?.execute(100);
-  assert.equal(p.getInventory().getItems()[0].getId(), core.ItemIdentifiers.SCYTHE_OF_VITUR_UNCHARGED_);
-  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.BLOOD_RUNE), 2000);
+test("main and League IV still require vials", (t) => {
+  for (const type of [null, 4]) {
+    const p = charger(t, type, 2000);
+    charge(p);
+    assert.equal(p.getEnteredAmountAction() ?? null, null);
+    assert.equal(p.getInventory().getItems()[0].getId(), core.ItemIdentifiers.SCYTHE_OF_VITUR_UNCHARGED_);
+    assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.BLOOD_RUNE), 2000);
+  }
+});
+
+test("League X's vyre well also takes only 300 blood runes per 100 charges", (t) => {
+  const p = charger(t, 9, 650);
+  const { BLOOD_RUNE, VIAL_OF_BLOOD_2, VIAL_OF_BLOOD_3 } = core.ItemIdentifiers;
+  const inventory = p.getInventory();
+  inventory.adds(VIAL_OF_BLOOD_2, 1);
+  const well = require("../plugins/items/ScytheOfVitur.plugin")._test;
+  well.fillWellWithSets(p, 2);
+  assert.equal(well.wellCharges(p), 200);
+  assert.equal(inventory.getAmount(BLOOD_RUNE), 50);
+  assert.equal(inventory.getAmount(VIAL_OF_BLOOD_2), 1);
+  well.emptyWell({ player: p });
+  assert.equal(well.wellCharges(p), 0);
+  assert.equal(inventory.getAmount(BLOOD_RUNE), 650);
+  assert.equal(inventory.getAmount(VIAL_OF_BLOOD_2), 1);
+  assert.equal(inventory.getAmount(VIAL_OF_BLOOD_3), 0);
 });
 
 test("league: without blood runes Charge says so, and runes used on the scythe do nothing", (t) => {

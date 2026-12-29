@@ -18,8 +18,9 @@ class VarTypes(cache: Cache, private val archived: () -> Map<Int, Varbit> = { em
 
     fun varbit(id: Int): Varbit? = (archived()[id] ?: varbits[id])?.takeIf { it.varp >= 0 }
 
-    /** Whether the client keeps [varp]: one of the cache's own, or one an archived varbit is kept in. */
-    fun hasVarp(varp: Int): Boolean = varp in 0 until varpCount || archived().values.any { it.varp == varp }
+    /** Whether the served cache allocates [varp] for a stock, archived or custom value. */
+    fun hasVarp(varp: Int): Boolean = varp in 0 until varpCount ||
+        varp == ClientCachePatches.LEAGUE_X_TASK_COMPLETION_VARP || archived().values.any { it.varp == varp }
 
     companion object {
         private const val CONFIG_ARCHIVE = 2

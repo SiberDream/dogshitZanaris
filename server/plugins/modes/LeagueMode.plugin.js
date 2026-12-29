@@ -3,7 +3,8 @@
 // The leagues the data file names, so the option's list follows the data.
 const LEAGUE_OPTIONS = [
   { value: 0, label: "Not a league world" },
-  ...Object.entries(require("./data/leagues.json").leagues).map(([type, league]) => ({ value: Number(type), label: league.name })),
+  ...Object.entries({ ...require("./data/leagues.json").leagues, ...require("./data/league-variants.json") })
+    .map(([type, league]) => ({ value: Number(type), label: league.name })),
 ];
 
 function registerLateModules(api) {
@@ -19,7 +20,7 @@ module.exports = {
   config: {
     "league:type": {
       type: "enum", label: "League", default: 0, values: LEAGUE_OPTIONS,
-      help: "Runs this world as a league: every login is the account's league character, kept apart from its main save. Not a league world is a normal world. The list follows data/leagues.json. Restart to change.",
+      help: "Selects the world's league and character save. League X has its own save slot and starts with Trailblazer Reloaded's rules. Restart to change.",
     },
     "league:start": {
       type: "date", label: "League start date", defaultText: "Not set",

@@ -18,7 +18,7 @@ function target(player, name) {
 function leagueCommand({ player, parts }) {
   const who = target(player, parts.slice(1).join(" ").trim());
   if (!who) return true;
-  const type = Common.leagueOf(who);
+  const type = Common.leagueTypeOf(who);
   if (type === null) {
     player.sendMessage(Common.message("notLeague", { name: who.getDisplayName() }));
     return true;

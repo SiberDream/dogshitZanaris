@@ -1047,15 +1047,35 @@ test("an Ultimate Ironman gets the tutorial's 25 coins in hand on arrival, whene
   assert.deepEqual(arrive(booth), { inHand: 0, banked: 25 }, "anyone else");
 });
 
-test("a new league or Grid Master character never starts the tutorial", () => {
-  for (const profile of ["league", "gridmaster"]) {
+test("a new League IV, League X or Grid Master character never starts the island tutorial", () => {
+  for (const profile of ["league", "league-x", "gridmaster"]) {
     const { player } = tutorialPlayer(undefined, 3222, 3218);
     player.setProfile(profile);
     PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: true });
     assert.equal(player.getAttribute(PROGRESS), undefined, profile);
     const at = player.getLocation();
-    assert.ok(!(at.getX() >= 3072 && at.getX() <= 3135 && at.getY() >= 3064 && at.getY() <= 3135), `${profile} is not moved to the island`);
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3222, 3218, 0], profile);
   }
+});
+
+test("a League X save stranded on the island resumes at the world spawn without island rewards", () => {
+  const { player, sent } = tutorialPlayer(30);
+  require("../plugins/areas/tutorialisland/Common.TutorialIsland").setProgress(player, 30);
+  player.setProfile("league-x");
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [1, 2]);
+  player.getInventory().adds(ITEM.NET, 1);
+
+  PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+
+  const at = player.getLocation();
+  const spawn = core.GameConstants.DEFAULT_LOCATION;
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [spawn.getX(), spawn.getY(), spawn.getZ()]);
+  assert.equal(player.getAttribute(PROGRESS) ?? null, null);
+  assert.equal(sent.varps.get(PROGRESS_VARP), 0, "clears the island UI and its quest progress");
+  assert.equal(player.getAttribute("league:type"), 9);
+  assert.equal(amount(player, ITEM.NET), 1, "keeps inventory from the existing save");
+  assert.equal(player.getBank(0).getAmount(core.ItemIdentifiers.COINS), 0, "no island completion reward");
 });
 
 // OSRS starts every new account on Tutorial Island and has Lumbridge as the first respawn point.

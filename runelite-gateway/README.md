@@ -23,6 +23,8 @@ Tests that need `::` commands (teleports, instances) run as tsps's developer acc
 with `DEV_USERNAME=<names>` (comma-separated) and run the tests with the same variable. They play
 the last name, so you can play the first one meanwhile. Without it they're skipped; they also
 skip while someone is logged in on the tests' account.
+Use an onboarded test character for the window smoke tests. Run the command permissions test
+with `AGENT_MCP` off, since it grants Developer rights for the session.
 
 ```bash
 DEV_USERNAME=gwdev,gwtest yarn start
@@ -46,6 +48,10 @@ cache (the Christmas Dinner's Blue Moon Inn scenery and guests) and the files a 
 `/api/definition-archives` the same way ([`ArchivedDefinitions`](src/main/kotlin/gateway/cache/ArchivedDefinitions.kt),
 [server/docs/definition-archives.md](../server/docs/definition-archives.md)). The startup log and
 each change print a `JS5:` line with what was patched.
+
+Cache-based custom items such as Sage's greaves are served from `/api/custom-items` at their
+actual item IDs. RuneLite uses the base cache item's models and Wear action with the server's
+custom name and examine text, and sends the real item ID when you equip it.
 
 The login key is generated on first start into `runelite-gateway/keys/rsa.txt` (not committed). Startup
 prints its modulus for the RSProx target.
@@ -103,14 +109,37 @@ serves the jav_config and world list RSProx needs on its own port.
 Restart `yarn gateway` after pulling gateway changes. tsps restarts itself on server changes,
 which logs everyone out.
 
+### Custom in-game windows
+
+The gateway serves the registered TSPS layouts as native cache widgets over JS5. This includes
+Commands, Teleports, Custom shops, Max hits, Grouping, Duel Arena options, Presets,
+the side-journal summary, the Pumpkin by Numbers map, Bots, Admin tools, the staff item and NPC
+spawners, Monster Examine and Bestiary with its map navigator, as those plugins are enabled on the world. Click a search field
+to type in it. Scroll with the mouse wheel or scrollbar. Searchable modals handle Escape inside
+the window. **Ctrl+/** opens Commands and **Ctrl+;** opens Teleports.
+`::commands <search text>` and `::teleports <search text>` accept a prefill.
+RuneLite Key Remapping yields to a focused search field and resumes when you leave the field
+or close the window.
+
+`::items [name or ID]` and `::npcs [name or ID]` accept an optional prefill. Left-click a result to
+spawn one. Right-click for **Spawn 5**, **Spawn 10** or **Spawn X**. The server applies the original
+command permissions and spawns items into your inventory and NPCs into the world.
+
+The gateway uses the same server-side permissions and actions as the browser. Max Hits uses
+compact columns that fit the fixed gameframe. In Custom Shops, **Browse shops** opens the
+shop picker and **Back to shop** returns to the current inventory without changing the selection.
+Bestiary's **Find** draws known spawn locations on the world map. **Previous** and **Next**
+center and highlight the selected location. The minimap shows diamonds for nearby spawns on
+your floor and a direction arrow for the nearest off-screen spawn in each direction. Minimap
+markers pause in private areas.
+Fully quit and relaunch RuneLite after updating the gateway so it picks up the new cache index.
+
 ### What doesn't work
 
 [COVERAGE.md](COVERAGE.md) has every message. The ones you'll notice:
 
-- tsps's own interfaces: `::teleports`, `::commands`, custom shops and the other plugin
-  interfaces (group 30000 and up) aren't in the official cache
-- browser-only features: the quest helper, voice chat, plugin HUDs and custom items (shown as
-  their base item)
+- browser-only features: the quest helper, voice chat, plugin HUDs and items that require custom
+  model or material assets
 - camera target tracking and glides, which have no revision-241 or -242 form
 - two players on one boat
 
@@ -157,6 +186,8 @@ becomes, and whether it is mapped, dropped (with a reason) or still to do.
 
 Each official client gets its own rsprot entity world. tsps decides who a player sees, so the
 gateway mirrors exactly that view rather than letting rsprot work out visibility.
+
+For the dogshitZanaris Windows installer and port 1337, see [Windows launcher](windows-launcher/README.md).
 
 ## Optional remembered login (experimental)
 

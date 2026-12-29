@@ -111,11 +111,12 @@ class ReferenceTable(
         }
 
         /**
-         * A decoded index with a new one-file group [id] added in id order, everything else as it
-         * was. When the index lists names the group is [nameHash] and its file 0. Indexes that list
+         * A decoded index with a new group [id] added in id order, everything else as it
+         * was. When the index lists names the group is [nameHash] and its files are unnamed. Indexes that list
          * uncompressed CRCs or digests are refused, as in [withGroup].
          */
-        fun withNewGroup(data: ByteArray, id: Int, nameHash: Int, crc: Int, version: Int, length: Int, uncompressedLength: Int): ByteArray {
+        fun withNewGroup(data: ByteArray, id: Int, nameHash: Int, crc: Int, version: Int, length: Int, uncompressedLength: Int,
+                         files: IntArray = intArrayOf(0)): ByteArray {
             val index = Encoded.read(data)
             require(index.flags and (FLAG_UNCOMPRESSED_CRCS or FLAG_DIGESTS) == 0) { "can't add to an index with flags ${index.flags}" }
             require(id !in index.ids) { "group $id is already in the index" }
@@ -125,8 +126,8 @@ class ReferenceTable(
             index.crcs.add(at, crc)
             index.lengths?.add(at, intArrayOf(length, uncompressedLength))
             index.versions.add(at, version)
-            index.files.add(at, intArrayOf(0))
-            index.fileNames?.add(at, intArrayOf(0))
+            index.files.add(at, files)
+            index.fileNames?.add(at, IntArray(files.size))
             return index.write()
         }
 

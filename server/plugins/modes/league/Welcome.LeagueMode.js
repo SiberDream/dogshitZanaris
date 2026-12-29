@@ -27,7 +27,7 @@ function messageOfTheWeek(type, end, now = Date.now()) {
 }
 
 function shown({ player }) {
-  const type = player ? Common.leagueOf(player) : null;
+  const type = player ? Common.leagueTypeOf(player) : null;
   if (type === null) return;
   const end = Date.parse(String(Common.api.getPluginConfig(END_CONFIG, "")));
   player.getPacketSender().sendString(messageOfTheWeek(type, end), uid(data.welcome.motw));

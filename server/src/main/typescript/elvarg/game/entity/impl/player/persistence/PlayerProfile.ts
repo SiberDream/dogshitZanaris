@@ -5,16 +5,21 @@
  * the main one. They all share the account's name, so only one of them can be online at a time,
  * as on live.
  */
-export type PlayerProfile = "main" | "league" | "hardcore" | "deadman" | "gridmaster";
+export type PlayerProfile = "main" | "league" | "hardcore" | "deadman" | "gridmaster" | "league-x";
 
 export const MAIN_PROFILE: PlayerProfile = "main";
 export const LEAGUE_PROFILE: PlayerProfile = "league";
 export const HARDCORE_PROFILE: PlayerProfile = "hardcore";
 export const DEADMAN_PROFILE: PlayerProfile = "deadman";
 export const GRIDMASTER_PROFILE: PlayerProfile = "gridmaster";
+export const LEAGUE_X_PROFILE: PlayerProfile = "league-x";
+
+export function isLeagueProfile(profile: PlayerProfile | undefined): boolean {
+    return profile === LEAGUE_PROFILE || profile === LEAGUE_X_PROFILE;
+}
 
 /** Every profile an account can have a character in, the main one first. */
-export const PLAYER_PROFILES: readonly PlayerProfile[] = [MAIN_PROFILE, LEAGUE_PROFILE, HARDCORE_PROFILE, DEADMAN_PROFILE, GRIDMASTER_PROFILE];
+export const PLAYER_PROFILES: readonly PlayerProfile[] = [MAIN_PROFILE, LEAGUE_PROFILE, HARDCORE_PROFILE, DEADMAN_PROFILE, GRIDMASTER_PROFILE, LEAGUE_X_PROFILE];
 
 /** The account's other characters, in PLAYER_PROFILES order: the saves that vouch for a login of a character not made yet. */
 export function otherProfiles(profile: PlayerProfile): PlayerProfile[] {

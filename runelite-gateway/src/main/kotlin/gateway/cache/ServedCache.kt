@@ -8,12 +8,16 @@ import com.google.gson.JsonParser
  * data tsps sends its world's league characters ([ContentPatches]), which [source] reads from
  * tsps's /api/league-content: the body, "" when tsps serves none (no LeagueMode), null when tsps
  * can't be reached. [archives] reads tsps's /api/definition-archives the same way: the archived
- * definitions its seasonal events install ([ArchivedDefinitions]). [refresh] reads both again and
- * rebuilds when either changed; a JS5 session opens with
+ * definitions its seasonal events install ([ArchivedDefinitions]). [commandsLayout] reads the
+ * shared layout for [CommandsWindow]. [nativeLayouts] reads the other registered native layouts.
+ * [customItems] reads the cache-based item overrides from /api/custom-items.
+ * [customItems] reads /api/custom-items for item definitions that can use existing cache models.
+ * [refresh] reads the resources again and rebuilds when one
+ * changes. A JS5 session opens with
  * the master index, so each client start refreshes, and a tsps restart into another league needs no
  * gateway restart. A client already running when an event installs its definitions gets them at its
- * next start. The two are read separately: a body the gateway can't read, or can't get (null), is
- * reported once and keeps what that resource last served, while the other's change is still served.
+ * next start. The resources are read independently. An unreadable body is reported once, and it
+ * or a missing response (null) keeps what the resource last served.
  * Refresh runs on the master index request, and a throw there would close every client that starts
  * loading.
  */
@@ -21,15 +25,33 @@ class ServedCache(
     private val cache: Cache,
     private val additions: List<NewGroup> = emptyList(),
     private val archives: () -> String? = { "" },
+    private val commandsLayout: () -> String? = { "" },
+    nativeLayouts: Map<Int, () -> String?> = emptyMap(),
+    customItems: () -> String? = { "" },
     private val source: () -> String?,
 ) {
+    private val baseAdditions = additions + NativeInterface.actionsScript()
+
     @Volatile
-    var current: ClientCache = ClientCache(cache, additions = additions)
+    var current: ClientCache = ClientCache(cache, additions = baseAdditions)
         private set
 
     /** The archived definitions [current] is served with. */
     @Volatile
     var definitions: ArchivedDefinitions.Result = ArchivedDefinitions.Result.NONE
+        private set
+
+    /** Wear-slot data for the custom items installed in [current]. */
+    @Volatile
+    var customObjs: Map<Int, ObjTypes.ObjType> = emptyMap()
+        private set
+
+    @Volatile
+    var commandsAvailable = false
+        private set
+
+    @Volatile
+    var nativeInterfaces: Map<Int, NativeInterface> = emptyMap()
         private set
 
     private val league = Resource("league content", ContentPatches.Result(emptyList(), emptyList()), source) { body ->
@@ -44,7 +66,8 @@ class ServedCache(
             )
         }
         for (reason in content.skipped + result.skipped) println("JS5: left out $reason")
-        result
+        if (league == 9) ContentPatches.Result(result.patches + ClientCachePatches.leagueXTaskCompletion, result.skipped)
+        else result
     }
 
     private val archived = Resource("archived definitions", ArchivedDefinitions.Result.NONE, archives) { body ->
@@ -54,18 +77,49 @@ class ServedCache(
         result
     }
 
+    private val commands = Resource("commands interface", emptyList(), commandsLayout, CommandsWindow::groups)
+    private val items = Resource("custom items", CustomItemPatches.Result(), customItems) { body ->
+        CustomItemPatches.of(cache, body).also { result ->
+            if (result.patches.isNotEmpty()) println("JS5: ${result.patches.size} cache-based custom items")
+            for (reason in result.skipped) println("JS5: left out $reason")
+        }
+    }
+    private val windows = nativeLayouts.mapValues { (id, fetch) ->
+        Resource<NativeInterface?>("interface $id", null, fetch) { NativeInterface.read(id, it) }
+    }
+
     @Synchronized
     fun refresh(): ClientCache {
-        // Both are read on every refresh, so one that fails doesn't hold back the other's change.
+        // Read independently, so an unavailable resource doesn't hold back the others.
         val leagueChanged = league.read()
         val archivedChanged = archived.read()
-        if (!leagueChanged && !archivedChanged) return current
+        val commandsChanged = commands.read()
+        val itemsChanged = items.read()
+        val windowsChanged = windows.values.map { it.read() }.any { it }
+        if (!leagueChanged && !archivedChanged && !commandsChanged && !itemsChanged && !windowsChanged) return current
         try {
             val installed = archived.value
-            current = ClientCache(cache, ClientCachePatches.ALL + league.value.patches + installed.patches, additions + installed.models)
+            val layouts = windows.mapNotNull { (id, resource) -> resource.value?.let { id to it } }.toMap()
+            val layoutGroups = if (layouts.isEmpty()) emptyList()
+                else layouts.values.flatMap { listOf(it.group) + it.scripts() } +
+                    NativeInterface.scripts() + NativeList.scripts()
+            val tooltipScripts = if (layouts.values.any { it.tooltipComponent != null }) NativeTooltip.scripts() else emptyList()
+            val bestiary = NativeInterface.BESTIARY_MAP in layouts
+            val shortcutPatches = CommandShortcuts.patches(cache, commands.value.isNotEmpty(), 30007 in layouts, bestiary)
+            val shortcutScripts = if (shortcutPatches.isEmpty()) emptyList() else CommandShortcuts.scripts()
+            val pinPatches = if (bestiary) BestiaryMinimapPins.patches(cache) + BestiaryMapPins.patch() else emptyList()
+            val pinGroups = if (bestiary) BestiaryMapPins.groups() + BestiaryMinimapPins.groups() else emptyList()
+            current = ClientCache(cache,
+                ClientCachePatches.ALL + league.value.patches + installed.patches + items.value.patches + shortcutPatches + pinPatches,
+                baseAdditions + installed.models + commands.value + layoutGroups + tooltipScripts + shortcutScripts + pinGroups)
             definitions = installed
+            customObjs = items.value.objs
+            commandsAvailable = commands.value.isNotEmpty()
+            nativeInterfaces = layouts
+            if (commandsChanged && commandsAvailable) println("JS5: native commands interface installed")
+            if (windowsChanged) println("JS5: native interfaces: ${layouts.keys.sorted().joinToString()}")
         } catch (e: Exception) {
-            println("JS5: tsps's league content and archived definitions can't be served together, so the cache is served as before: ${e.toString().take(MAX_ERROR)}")
+            println("JS5: tsps's cache additions can't be served together, so the cache is served as before: ${e.toString().take(MAX_ERROR)}")
         }
         return current
     }

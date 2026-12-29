@@ -1,0 +1,34 @@
+{
+  "9": {
+    "name": "League X",
+    "profile": "league-x",
+    "baseType": 4,
+    "retiredRelics": ["crystal-of-memories", "treasure-seeker-preview"],
+    "passiveOverrides": {
+      "synapseInstant": { "fromTier": 0 },
+      "scytheBloodRunes": { "fromTier": 0, "runesPerCharge": 3 },
+      "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 }
+    },
+    "taskCompletionVarps": [6398],
+    "echoBosses": {
+      "amoxliatl": { "sourceType": 6, "region": 21 }
+    },
+    "areaOverrides": {
+      "add": [21],
+      "spotanimPrefixes": { "21": "league_5_area_unlock_emote_spotanim_" },
+      "quests": { "21": ["Twilight's Promise", "Children of the Sun"] },
+      "visitVarlamoreOnUnlock": true,
+      "overrides": [
+        { "rect": [17, 53, 19, 53], "area": 21 },
+        { "rect": [23, 87, 23, 87], "area": 21 }
+      ],
+      "lair": { "sourceType": 6, "area": 21 }
+    },
+    "taskImports": [
+      { "sourceType": 6, "area": 21 },
+      { "sourceType": 6, "idsFile": "league-x-regional-task-ids.json" },
+      { "sourceType": 6, "idsFile": "league-x-general-task-ids.json" },
+      { "sourceType": 6, "idsFile": "league-x-echo-task-ids.json" }
+    ]
+  }
+}

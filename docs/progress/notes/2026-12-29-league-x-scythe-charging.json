@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X opts into the existing Demonic Pacts Scythe of vitur charging rule. Charge uses three blood runes per charge and the vyre well uses 300 per 100 charges. Both paths use zero vials. Verified by the offline item action and well tests for League X with the ordinary charging rules checked separately. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/tests/league-scythe-blood-runes.test.cjs"
+  ]
+}

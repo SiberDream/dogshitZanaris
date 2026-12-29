@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before } = require("node:test");
+const { isDeepStrictEqual } = require("node:util");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -16,6 +17,8 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { Skill } = require("../dist/game/model/Skill");
 const { SkillManager } = require("../dist/game/content/skill/SkillManager");
+const { Item } = require("../dist/game/model/Item");
+const { encodeContentData } = require("../dist/net/protocol/ClientProtocol");
 
 const catalog = require("../plugins/modes/data/league-tasks.json");
 const list = require("../plugins/modes/data/league-task-list.json");
@@ -286,6 +289,126 @@ test("login sends the league's catalog as enum and DB row overrides, the complet
   assert.equal(dataset(echoes, "enumOverrides").find((row) => row.enumId === 5950).entries.length, 1589);
   assert.deepEqual(dataset(echoes, "enumOverrides").find((row) => row.enumId === 2671).entries[1], [2, 30]);
   assert.equal(dataset(echoes, "dbRowOverrides")[0].rowId, 350000, "a league's rows have their own ids");
+});
+
+test("League X preserves its existing positions and appends distinct regional and General tasks at Reloaded rates", (t) => {
+  const original = character("reloaded-task");
+  const previous = worldLeague;
+  const savedAreas = custom["league:areas"];
+  let unlocked = [1, 2];
+  custom["league:areas"] = [(query) => Object.assign(query, { league: 4, leagueType: 9, areas: [1, 2, 3, 21], unlocked })];
+  t.after(() => { if (savedAreas) custom["league:areas"] = savedAreas; else delete custom["league:areas"]; });
+  worldLeague = 9;
+  try {
+    const customLeague = character("league-x-task", "league-x");
+    const tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+    const reloaded = tasks.catalog(4);
+    const custom = tasks.catalog(9);
+    const pacts = tasks.catalog(6);
+    const firstRegionalPosition = 1640;
+    const firstGeneralPosition = 1868;
+    const imported = custom.tasks.slice(reloaded.tasks.length, firstRegionalPosition);
+    const regional = custom.tasks.slice(firstRegionalPosition, firstGeneralPosition);
+    const general = custom.tasks.slice(firstGeneralPosition, 1984);
+    const echo = custom.tasks.slice(1984);
+    assert.deepEqual(custom.tasks.slice(0, reloaded.tasks.length), reloaded.tasks);
+    assert.equal(imported.length, 160);
+    assert.ok(imported.every((task) => task.area === 21 && !task.pactTask && task.trigger));
+    assert.ok(imported.filter((task) => task.tier === 2).every((task) => task.points === 40));
+    const previousVarlamore = pacts.tasks.filter(task => task.area === 21 && !reloaded.byId.has(task.id));
+    assert.deepEqual(imported.map(task => task.id), previousVarlamore.map(task => task.id));
+    assert.deepEqual(imported.map(task => task.index), Array.from({ length: 160 }, (_, offset) => 1480 + offset));
+    assert.equal(pacts.byId.get("defeat-hueycoatl-1-time").points, 30);
+    assert.equal(regional.length, 228);
+    assert.deepEqual(regional.map(task => task.index), Array.from({ length: 228 }, (_, offset) => firstRegionalPosition + offset));
+    assert.ok(regional.every(task => task.area !== 0 && task.area !== 21 && !task.pactTask));
+    const rates = new Map(reloaded.tasks.map(task => [task.tier, task.points]));
+    assert.ok(regional.every(task => !reloaded.byId.has(task.id) && task.points === rates.get(task.tier)));
+    assert.equal(general.length, 116);
+    assert.deepEqual(general.map(task => task.index), Array.from({ length: 116 }, (_, offset) => firstGeneralPosition + offset));
+    assert.ok(general.every(task => task.area === 0 && task.trigger && !task.pactTask && task.points === rates.get(task.tier)));
+    assert.ok(pacts.tasks.filter(task => task.area === 0 && !custom.byId.has(task.id)).every(task =>
+      /echo-boss|echo-item/.test(task.id) || custom.tasks.some(own =>
+        own.area === 0 && own.trigger && isDeepStrictEqual(own.trigger, task.trigger))));
+    for (const [duplicate, original] of [
+      ["defeat-tempoross-1-time", "1-tempoross-kill"],
+      ["defeat-a-kalphite-with-the-keris-partisan", "kill-a-kalphite-with-the-keris-partisan"],
+    ]) {
+      assert.equal(custom.byId.has(duplicate), false);
+      assert.equal(custom.byId.get(original), reloaded.byId.get(original));
+    }
+    const rows = dataset(customLeague, "dbRowOverrides");
+    assert.deepEqual(echo.map(({ id, index, points, pactTask }) => [id, index, points, pactTask]), [
+      ["defeat-1-unique-echo-boss", 1984, 80, false],
+      ["equip-one-unique-echo-item", 1985, 80, false],
+    ]);
+    assert.equal(rows.length, 1986);
+    assert.doesNotThrow(() => encodeContentData("server", customLeague.sent.content.at(-1)));
+    assert.equal(rows[1480].rowId, tasks.rowId(9, 1480));
+    assert.equal(dataset(original, "dbRowOverrides").length, 1480);
+    assert.deepEqual(dataset(customLeague, "enumOverrides").find((row) => row.enumId === 2671).entries[1], [2, 40]);
+    kill(customLeague, "Goblin");
+    assert.deepEqual(completed(customLeague), ["defeat-a-goblin"]);
+    assert.equal(points(customLeague), 10);
+    assert.equal(points(original), 0);
+
+    const task = "complete-a-hunter-rumour";
+    const award = () => api.emitCustomEvent("hunter:rumour-completed", { player: customLeague });
+    award();
+    assert.ok(!completed(customLeague).includes(task));
+    unlocked = [1, 2, 21];
+    award();
+    award();
+    assert.deepEqual(completed(customLeague), ["defeat-a-goblin", task]);
+    assert.equal(points(customLeague), 50);
+    const { index } = custom.byId.get(task);
+    assert.equal((customLeague.sent.varps.get(bitVarp(index)) >>> (index % 32)) & 1, 1);
+
+    function deposit() {
+      const request = { player: customLeague, id: "use-the-falador-party-room" };
+      api.emitCustomEvent("league:task-available", request);
+      return request.available;
+    }
+    assert.equal(deposit(), false, "Asgarnia is locked");
+    unlocked.push(3);
+    assert.equal(deposit(), true, "the unlocked activity can award credit");
+    api.emitCustomEvent("league:complete-task", { player: customLeague, id: "use-the-falador-party-room" });
+    assert.equal(deposit(), false, "credit does not reopen the one-task deposit");
+    assert.equal(points(customLeague), 60);
+
+    const randomTask = "complete-the-postie-pete-random-event";
+    api.emitCustomEvent("random-events:completed", { player: customLeague, event: "eviltwin" });
+    api.emitCustomEvent("random-events:completed", { player: customLeague, event: "eviltwin" });
+    assert.ok(completed(customLeague).includes(randomTask));
+    assert.equal(points(customLeague), 100);
+
+    const last = general.at(-1);
+    assert.equal(last.index, 1983);
+    api.emitCustomEvent("league:complete-task", { player: customLeague, id: last.id });
+    assert.equal((customLeague.sent.varps.get(bitVarp(last.index)) >>> 31) & 1, 1, "the last client completion bit");
+
+    const beforeEcho = points(customLeague);
+    const progress = require("../plugins/modes/echobosses/Progress.EchoBosses");
+    progress.attach({ core, persistAttribute() {}, onCustomEvent() {}, emitCustomEvent: api.emitCustomEvent });
+    const credit = { player: customLeague, boss: "amoxliatl", token: "pilot", killCount: 1, ticks: 45 };
+    progress.credited(credit);
+    progress.credited(credit);
+    assert.equal(customLeague.sent.varps.get(6398), 1, "the first Echo award sets the first extended bit");
+    customLeague.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] = new Item(core.ItemIdentifiers.INFERNAL_TECPATL);
+    api.emitCustomEvent("equipment:changed", { player: customLeague });
+    assert.equal(customLeague.sent.varps.get(6398), 3, "equipping the tecpatl sets the second extended bit");
+    assert.equal(points(customLeague), beforeEcho + 160);
+    assert.equal(original.sent.varps.has(6398), false, "stock League IV never receives the extra varp");
+    const restored = character("league-x-task", "league-x", { login: false });
+    restored.setAttribute("league:type", 9);
+    restored.setAttribute("league:tasks", customLeague.getAttribute("league:tasks"));
+    api.emitCustomEvent("league:login", { player: restored, league: 4, leagueType: 9 });
+    assert.equal(restored.sent.varps.get(6398), 3, "rebuild the extended word from saved task IDs");
+    assert.equal(restored.sent.varps.get(bitVarp(last.index)), customLeague.sent.varps.get(bitVarp(last.index)));
+    assert.equal(points(restored), points(customLeague));
+  } finally {
+    worldLeague = previous;
+  }
 });
 
 test("Demonic Pacts, the cache's own league: no catalog overrides, and a task's bit is its cache position", () => {

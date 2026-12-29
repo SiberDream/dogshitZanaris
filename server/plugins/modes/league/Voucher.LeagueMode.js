@@ -1,6 +1,6 @@
 /**
  * The raids megarare voucher (data/league-combo-drops.json `voucher`): used on the league's tutor
- * (Raging Echoes' Sage, Demonic Pacts' Leagues Tutor), it is traded for the Twisted bow, the Scythe
+ * (the Sage in Raging Echoes and League X, the Leagues Tutor in Demonic Pacts), it is traded for the Twisted bow, the Scythe
  * of vitur or Tumeken's shadow, as recorded (rsprox 227/01757 ticks 26310-26333).
  */
 const Common = require("./Common.LeagueMode");
@@ -10,7 +10,7 @@ let core = null;
 
 function useVoucher(event) {
   const { player, itemId, npcId } = event;
-  const league = Common.leagueOf(player);
+  const league = Common.leagueTypeOf(player);
   const tutor = DATA.npcs[league];
   const voucher = core.CacheDefinitions.getObjId(DATA.item);
   if (!tutor || itemId !== voucher || npcId !== core.CacheDefinitions.getNpcId(tutor)) return;

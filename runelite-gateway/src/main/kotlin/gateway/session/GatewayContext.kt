@@ -4,6 +4,8 @@ import gateway.cache.ArchivedDefinitions
 import gateway.cache.Cache
 import gateway.cache.EnumTypes
 import gateway.cache.InterfaceComponents
+import gateway.cache.NativeInterface
+import gateway.cache.NpcIconZoom
 import gateway.cache.NpcTypes
 import gateway.cache.ObjTypes
 import gateway.cache.VarTypes
@@ -29,10 +31,14 @@ class GatewayContext(
     /** The definitions tsps adds to the cache, which every client is served. */
     private val archived: () -> ArchivedDefinitions.Result,
     val allocator: ByteBufAllocator = ByteBufAllocator.DEFAULT,
+    commandsAvailable: () -> Boolean = { false },
+    val nativeInterface: (Int) -> NativeInterface? = { null },
+    customObj: (Int) -> ObjTypes.ObjType? = { null },
 ) {
-    val objs = ObjTypes(cache) { archived().objs }
+    val objs = ObjTypes(cache, customObj) { archived().objs }
     val npcTypes = NpcTypes(cache)
-    val components = InterfaceComponents(cache)
+    internal val npcIconZoom = NpcIconZoom(cache, npcTypes)
+    val components = InterfaceComponents(cache, commandsAvailable, nativeInterface)
     val vars = VarTypes(cache) { archived().varbits }
     val enums = EnumTypes(cache)
     val identKitCount = UpdatePlayerModel.identKitCount(cache)

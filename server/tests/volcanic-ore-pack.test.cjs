@@ -160,26 +160,31 @@ test("a pack that is not the Volcanic Mine pack is left to another handler", () 
 });
 
 // Raging Echoes' ore-pack pickaxe comes repaired (Wiki: Raging_Echoes_League, Combo boss drops).
-test("a Raging Echoes character's pack pickaxe comes repaired; anyone else's is broken", (t) => {
+test("Raging Echoes and League X ore packs award a repaired dragon pickaxe and log the original slot", (t) => {
   const Combo = require("../plugins/modes/league/ComboDrops.LeagueMode");
   const handlers = [];
   require("../plugins/modes/league/Common.LeagueMode").init({ core, getPluginConfig: (key, fallback) => fallback });
   Combo({ core, onCustomEvent: (name, handler) => { if (name === "drops:rolled") handlers.push(handler); } });
   let open = null;
+  const log = [];
   OrePack.attachOrePack({
     onItemAction: (name, actions) => { open = actions.Open; },
-    emitCustomEvent: (name, event) => { if (name === "drops:rolled") handlers.forEach((handler) => handler(event)); },
+    emitCustomEvent: (name, event) => {
+      if (name === "drops:rolled") handlers.forEach((handler) => handler(event));
+      if (name === "collection-log:obtain") log.push(event.itemId);
+    },
   });
   t.mock.method(Math, "random", () => 0); // the 1/100 pickaxe hits
-  for (const [type, got, not] of [[5, 11920, 27695], [6, 27695, 11920], [null, 27695, 11920]]) {
+  for (const [type, got, not] of [[5, 11920, 27695], [9, 11920, 27695], [6, 27695, 11920], [null, 27695, 11920]]) {
     const p = player({ [OrePack.PACK_ID]: 1 });
     const attribute = p.getAttribute?.bind(p);
     p.getAttribute = (key) => (key === "league:type" ? type : attribute?.(key));
-    p.getProfile = () => (type === null ? "main" : "league");
+    p.getProfile = () => (type === 9 ? "league-x" : type === null ? "main" : "league");
     open({ player: p, itemId: OrePack.PACK_ID });
     assert.equal(p.getInventory().contains(got), true, `league ${type}`);
     assert.equal(p.getInventory().contains(not), false, `league ${type}`);
   }
+  assert.deepEqual(log, [27695, 27695, 27695, 27695]);
 });
 
 // Recording 227/910574 (2026-11-14): tick 6645 (two spaces missing), 6651 (one) and 7697 (the pickaxe pack).

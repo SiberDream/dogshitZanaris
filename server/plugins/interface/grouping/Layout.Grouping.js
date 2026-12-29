@@ -110,7 +110,7 @@ function buildInterface() {
     },
     list: {
       viewComponent: COMPONENT.LIST_VIEW, scrollbarComponent: COMPONENT.LIST_SCROLLBAR,
-      slotCount: ROW_SLOTS, columns: 1, rowHeight: ROW_HEIGHT, textOnly: true,
+      slotCount: ROW_SLOTS, columns: 1, rowHeight: ROW_HEIGHT, overscan: ROW_HEIGHT * 2, textOnly: true,
       backgroundStart: COMPONENT.ROW_BACKGROUND_START, iconStart: COMPONENT.ROW_LABEL_START,
       itemLabel: "%name<col=9f9f9f>%detail</col>", headerLabel: "<col=ff981f>%name</col>", clickable: true,
       select: {

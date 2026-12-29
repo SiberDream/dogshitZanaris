@@ -187,7 +187,18 @@ function complete(player) {
 
 function onLogin(event) {
   const player = event.player;
-  if (!player || !T.appliesTo(player)) return;
+  if (!player) return;
+  if (!T.appliesTo(player)) {
+    // Recover League X saves created before the island recognized their profile.
+    const progress = Number(player.getAttribute(T.PROGRESS_ATTRIBUTE));
+    if (player.getProfile() === "league-x" && progress >= STEP.PAST_EXPERIENCE && progress < STEP.COMPLETED && T.atTutorial(player)) {
+      player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
+      player.moveTo(core.GameConstants.DEFAULT_LOCATION.clone());
+      T.setProgress(player, progress >= STEP.LEAVE_TALK ? STEP.COMPLETED : NOT_STARTED);
+      player.setAttribute(T.PROGRESS_ATTRIBUTE, null);
+    }
+    return;
+  }
   if (event.isNewAccount) {
     // Drawn on the first tick, once the gameframe and the character design are up.
     player.setAttribute(T.PROGRESS_ATTRIBUTE, STEP.PAST_EXPERIENCE);

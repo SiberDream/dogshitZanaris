@@ -230,14 +230,18 @@ test("the air pact counts a target made weak to air by the Devil's element", (t)
 
 // ------------------------------------------------------------------ Infernal tecpatl
 
-test("the tecpatl's 10% demonbane, for a Demonic Pacts character against demons", (t) => {
-  for (const [league, expected] of [[true, 110], [false, 100]]) {
-    const p = player({ league });
+test("the tecpatl's 10% demonbane against demons in Demonic Pacts and League X", (t) => {
+  for (const [type, expected] of [[6, 110], [9, 110], [4, 100], [null, 100]]) {
+    const p = player({ league: type === 6 });
+    if (type === 9 || type === 4) {
+      p.setProfile(type === 9 ? "league-x" : "league");
+      p.setAttribute("league:type", type);
+    }
     wear(p, WEAPON(), I.INFERNAL_TECPATL);
     const demon = new NPC(BLACK_DEMON, new core.Location(3201, 3200));
     t.mock.method(p.getCombat(), "getTarget", () => demon);
-    assert.equal(Demonbane._test.meleeDemonbane(p, 100), expected, `league ${league}`);
-    assert.equal(Demonbane.isDemonbaneAttack(p), league);
+    assert.equal(Demonbane._test.meleeDemonbane(p, 100), expected, `league ${type}`);
+    assert.equal(Demonbane.isDemonbaneAttack(p), expected === 110);
     const guard = new NPC(397, new core.Location(3201, 3200));
     t.mock.method(p.getCombat(), "getTarget", () => guard);
     assert.equal(Demonbane._test.meleeDemonbane(p, 100), 100, "not a demon");

@@ -9,6 +9,7 @@ import { applyMinimapZoomToggleFix } from "../../rs/cs2/minimapZoomToggle";
 import { type Script as Cs2Script, parseScriptFromBytes } from "../../rs/cs2/Script";
 import { applySortCallbacks } from "../../rs/cs2/sortCallbacks";
 import { applySpellQuestBypass } from "../../rs/cs2/spellQuestBypass";
+import { applyLeagueTaskCompletion } from "../../rs/cs2/leagueTaskCompletion";
 import { applyZoomCallbacks } from "../../rs/cs2/zoomCallbacks";
 
 const CHAT_INPUT_SCRIPT_ID = 73;
@@ -137,6 +138,7 @@ export class ClientScriptLoader {
         }
         applySortCallbacks(script);
         applySpellQuestBypass(script);
+        applyLeagueTaskCompletion(script);
         applyZoomCallbacks(script);
         applyMinimapZoomToggleFix(script);
         if (this.cache.has(scriptId)) {

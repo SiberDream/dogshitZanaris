@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X offers Fairy's Flight and Globetrotter at Tier 2. Login removes a saved Tier 2 Crystal of Memories pick and prompts the player to choose again. The crystal stays with its owner and can be used once a Tier 3 relic is claimed. Tier 3 still grants it to players who do not have it. Other relic picks and the stock League IV catalogue are preserved. Offline tests cover both replacement picks, the crystal's use gate and the retained Tier 3 grant. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/plugins/modes/leaguerelics/CrystalOfMemories.LeagueRelics.js",
+    "server/tests/league-relics.test.cjs"
+  ]
+}

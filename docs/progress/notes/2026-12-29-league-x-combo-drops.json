@@ -1,0 +1,12 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X enables 21 post-roll component conversions: the 16 shared Raging Echoes and Demonic Pacts swaps, Demonic Pacts' Doom cloth and Hydra/Colossal Hydra tails, and Raging Echoes' two dragon armour drops and repaired Volcanic Mine pickaxe. Drop chances and original component collection-log credit are retained. Vorkath's head and the raids' standard megarare drops remain available. Each Desert Treasure II boss can roll any missing Soulreaper axe piece, checking inventory, equipment and bank before a full set. Inspect on a Tormented synapse provides the three instant conversions. Verified offline by the League passives, finished drop log, Volcanic ore pack, Soulreaper and synapse suites. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-combo-drops.json",
+    "server/plugins/modes/league/ComboDrops.LeagueMode.js",
+    "server/plugins/modes/league/Passives.LeagueMode.js",
+    "server/tests/league-finished-drop-log.test.cjs",
+    "server/tests/league-soulreaper-pieces.test.cjs",
+    "server/tests/league-synapse-convert.test.cjs"
+  ]
+}

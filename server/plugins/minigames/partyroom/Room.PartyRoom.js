@@ -54,6 +54,7 @@ const ROOM = { minX: 3037, maxX: 3054, minY: 3372, maxY: 3384 };
 const JUNK_VALUE = 100; // coins, for all there is of an item
 const JUNK_TICKS = 1000;
 const LEAGUE_TASK = "use-the-falador-party-room";
+const LEAGUE_X = 9;
 const NO_DONATIONS = "The chest can't take donations right now.";
 const MIN_FREE_PLAYTIME = 20 * 60 * 60 * 1000;
 const MEMBERSHIP_ATTRIBUTE = "bond-membership-expiry";
@@ -72,6 +73,12 @@ function ironman(player) {
   return query.mode ?? "none";
 }
 
+function canDonateForLeagueTask(player) {
+  const query = { player, id: LEAGUE_TASK, leagueType: null, available: false };
+  api.emitCustomEvent("league:task-available", query);
+  return query.leagueType === LEAGUE_X && query.available;
+}
+
 const accountOf = (player) => player.getUsername().toLowerCase();
 
 /** Chosen on first use: the world's profile isn't set until the league plugin has registered. */
@@ -82,7 +89,7 @@ function profileFile() {
 }
 
 function canOpen(player) {
-  if (ironman(player) !== "none") {
+  if (ironman(player) !== "none" && !canDonateForLeagueTask(player)) {
     player.sendMessage("As an Ironman, you stand alone.");
     return false;
   }

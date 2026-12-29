@@ -1,5 +1,7 @@
 package gateway.session
 
+import gateway.cache.BestiaryMinimapPins
+import gateway.cache.NativeInterface
 import gateway.coverage.DropCounter
 import gateway.down.ActorBlocks
 import gateway.down.BlockReader
@@ -86,15 +88,23 @@ class GatewaySession(
     private val translators: List<(TspsPacket) -> Boolean> by lazy {
         listOf(interfaces::handle, items::handle, groundItems::handle, social::handle, clans::handle, worldUpdates::handle, trade::handle)
     }
-    private val interfaces = Interfaces(varps, InterfaceTree(context.enums), stockMarket, items::scriptInventories, context.components::exists, ::send)
+    private val interfaces = Interfaces(
+        varps, InterfaceTree(context.enums), stockMarket, items::scriptInventories, context.components::exists, ::send,
+        context.nativeInterface, { tsps.send(it) },
+        { context.objs[it].examine },
+        context.components::hasGroup,
+        minimapLayer = { root -> context.nativeInterface(NativeInterface.BESTIARY_MAP)?.let { BestiaryMinimapPins.layer(context.cache, root) } },
+        npcIconZoom = context.npcIconZoom,
+    )
     private val upstream =
         Upstream(
             varps,
             context.identKitCount,
-            interceptButton = { id, sub, obj, op -> trade.button(id, sub, obj, op) },
+            interceptButton = { id, sub, obj, op -> interfaces.nativeButton(id) || trade.button(id, sub, obj, op) },
             interceptCount = { trade.count(it) },
             worldEntityIndex = boats::tspsIndex,
             welcomeShown = { interfaces.welcomeShown },
+            interceptCommand = interfaces::nativeInput,
         ) { tsps.send(it) }
     private val players = PlayerSync()
     private val npcs = NpcSync { index -> boats.deck(index)?.let { it.baseX to it.baseZ } }
@@ -242,6 +252,7 @@ class GatewaySession(
     private fun onHandshake(handshake: TspsHandshake) {
         this.handshake = handshake
         state = State.AWAITING_SCENE
+        if (context.nativeInterface(NativeInterface.BESTIARY_MAP) != null) tsps.send(TspsClientPacket.bestiaryReady())
         beforeHandshake.forEach(::onGamePacket)
         beforeHandshake.clear()
     }
@@ -459,6 +470,7 @@ class GatewaySession(
         val session = session ?: return
         val self = self ?: return
         session.processIncomingPackets(this)
+        interfaces.flushNativeWindows()
         world.update()
         mirror?.discardOthersPackets()
         val packets = self.getPackets()

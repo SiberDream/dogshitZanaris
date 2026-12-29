@@ -8,6 +8,7 @@
  */
 const Common = require("./Common.LeagueAreaUnlocks");
 const Regions = require("./Regions.LeagueAreaUnlocks");
+const { rulesType } = require("../league/Common.LeagueMode");
 
 /** The varbits the client's scripts read: each slot's area, the last viewed, whether a pick is affordable. */
 function sendState(player, type) {
@@ -23,7 +24,9 @@ function sendState(player, type) {
  * and a character standing in a locked square (the world's spawn on its first login, a square the
  * data no longer gives it) starts at the league home.
  */
-function login({ player, league }) {
+function login(event) {
+  const { player } = event;
+  const league = Common.effectiveType(event);
   // LeagueMode sends this event for every league, including those without area unlocks.
   const rules = Common.league(league);
   if (!rules) return;
@@ -99,16 +102,26 @@ function resendContent({ player }) {
   Common.api.emitCustomEvent("league:send-content", { player });
 }
 
+function areaUnlocked(event) {
+  const type = Common.effectiveType(event);
+  if (Common.league(type)?.visitVarlamoreOnUnlock && Common.area(event.area)?.key === "varlamore") {
+    Common.leagueLogin(event);
+  }
+  resendContent(event);
+}
+
 /**
  * `league:content-rows`: the slots' task counts (script 3682 reads enum 5677's structs, param 1010)
  * and, for a character, the ground still locked.
  */
 function contribute(rows) {
-  if (!rows || !Common.league(rows.league)) return;
-  if (rows.player) rows.lockedAreas?.push(...require("./Regions.LeagueAreaUnlocks").lockedRects(rows.league, rows.player));
+  if (!rows) return;
+  const type = Common.effectiveType(rows);
+  if (!Common.league(type)) return;
+  if (rows.player) rows.lockedAreas?.push(...Regions.lockedRects(type, rows.player));
   const { structs, param } = Common.data.thresholds;
   structs.forEach((structId, slot) => {
-    rows.structs.push({ structId, params: { [param]: Common.thresholdFor(rows.league, slot) ?? 0 } });
+    rows.structs.push({ structId, params: { [param]: Common.thresholdFor(type, slot) ?? 0 } });
   });
 }
 
@@ -189,7 +202,7 @@ function unlock(player, areaId) {
   const slot = list.length - 1;
   player.setAttribute(Common.AREAS_ATTRIBUTE, list);
   const lines = []; // a listener's chat lines for the second half
-  Common.api.emitCustomEvent("league:area-unlocked", { player, league: type, area: area.id, slot, lines });
+  Common.api.emitCustomEvent("league:area-unlocked", { player, league: rulesType(type), leagueType: type, area: area.id, slot, lines });
   present(player, type, area);
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
@@ -218,7 +231,7 @@ function unlockAll(player) {
   for (const id of added) {
     list.push(id);
     player.setAttribute(Common.AREAS_ATTRIBUTE, [...list]);
-    Common.api.emitCustomEvent("league:area-unlocked", { player, league: type, area: id, slot: list.length - 1 });
+    Common.api.emitCustomEvent("league:area-unlocked", { player, league: rulesType(type), leagueType: type, area: id, slot: list.length - 1 });
     completeAreaContent(player, type, id);
     completeAreaTasks(player, type, id);
   }
@@ -245,13 +258,14 @@ function pointsChanged({ player, tasks, previousTasks }) {
 }
 
 /**
- * `league:areas` { player } -> league, areas (every area of the league), unlocked (ids in order) and
+ * `league:areas` { player } -> league, leagueType, areas (every offered area), unlocked (ids in order) and
  * unlockedKeys (their keys), next ({ slot, tasks } or null), available.
  */
 function answerAreas(query) {
   if (!query) return;
   const type = query.player ? Common.leagueOf(query.player) : null;
-  query.league = type;
+  query.league = rulesType(type);
+  query.leagueType = type;
   query.areas = type === null ? [] : [...(Common.league(type).areas ?? [])];
   query.unlocked = type === null ? [] : Common.unlocked(query.player);
   query.unlockedKeys = query.unlocked.map((id) => Common.area(id)?.key).filter(Boolean);
@@ -271,7 +285,7 @@ const LEAGUE_TYPE_CONFIG = "league:type";
  */
 function answerAreaAt(query) {
   if (!query) return;
-  let type = query.player ? Common.leagueOf(query.player) : Number(query.league ?? Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0));
+  let type = query.player ? Common.leagueOf(query.player) : Common.configuredAreaType(Number(query.league ?? Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0)));
   if (!Common.league(type)) type = null;
   if (query.base === true || (query.orBase === true && type === null)) query.area = Regions.areaAt(null, query.x | 0, query.y | 0);
   else query.area = type === null ? null : Regions.areaAt(type, query.x | 0, query.y | 0);
@@ -285,7 +299,7 @@ module.exports = function attach(api) {
   api.persistAttribute(CONTENT_ATTRIBUTE, []);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("league:content-rows", contribute);
-  api.onCustomEvent("league:area-unlocked", resendContent);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
   api.onCustomEvent("league:points-changed", pointsChanged);
   api.onCustomEvent("league:areas", answerAreas);
   api.onCustomEvent("league:area-at", answerAreaAt);

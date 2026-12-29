@@ -112,7 +112,7 @@ function buildInterface(tabLabels) {
     },
     list: {
       viewComponent: COMPONENT.LIST_VIEW, scrollbarComponent: COMPONENT.LIST_SCROLLBAR,
-      slotCount: ROW_SLOTS, columns: 1, rowHeight: ROW_HEIGHT,
+      slotCount: ROW_SLOTS, columns: 1, rowHeight: ROW_HEIGHT, overscan: ROW_HEIGHT * 2,
       backgroundStart: COMPONENT.ROW_BACKGROUND_START, iconStart: COMPONENT.ROW_ICON_START, iconBaseY: 1,
       labelStart: COMPONENT.ROW_LABEL_START, itemLabel: "%name<col=ff5f5f>%detail</col>",
       headerLabel: "<col=ff981f>%name</col>", clickable: true,

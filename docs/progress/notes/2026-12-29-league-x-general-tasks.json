@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris: League X appends 116 Demonic Pacts General tasks at positions 1868–1983. Six exact objective aliases keep their existing League X entries and the eleven Echo objectives are deferred. The selection includes existing random-event hooks, Port master dialogue and XP and Combat Achievement milestones, uses Reloaded tier points, and preserves all earlier positions. Verified by server/tests/league-tasks.test.cjs, including random-event credit, the encoded content payload and the final completion bit. Retail mode task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-x-general-task-ids.json",
+    "server/tests/league-tasks.test.cjs"
+  ]
+}

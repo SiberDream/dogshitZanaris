@@ -32,6 +32,24 @@ const box = (component) => {
 };
 const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
+test("native layout fits the fixed modal with both panes and every footer control accessible", () => {
+  const native = (id) => ({ ...byId.get(id), ...built.nativeGeometry[id] });
+  const panel = native(K.PANEL);
+  assert.deepEqual([panel.rawWidth, panel.rawHeight], [494, 316]);
+  for (const original of built.widgets) {
+    const widget = native(original.fileId);
+    if ((widget.parentUid & 0xffff) !== K.PANEL || widget.parentUid === -1) continue;
+    assert.ok(widget.rawX + widget.rawWidth <= panel.rawWidth, `component ${widget.fileId} fits the width`);
+    assert.ok(widget.rawY + widget.rawHeight <= panel.rawHeight, `component ${widget.fileId} fits the height`);
+  }
+  for (const id of Object.values(K.BUTTON_LABEL).flat(2)) {
+    const widget = native(id);
+    assert.ok(L.textWidth(widget.fontId, widget.text) + 8 <= widget.rawWidth, `${widget.text} fits the button`);
+  }
+  assert.equal(native(K.ROW_BAND[1]).rawY, L.NATIVE_LAYOUT.ROW.height);
+  assert.equal(native(K.FIELD_BAND[1]).rawY, L.NATIVE_LAYOUT.FIELD.height);
+});
+
 test("layout: text uses the stock fonts and fits; nothing leaves its parent; row and field texts never overlap", () => {
   for (const widget of built.widgets.filter((entry) => entry.type === 4)) {
     assert.ok([494, 495, 496].includes(widget.fontId ?? 494), `font of ${widget.id & 0xffff}`);

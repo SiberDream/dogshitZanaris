@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris: League X appends 228 reviewed Demonic Pacts regional tasks after its existing 1,640 positions, using Reloaded's point rates. The ordered selection leaves out 38 same-region same-trigger duplicates, one narrower Keris Partisan duplicate, and General tasks. Falador Party Room donations are available to League X Ironmen with the uncompleted task and Asgarnia unlocked. Verified by the catalogue, region and award checks in server/tests/league-tasks.test.cjs and the deposit workflow in server/tests/party-room.test.cjs. Retail mode task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-x-regional-task-ids.json",
+    "server/tests/league-tasks.test.cjs",
+    "server/tests/party-room.test.cjs"
+  ]
+}

@@ -217,6 +217,15 @@ object TspsClientPacket {
     fun ifButtonX(combinedId: Int, slot: Int, obj: Int, op: Int): ByteArray =
         TspsWriter().i32(combinedId).u16(slot).u16(obj).u8(op).fixed(IF_BUTTONX)
 
+    /** Widget actions with a server-side search payload. Same wire format as the browser. */
+    fun widgetSearch(uid: Int, target: String): ByteArray =
+        TspsWriter().i32(uid).u16(uid ushr 16).u16(uid and 0xffff).string("").string(target)
+            .u8(1).u8(0).u16(0).u16(0).u8(0).u16(0xffff).u16(0xffff).varByte(251)
+
+    fun bestiaryReady(): ByteArray = TspsWriter()
+        .bytes("""{"channel":"bestiary","data":{"type":"client-state","enabled":true}}""".toByteArray(Charsets.UTF_8))
+        .varShort(205)
+
     /** Public chat: kind 0 public, 2 friends chat, 3 autochat (`encodeChat` in the browser client). */
     fun chat(kind: Int, text: String, style: gateway.down.ChatStyle? = null): ByteArray =
         TspsWriter().u8(kind).string(text).also { style?.write(it) }.varByte(CHAT)

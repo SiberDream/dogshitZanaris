@@ -9,6 +9,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const variants = require("../data/league-variants.json");
 
 /** The list's saved dropdown filters: filter key -> value (0 = All). */
 const FILTERS_ATTRIBUTE = "league:task-filters";
@@ -36,6 +37,7 @@ function init(pluginApi) {
   leagues = read("leagues.json").leagues;
   const catalog = read("league-tasks.json");
   const overlay = read("league-task-triggers.json");
+  const capacity = data.completionVarps.reduce((slots, [first, last]) => slots + (last - first + 1) * 32, 0);
   data.tiers = catalog.tiers;
   places = catalog.places ?? {};
   for (const [type, league] of Object.entries(catalog.leagues)) {
@@ -47,6 +49,38 @@ function init(pluginApi) {
     });
     const slots = tasks.reduce((most, task) => Math.max(most, task.index + 1), 0);
     catalogs.set(Number(type), { key: league.key, fromCache: league.fromCache === true, hiddenRows: league.hiddenRows ?? [], tasks, slots, byId: new Map(tasks.map((task) => [task.id, task])) });
+  }
+  for (const [type, variant] of Object.entries(variants)) {
+    if (!variant.taskImports?.length) continue;
+    const base = catalogs.get(variant.baseType);
+    const tasks = [...base.tasks];
+    const byId = new Map(base.byId);
+    const pointsByTier = new Map(base.tasks.map(({ tier, points }) => [tier, points]));
+    let slots = base.slots;
+    for (const { sourceType, area, idsFile } of variant.taskImports) {
+      const catalog = catalogs.get(sourceType);
+      const selection = idsFile
+        ? read(idsFile).ids.map((id) => {
+          const task = catalog.byId.get(id);
+          if (!task) throw new Error(`League ${type}: no League ${sourceType} task named ${id}`);
+          return task;
+        })
+        : catalog.tasks.filter((task) => task.area === area);
+      for (const source of selection) {
+        // Keep an inherited task's identity, completion bit and region when both leagues have it.
+        if (byId.has(source.id)) {
+          if (idsFile) throw new Error(`League ${type}: selected task ${source.id} already has a position`);
+          continue;
+        }
+        const task = { ...source, index: slots++, points: pointsByTier.get(source.tier), pactTask: false };
+        tasks.push(task);
+        byId.set(task.id, task);
+      }
+    }
+    const variantCapacity = capacity + (variant.taskCompletionVarps?.length ?? 0) * 32;
+    if (slots > variantCapacity) throw new Error(`League ${type}: ${slots} task positions exceed the client's ${variantCapacity} completion bits`);
+    catalogs.set(Number(type), { key: variant.profile, fromCache: false, hiddenRows: [], tasks, slots, byId });
+    leagues[type] = { ...leagues[variant.baseType], name: variant.name, shortName: variant.name };
   }
   addGridCatalog(JSON.parse(fs.readFileSync(path.join(dir, "..", "gridmaster", "data", "tile-triggers.json"), "utf8")));
 }
@@ -82,11 +116,17 @@ function addGridCatalog({ tiles, places: gridPlaces }) {
 function leagueOf(player) {
   const query = { player, league: null };
   api.emitCustomEvent("league:profile", query);
-  const type = Number(query.league);
-  if (query.league !== null) return catalogs.has(type) && leagues[type] ? type : null;
+  if (query.league !== null) {
+    const type = effectiveType(query);
+    return catalogs.has(type) && leagues[type] ? type : null;
+  }
   const grid = { player, playing: false };
   api.emitCustomEvent("gridmaster:is-playing", grid);
   return grid.playing === true ? GRID_TYPE : null;
+}
+
+function effectiveType({ league, leagueType }) {
+  return catalogs.has(Number(leagueType)) ? Number(leagueType) : Number(league);
 }
 
 /** Every league type with a catalog. */
@@ -152,6 +192,10 @@ function tierName(tier) {
   return data.tiers[tier - 1] ?? String(tier);
 }
 
+function extraCompletionVarps(type) {
+  return variants[type]?.taskCompletionVarps ?? [];
+}
+
 /** The league's colour as the `<col=...>` hex the captured messages use. */
 function colourOf(type) {
   return (league(type)?.colour ?? 0xffffff).toString(16).padStart(6, "0").toUpperCase();
@@ -162,7 +206,7 @@ function message(key, values = {}) {
 }
 
 module.exports = {
-  init, leagueOf, types, catalog, task, league, completedIds, rowId, tierName, colourOf, message, inPlace, sourceTile,
+  init, leagueOf, effectiveType, types, catalog, task, league, completedIds, rowId, tierName, colourOf, message, inPlace, sourceTile, extraCompletionVarps,
   FILTERS_ATTRIBUTE, KILLS_ATTRIBUTE, GRID_TYPE,
   get data() { return data; },
   get api() { return api; },

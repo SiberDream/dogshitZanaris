@@ -33,6 +33,8 @@ data class GatewayConfig(
     /** The archived definitions tsps's seasonal events install, which JS5 serves in the cache too. */
     val definitionArchivesUrl: String get() = "http://127.0.0.1:$websocketPort/api/definition-archives"
 
+    val customItemsUrl: String get() = "http://127.0.0.1:$websocketPort/api/custom-items"
+
     companion object {
         const val DEFAULT_GATEWAY_PORT = 43595
         const val DEFAULT_WEBSOCKET_PORT = 43594

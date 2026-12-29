@@ -6,10 +6,12 @@
  */
 const fs = require("fs");
 const path = require("path");
+const variants = require("../data/league-variants.json");
 
-/** Which league the profile joined, set on its first login (a league type, 1-6: enum 2670 in the cache, data/leagues.json). */
+/** Which league the profile joined, set on its first login. */
 const LEAGUE_TYPE_ATTRIBUTE = "league:type";
 const LEAGUE_PROFILE = "league";
+const leagueProfiles = new Set([LEAGUE_PROFILE, ...Object.values(variants).map(({ profile }) => profile)]);
 /** world.json pluginConfig key naming the league this world runs (4 Trailblazer Reloaded, 5 Raging Echoes); absent on a plain world. */
 const LEAGUE_TYPE_CONFIG = "league:type";
 
@@ -36,41 +38,64 @@ function init(pluginApi) {
   };
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "leagues.json"), "utf8"));
   // A world whose plugin config names a league runs it: every login is the league character.
-  if (worldLeague() === null) return;
-  api.setWorldProfile(LEAGUE_PROFILE);
+  const type = worldLeagueType();
+  if (type === null) return;
+  api.setWorldProfile(profileFor(type));
   const { label, flags } = data.worldType;
-  api.setWorldType({ label, flags, activity: league(worldLeague()).name.split(" - ")[0] });
+  api.setWorldType({ label, flags, activity: league(type).name.split(" - ")[0] });
 }
 
 /** The league this world runs (pluginConfig `league:type`), or null for a plain world. */
-function worldLeague() {
+function worldLeagueType() {
   const type = Number(api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0));
-  return data.leagues[type] ? type : null;
+  return league(type) ? type : null;
+}
+
+/** The stock catalog and client scripts used by this season. */
+function rulesType(type) {
+  return variants[type]?.baseType ?? type;
+}
+
+function worldLeague() {
+  return rulesType(worldLeagueType());
+}
+
+function profileFor(type) {
+  return variants[type]?.profile ?? LEAGUE_PROFILE;
 }
 
 function isLeagueProfile(player) {
-  return player?.getProfile?.() === LEAGUE_PROFILE;
+  return leagueProfiles.has(player?.getProfile?.());
 }
 
-/** The league a player is in (its type), or null for a main character or an unknown league. */
-function leagueOf(player) {
+/** The character's saved season, including custom seasons with their own save slots. */
+function leagueTypeOf(player) {
   if (!isLeagueProfile(player)) return null;
   const type = Number(player.getAttribute?.(LEAGUE_TYPE_ATTRIBUTE));
-  return data.leagues[type] ? type : null;
+  return data.leagues[rulesType(type)] && profileFor(type) === player.getProfile() ? type : null;
+}
+
+/** The character's stock rules for the existing gameplay hooks. */
+function leagueOf(player) {
+  return rulesType(leagueTypeOf(player));
 }
 
 function league(type) {
+  const variant = variants[type];
+  if (variant) return { ...data.leagues[variant.baseType], ...variant };
   return data.leagues[type] ?? null;
 }
 
-/** A league's tier passives (leagues.json `passives`, by key; Passives.LeagueMode.js applies them). */
+/** A season's tier passives, including any additions to its base league's rules. */
 function passives(type) {
-  return league(type)?.passives ?? {};
+  const rules = league(type);
+  const base = rules?.passives ?? {};
+  return rules?.passiveOverrides ? { ...base, ...rules.passiveOverrides } : base;
 }
 
 /** The league a new league character joins: the world's, or the data's default if the config named a type the data does not know. */
 function configuredType() {
-  return worldLeague() ?? Number(data.default);
+  return worldLeagueType() ?? Number(data.default);
 }
 
 /** The highest relic tier (0-based) the player has unlocked, or -1; LeagueRelics answers. */
@@ -82,7 +107,7 @@ function highestTier(player) {
 
 /** The profile's XP rate: the league's base, raised by the relic tiers reached (Wiki tier passives). */
 function xpMultiplier(player) {
-  const type = leagueOf(player);
+  const type = leagueTypeOf(player);
   if (type === null) return 1;
   const { base, fromTier } = league(type).xpMultiplier;
   const tier = highestTier(player);
@@ -133,7 +158,8 @@ function noted(itemId) {
 }
 
 module.exports = {
-  init, later, isLeagueProfile, leagueOf, league, passives, worldLeague, configuredType, highestTier, xpMultiplier, runeday, message,
+  init, later, isLeagueProfile, leagueOf, leagueTypeOf, league, passives, worldLeague, worldLeagueType, rulesType,
+  configuredType, highestTier, xpMultiplier, runeday, message,
   bankHasRoom, bank, noted,
   LEAGUE_TYPE_ATTRIBUTE, LEAGUE_PROFILE, LEAGUE_TYPE_CONFIG,
   get data() { return data; },

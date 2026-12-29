@@ -73,6 +73,7 @@ class Upstream(
     private val worldEntityIndex: (Int) -> Int? = { it },
     /** Whether the welcome screen is up (a modal, as live opens it). */
     private val welcomeShown: () -> Boolean = { false },
+    private val interceptCommand: (String) -> Boolean = { false },
     private val send: (ByteArray) -> Unit,
 ) {
     fun handle(message: IncomingGameMessage) {
@@ -153,7 +154,9 @@ class Upstream(
             is AffinedClanSettingsAddBannedFromChannel -> clanChannelAction(message, message.clanId, BAN_USER, message.name)
             is AffinedClanSettingsSetMutedFromChannel -> clanChannelAction(message, message.clanId, MUTE_USER, message.name, if (message.muted) 1 else 0)
             // Autocomplete is the client asking for suggestions as you type; tsps has none.
-            is ClientCheat -> if (!message.autocomplete) send(TspsClientPacket.command(message.command))
+            is ClientCheat -> if (!message.autocomplete && !interceptCommand(message.command)) {
+                send(TspsClientPacket.command(message.command))
+            }
             is MessagePrivate -> send(TspsWriter().string(message.name).string(message.message).varByte(PRIVATE_MESSAGE))
             is FriendListAdd -> social(ADD_FRIEND, message.name)
             is FriendListDel -> social(REMOVE_FRIEND, message.name)

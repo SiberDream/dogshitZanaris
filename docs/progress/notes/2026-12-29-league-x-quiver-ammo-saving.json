@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X uses the existing Demonic Pacts default of 80% ammo recovery with a worn Dizana's quiver, without applying an Ava device. It uses the server's existing assembler-equivalent setting. Verified offline through ranged ammo recovery and consumption for League X, Demonic Pacts, Raging Echoes, Trailblazer Reloaded and main. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/tests/league-quiver-ammo-saving.test.cjs"
+  ]
+}

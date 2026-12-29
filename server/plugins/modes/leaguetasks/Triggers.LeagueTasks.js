@@ -679,7 +679,9 @@ function checkQuests(player, type) {
   }
 }
 
-function login({ player, league }) {
+function login(event) {
+  const { player } = event;
+  const league = Common.effectiveType(event);
   if (!Common.catalog(league)) return;
   checkLevels(player);
   checkExperience(player);
@@ -694,7 +696,9 @@ function login({ player, league }) {
  * area refused (Complete's locked-area rule) completes now, not at the next login. The area list is
  * saved before `league:area-unlocked`. Kill-each progress is left alone: the player has not moved.
  */
-function areaUnlocked({ player, league }) {
+function areaUnlocked(event) {
+  const { player } = event;
+  const league = Common.effectiveType(event);
   if (!player || !Common.catalog(league)) return;
   checkLevels(player);
   checkExperience(player);

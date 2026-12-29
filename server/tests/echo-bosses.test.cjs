@@ -24,7 +24,7 @@ function pluginApi() {
 }
 function leaguePlayer(name, { orb = true, league = 6 } = {}) {
   const attributes = new Map([['league:type', league]]);
-  return { name, getProfile: () => 'league', getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+  return { name, getProfile: () => league === 9 ? 'league-x' : 'league', getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     isRegistered: () => true, getHitpoints: () => 99, getInventory: () => ({ contains: () => orb }) };
 }
 function spawn(symbol) {
@@ -272,6 +272,39 @@ test('Loot counts completions, remembers what was received and delivers through 
   player.setAttribute(Loot.LOOT_ATTRIBUTE, { version: 2 });
   assert.deepEqual(Loot.complete({ player, boss: 'cerberus', npcs: [] }), { success: false }, 'a malformed save is never overwritten');
   assert.equal(ItemIdentifiers.COINS > 0, true);
+});
+
+test("League X commits only Amoxliatl's Echo session and delivers VI's guaranteed tecpatl once", () => {
+  const api = pluginApi();
+  const record = api.emitCustomEvent;
+  api.emitCustomEvent = (name, event) => {
+    if (name === "league:areas") event.unlocked = [1, 2, 21];
+    record(name, event);
+  };
+  Actors.attach(api);
+  Sessions.attach(api);
+  Loot.attach(api);
+  const player = leaguePlayer("LeagueXEcho", { league: 9 });
+  const blocked = { player, boss: "sol-heredit", token: null };
+  Sessions.claim(blocked);
+  assert.equal(blocked.token, null);
+
+  player.setAttribute(Loot.LOOT_ATTRIBUTE, { version: 1, kills: { amoxliatl: 59 }, received: {} });
+  const encounter = { player, boss: "amoxliatl", token: null };
+  Sessions.claim(encounter);
+  assert.ok(encounter.token);
+  const npc = spawn("amoxliatl");
+  const configure = { ...encounter, npc, role: "boss" };
+  Sessions.configure(configure);
+  assert.equal(configure.configured, true);
+  const drops = [];
+  const finish = { ...encounter, npcs: [npc], deliver: items => drops.push(...items) };
+  Sessions.completed(finish);
+  Sessions.completed(finish);
+  assert.equal(finish.completed, true);
+  assert.deepEqual(drops, [{ itemId: ItemIdentifiers.INFERNAL_TECPATL, amount: 1 }]);
+  assert.equal(events.filter(({ name }) => name === "echo-boss:credited").length, 1);
+  Sessions.release(encounter);
 });
 
 test("Raging Echoes: the shared Echoes run, credit and count toward its own tasks; Amoxliatl's is Demonic Pacts' only; no Pacts equipment drops", (t) => {

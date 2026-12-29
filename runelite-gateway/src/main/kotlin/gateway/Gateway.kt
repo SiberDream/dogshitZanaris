@@ -1,6 +1,8 @@
 package gateway
 
 import gateway.cache.Cache
+import gateway.cache.CommandsWindow
+import gateway.cache.NativeInterface
 import gateway.cache.CustomSprites
 import gateway.cache.ServedCache
 import gateway.config.GatewayConfig
@@ -45,8 +47,19 @@ class Gateway private constructor(
             val revision = config.cacheDirectory.fileName.toString().substringAfter("osrs-").substringBefore('_').toInt()
             val sprites = CustomSprites.load(config.root.resolve(CustomSprites.DIRECTORY), cache)
             if (sprites.isNotEmpty()) println("custom sprites: ${sprites.joinToString { it.group.toString() }}")
-            val servedCache = ServedCache(cache, sprites, TspsContent(config.definitionArchivesUrl), TspsContent(config.leagueContentUrl))
-            val context = GatewayContext(config, cache, huffman, revision, { servedCache.definitions })
+            val servedCache = ServedCache(
+                cache, sprites, TspsContent(config.definitionArchivesUrl),
+                commandsLayout = TspsContent("http://127.0.0.1:${config.websocketPort}/api/interfaces/${CommandsWindow.GROUP}"),
+                nativeLayouts = NativeInterface.SUPPORTED.associateWith { group ->
+                    TspsContent("http://127.0.0.1:${config.websocketPort}/api/interfaces/$group")
+                },
+                customItems = TspsContent(config.customItemsUrl),
+                source = TspsContent(config.leagueContentUrl),
+            )
+            val context = GatewayContext(config, cache, huffman, revision, { servedCache.definitions },
+                commandsAvailable = { servedCache.commandsAvailable },
+                nativeInterface = { servedCache.nativeInterfaces[it] },
+                customObj = { servedCache.customObjs[it] })
             var network: NetworkService<*>? = null
             try {
                 network = GatewayNetwork(config.bindHost, config.gatewayPort, rsa, huffman, CacheJs5Provider(servedCache), GatewayConnections(context)).build()

@@ -12,10 +12,6 @@ import java.time.Duration
  * doesn't serve it (404), null when tsps can't be reached or fails.
  */
 class TspsContent(private val url: String) : () -> String? {
-    // HTTP/1.1: the default HTTP/2 asks to upgrade the connection, and tsps hands upgrades to its game socket.
-    // Built on the first read: a client starts its selector thread, which a gateway that never started mustn't leave.
-    private val client: HttpClient by lazy { HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(CONNECT_TIMEOUT).build() }
-
     override fun invoke(): String? =
         try {
             val response = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(REQUEST_TIMEOUT).GET().build(), HttpResponse.BodyHandlers.ofString())
@@ -32,6 +28,11 @@ class TspsContent(private val url: String) : () -> String? {
         }
 
     private companion object {
+        // Share the HTTP/1.1 connection pool across the cache resources. TSPS handles protocol
+        // upgrades as game socket requests, so the default HTTP/2 upgrade can't be used here.
+        val client: HttpClient by lazy {
+            HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(CONNECT_TIMEOUT).build()
+        }
         val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(2)
         val REQUEST_TIMEOUT: Duration = Duration.ofSeconds(10)
         const val OK = 200

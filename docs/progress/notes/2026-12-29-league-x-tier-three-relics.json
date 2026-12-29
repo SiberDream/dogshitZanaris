@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X offers Banker's Note and Fire Sale at Tier 3 and keeps Treasure Seeker in Tier 5. Login removes the retired Tier 3 preview pick and prompts the player to choose again. Other picks and items carry over, and the replacement grants no duplicate Crystal of Memories. The browser and RuneLite use the same two-choice enum. Tests cover both claims, shifted clicks, the save on login and the retained Tier 5 effect. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/plugins/modes/leaguerelics/Unlock.LeagueRelics.js",
+    "server/tests/league-relics.test.cjs"
+  ]
+}

@@ -12,15 +12,19 @@ import java.util.logging.Logger
  * opcodes of archived obj types; every opcode is consumed so the fields after it decode correctly.
  * [archived] holds the items tsps adds to the cache or changes in it ([ArchivedDefinitions]).
  */
-class ObjTypes(private val cache: Cache, private val archived: () -> Map<Int, ObjType> = { emptyMap() }) {
-    class ObjType(val wearpos: Int, val wearpos2: Int, val wearpos3: Int)
+class ObjTypes(
+    private val cache: Cache,
+    private val custom: (Int) -> ObjType? = { null },
+    private val archived: () -> Map<Int, ObjType> = { emptyMap() },
+) {
+    class ObjType(val wearpos: Int, val wearpos2: Int, val wearpos3: Int, val examine: String? = null)
 
     private val types = ConcurrentHashMap<Int, ObjType>()
 
     /** Every obj's config, split out of its group once. */
     private val files: Map<Int, ByteArray> by lazy { cache.files(CONFIG_ARCHIVE, OBJ_GROUP) }
 
-    operator fun get(id: Int): ObjType = archived()[id] ?: types.computeIfAbsent(id, ::load)
+    operator fun get(id: Int): ObjType = archived()[id] ?: custom(id) ?: types.computeIfAbsent(id, ::load)
 
     private fun load(id: Int): ObjType {
         val data = files[id] ?: return NONE
@@ -37,14 +41,16 @@ class ObjTypes(private val cache: Cache, private val archived: () -> Map<Int, Ob
             var wearpos = -1
             var wearpos2 = -1
             var wearpos3 = -1
+            var examine: String? = null
             walk(ByteBuffer.wrap(data)) { opcode, segment ->
                 when (opcode) {
+                    3 -> examine = segment.copyOfRange(1, segment.lastIndex).toString(DbTypes.CP1252)
                     13 -> wearpos = segment[1].toInt() and 0xFF
                     14 -> wearpos2 = segment[1].toInt() and 0xFF
                     27 -> wearpos3 = segment[1].toInt() and 0xFF
                 }
             }
-            return ObjType(wearpos, wearpos2, wearpos3)
+            return ObjType(wearpos, wearpos2, wearpos3, examine)
         }
 
         /**
@@ -133,6 +139,16 @@ class ObjTypes(private val cache: Cache, private val archived: () -> Map<Int, Ob
             output.write(0)
             return output.toByteArray()
         }
+
+        /** Keeps untouched base fields byte-for-byte, including native wear actions and models. */
+        internal fun replaceFields(data: ByteArray, remove: Set<Int>, additions: ByteArray): ByteArray =
+            java.io.ByteArrayOutputStream().apply {
+                walk(ByteBuffer.wrap(data)) { opcode, segment ->
+                    if (opcode !in remove) write(segment)
+                }
+                write(additions)
+                write(0)
+            }.toByteArray()
 
         private const val CONFIG_ARCHIVE = 2
         private const val OBJ_GROUP = 10

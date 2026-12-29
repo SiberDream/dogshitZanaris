@@ -14,7 +14,10 @@ import java.util.logging.Logger
  */
 class NpcTypes(private val cache: Cache) {
     /** A type's body models and the source colours of its recolours (opcode 40). */
-    class Body(val models: List<Int>, val recolourSources: List<Int>)
+    class Body(
+        val models: List<Int>, val recolourSources: List<Int>,
+        val headModels: List<Int> = emptyList(), val widthScale: Int = 128, val heightScale: Int = 128,
+    )
 
     private val bodies = ConcurrentHashMap<Int, Body>()
 
@@ -30,7 +33,7 @@ class NpcTypes(private val cache: Cache) {
     /** The colours the type recolours, in its order; empty when it has none. */
     fun recolourSources(id: Int): List<Int> = body(id).recolourSources
 
-    private fun body(id: Int): Body = bodies.computeIfAbsent(id, ::load)
+    internal fun body(id: Int): Body = bodies.computeIfAbsent(id, ::load)
 
     private fun load(id: Int): Body {
         val data = files[id] ?: return EMPTY
@@ -49,20 +52,23 @@ class NpcTypes(private val cache: Cache) {
         /** Reads the whole config, so a bad table shows up as an error rather than wrong models. */
         private fun decode(buffer: ByteBuffer, visit: ((Int, ByteArray) -> Unit)? = null): Body {
             var models = emptyList<Int>()
+            var headModels = emptyList<Int>()
             var recolourSources = emptyList<Int>()
+            var widthScale = 128
+            var heightScale = 128
             while (true) {
                 val start = buffer.position()
                 val opcode = buffer.u8()
                 when (opcode) {
                     0 -> {
                         check(!buffer.hasRemaining()) { "${buffer.remaining()} bytes after the end" }
-                        return Body(models, recolourSources)
+                        return Body(models, recolourSources, headModels, widthScale, heightScale)
                     }
                     1 -> models = List(buffer.u8()) { buffer.u16() }
                     61 -> models = List(buffer.u8()) { buffer.int }
                     2, 3 -> buffer.string()
                     12, 128, 140, 163, 165, 168 -> buffer.skip(1)
-                    13, 14, 15, 16, 18, 42, 44, 45, 74, 75, 76, 77, 78, 79, 95, 97, 98, 103, 114, 116, 124, 126, 127, 137,
+                    13, 14, 15, 16, 18, 42, 44, 45, 74, 75, 76, 77, 78, 79, 95, 103, 114, 116, 124, 126, 127, 137,
                     138, 139, 142, 144, 146,
                     -> buffer.skip(2)
                     in 170..175 -> buffer.skip(2)
@@ -73,8 +79,10 @@ class NpcTypes(private val cache: Cache) {
                         recolourSources = List(count) { buffer.u16().also { buffer.skip(2) } }
                     }
                     41 -> buffer.skip(buffer.u8() * 4)
-                    60 -> buffer.skip(buffer.u8() * 2)
-                    62 -> buffer.skip(buffer.u8() * 4)
+                    60 -> headModels = List(buffer.u8()) { buffer.u16() }
+                    62 -> headModels = List(buffer.u8()) { buffer.int }
+                    97 -> widthScale = buffer.u16()
+                    98 -> heightScale = buffer.u16()
                     93, 99, 107, 109, 111, 112, 122, 123, 130, 141, 143, 145, 147, 158, 159, 161, 162 -> Unit
                     100, 101, 119, 125 -> buffer.skip(1)
                     102 -> {

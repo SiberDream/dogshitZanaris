@@ -29,6 +29,58 @@ The gateway's jav_config says the same as the world list: param 3 (members) and 
 
 The league options are also on the [world config page](../../docs/world-configuration.md#world-config-page).
 
+Set `"league:type": 9` in `world.local.json` to run **League X**. It starts with
+Trailblazer Reloaded's rules, including Misthalin and Karamja, and uses a separate
+character save with the same account password. The existing `league` save stays
+available on type 4. League X JSON saves live under `data/saves/characters/league-x/`.
+SQLite and IndexedDB use the `league-x:<name>` key.
+
+League X offers Varlamore as one of the three picks earned at 60, 140 and 300 tasks.
+Its task list appends 160 Varlamore tasks from Demonic Pacts. Six tasks already in
+Trailblazer Reloaded keep their original IDs and Kourend placement. Imported tasks
+use Trailblazer Reloaded's tier values, including 40 points for Medium tasks.
+Unlocking Varlamore grants Children of the Sun and Twilight's Promise and opens
+the normal area teleport. Use **Channel** on the Fortis waystone to visit Yama's
+lair for its two tasks, and **Leave** on the glowing portal to return.
+
+The next import appends 228 Demonic Pacts tasks from the other selectable regions.
+Their ordered IDs are in `plugins/modes/data/league-x-regional-task-ids.json`.
+Existing tasks keep their IDs, positions, and points. New tasks use Reloaded tier
+points and their original region gates. An Ironman in League X can donate to the
+Falador Party Room for its task after unlocking Asgarnia. Completing the task
+ends that exception, and balloon loot still follows the Ironman rules.
+
+League X also appends 116 Demonic Pacts General tasks in
+`plugins/modes/data/league-x-general-task-ids.json`. This includes ordinary deeds,
+random events, Port master dialogue, and XP and Combat Achievement milestones.
+The existing superior Slayer, timed chicken and STASH tasks own the credit for
+six differently named entries with the same completion rules. Distinct milestones
+can still be earned in the same activity, such as burying one bone and six bones.
+League X preserves those 1,984 task positions and adds a completion word (varp 6398)
+for positions 1984–2015. The RuneLite gateway serves the extended completion script
+in League X and the browser client can read the same word. Completion and points
+still reload from the same saved task IDs.
+
+The Echo pilot opens after a player picks Varlamore and completes The Heart of
+Darkness. Regular Amoxliatl drops the reusable Varlamore echo orb at 1/40, with
+the 40th kill guaranteed if dry. Echo Amoxliatl reuses the League VI fight and
+drops Infernal tecpatl at 1/30, with the 60th Echo kill guaranteed for the first
+copy. The pilot appends the first unique Echo boss kill and first unique Echo
+item equip tasks (80 points each). The remaining nine Echo objectives fit the
+extended list and are pending the wider Echo rollout.
+
+The preset is declared in `plugins/modes/data/league-variants.json`. Inside existing
+League hooks, `league` is the rules type (4 for League X) and `leagueType` is the
+season identity (9 for League X). The client uses the stock rules type for the
+cache's interfaces and receives the custom name as a content override.
+
+League X offers Fairy's Flight and Globetrotter at Tier 2, and Banker's Note and
+Fire Sale at Tier 3. Login clears a retired Tier 2 Crystal of Memories or
+Tier 3 Treasure Seeker pick so the player can choose again. Other picks and
+granted items carry over. The Crystal of Memories is the Tier 3 passive and
+requires a Tier 3 pick to use. Claiming Tier 3 gives a crystal if the player
+doesn't already have one. Tier 5 still offers Treasure Seeker.
+
 (every league the cache names in enum 2670: 1 Twisted, 2 Trailblazer, 3 Shattered Relics, 4
 Trailblazer Reloaded, 5 Raging Echoes, 6 Demonic Pacts, the league this cache carries and the
 data's `default`, which a league character takes when the config names a type the data does not
@@ -906,11 +958,12 @@ tooltip is 655:53.
   the orange the capture shows on a Raging Echoes world (the task popup, by contrast, uses the
   league's colour). Slot and confirm clicks count only after View Relics opened the interface.
 - **The checks.** A league character, a real slot, no pick in that tier, the tier's points, a
-  bank open when the Wiki says the relic must be unlocked in one (`requiresBank`: every
+  bank when the Wiki says the relic must be unlocked in one (`requiresBank`: every
   Trailblazer Reloaded item relic; Raging Echoes' Clue Compass, Bank Heist and Fairy's Flight,
   while its tier-1 tools are handed out anywhere, as the Leagues V tutorial's Animal Wrangler
-  unlock in osrs-captures 227/00196 shows; the modal replaces the bank as the main interface, so
-  what was open when View Relics was clicked counts), and room for every item in the inventory
+  unlock in osrs-captures 227/00196 shows). The open bank counts when View Relics replaces it.
+  Trailblazer Reloaded and League X also accept a bank booth, chest or banker within four tiles
+  on the same floor. A pick also requires room for every item in the inventory
   or a bank tab, so a permanent pick is never saved without its items; the room check is
   item-aware (a stackable item joins its inventory stack, an item already banked joins its bank
   stack and needs no slot, a new bank stack takes one slot of the player's bank space, which
@@ -1572,7 +1625,7 @@ Tier 1 counts once the character chose its first relic.
 - **Forestry events** (Demonic Pacts, always): the Wiki's "3x more likely" is applied to the chopping before an
   event only (a third is needed, `forestry:event-odds`). The 40-120 s buffer and falling trees are unchanged,
   so steady chopping brings only slightly more events.
-- **Dizana's quiver** (Demonic Pacts, always): ammo saving is on without an Ava's device applied
+- **Dizana's quiver** (Demonic Pacts and League X, always): ammo saving is on without an Ava's device applied
   ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Boss_and_drop_changes): "Dizana's quiver had ammo saving enabled by default").
   The Wiki and the recordings give no rate. 80% (Ava's assembler's) is the project owner's decision; Ava's accumulator's 72% was the
   alternative. Neither is sourced: `dizanas-quiver:ava-recovery`.
@@ -1758,6 +1811,16 @@ leather and claw; 237/1156 t3115 the araxyte fang, 237/1150 t15013 the echo crys
 be the same). The brimstone chest's line names the "Dragon hasta" itself (227/910489 t15738); ours fills the broken
 hasta's slot, once, where live printed the line again on a second hasta (227/910543 t20240 and t20315).
 
+League X uses the 16 shared component swaps, Demonic Pacts' Doom cloth and ordinary
+Hydra tail swaps (including Colossal Hydra), and Raging Echoes' dragon kiteshield,
+dragon platebody and repaired Volcanic Mine pickaxe. This uses League X's existing drop
+rates and the original parts' collection log slots. Vorkath still drops his head.
+
+In League X, a Soulreaper axe piece roll at any Desert Treasure II boss yields a
+piece missing from the player's inventory, equipment and bank until the full set is
+held. With all four held, any piece can roll. Inspect on a Tormented synapse opens
+Raging Echoes' instant conversion menu for Emberlight, scorching bow or purging staff.
+
 ### Raids megarare voucher
 
 In Raging Echoes and Demonic Pacts a raid's Twisted bow, Scythe of vitur or Tumeken's shadow drops as a
@@ -1766,6 +1829,11 @@ swaps (`drops:rolled`; the Tombs' sarcophagus included). Using it on the Sage (R
 Leagues Tutor (Demonic Pacts) trades it for any of the three, the weapons uncharged
 (`league/Voucher.LeagueMode.js`). The exchange is Raging Echoes' recording (227/01757 ticks 26310-26333);
 Demonic Pacts has none, so it uses the same lines.
+
+League X uses the same voucher and redemption options at the Sage in the Lumbridge
+Castle courtyard. The raid rolls its usual table and replaces the weapon after the
+roll. Opening the loot credits the source raid's original weapon once, regardless of
+which weapon the player redeems.
 
 Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved between clues (the trail
 runtime has no per-step save to carry across scrolls); the crystal of memories's recording (none exists).
@@ -1792,7 +1860,7 @@ In Demonic Pacts the elven rabbit cave is instanced (`instancedRabbitCave`, even
 [Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League)): walking in opens a private cave with a fresh rabbit,
 which goes when the player leaves. No recording; a death inside takes the default instance grave.
 
-The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
+The Scythe of vitur charges with blood runes only in Raging Echoes, Demonic Pacts and League X
 (`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
 the uncharged scythe's Charge asks how many charges to apply
 (rsprox 227/01845 ticks 5122-5125). The vyre well takes 300 runes a set and gives no vials back.

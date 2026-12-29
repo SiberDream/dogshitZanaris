@@ -141,6 +141,13 @@ class HeadlessClient(private val host: String, private val port: Int) {
         /** CLOSE_MODAL: the client closed its modals itself, as on Escape. */
         fun closeModal() = sendFixed(CLOSE_MODAL, ByteArray(0))
 
+        /** A click on a source tile from the native world map. */
+        fun worldMapClick(x: Int, y: Int, plane: Int = 0) = sendFixed(
+            GameClientProt.CLICKWORLDMAP.opcode,
+            Unpooled.buffer(4).toJagByteBuf().apply { p4Alt3((plane shl 28) or (x shl 14) or y) }.buffer
+                .let { it.array().copyOf(it.writerIndex()) },
+        )
+
         /** MESSAGE_PUBLIC: plain public chat. */
         fun say(text: String, colour: Int = 0, effect: Int = 0) =
             sendVarByte(

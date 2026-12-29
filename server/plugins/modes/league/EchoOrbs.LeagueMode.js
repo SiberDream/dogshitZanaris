@@ -31,13 +31,12 @@ function load() {
 }
 
 function inEchoLeague(player) {
-  const type = Common.leagueOf(player);
-  return type !== null && load().leagues.includes(type);
+  return Leagues.hasEchoes(Common.leagueTypeOf(player));
 }
 
 /** The boss's orb for the player's league (Amoxliatl's is Demonic Pacts only), or null. */
 function orbOf(boss, player) {
-  return Leagues.orbIn(Common.leagueOf(player), boss);
+  return Leagues.orbFor(api, player, boss);
 }
 
 function orbItemId(orb) {
@@ -156,7 +155,8 @@ function entryPrompt(event) {
     answered = true;
     if (inEchoLeague(player) && player.getInventory().contains(orbItemId(orb))) answerYes(player, boss);
   };
-  const shown = api.sendMultiChatboxPrompt(player, orb.titles?.[Common.leagueOf(player)] ?? orb.title, yes, accept, no, answerNo);
+  const source = Leagues.sourceIn(Common.leagueTypeOf(player), boss);
+  const shown = api.sendMultiChatboxPrompt(player, orb.titles?.[source] ?? orb.title, yes, accept, no, answerNo);
   if (shown !== false) event.handled = true;
 }
 

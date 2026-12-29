@@ -228,7 +228,7 @@ function innerDoor({ player, object }) {
   if (result.consumesKey) {
     player.getInventory().delete(ItemIdentifiers.ECUMENICAL_KEY, 1);
     player.sendMessage("Your ecumenical key melts into the door.");
-  } else if (!(player.getProfile?.() === "league" && GodWars.keepsEssence(player))) {
+  } else if (!(Common.core.isLeagueProfile?.(player.getProfile?.()) && GodWars.keepsEssence(player))) {
     Common.setEssence(player, Common.getEssence(player) - result.spendsEssence);
   }
   walkThrough(player, object, 2);

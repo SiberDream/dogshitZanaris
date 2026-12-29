@@ -22,7 +22,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Accounts } = require('../dist/game/entity/impl/player/Accounts');
 const { DisplayNames } = require('../dist/game/entity/impl/player/DisplayNames');
 const { SkillManager, Skills } = require('../dist/game/content/skill/SkillManager');
-const { MAIN_PROFILE, LEAGUE_PROFILE, HARDCORE_PROFILE, PLAYER_PROFILES, profileStorageKey } = require('../dist/game/entity/impl/player/persistence/PlayerProfile');
+const { MAIN_PROFILE, LEAGUE_PROFILE, LEAGUE_X_PROFILE, HARDCORE_PROFILE, PLAYER_PROFILES, profileStorageKey } = require('../dist/game/entity/impl/player/persistence/PlayerProfile');
 const net = require('../dist/net/NetworkBuilder');
 const { LOGIN_FLAG_CHARACTER_SELECT, LOGIN_TOKENS_ATTRIBUTE, issueLoginToken } = require('../dist/net/login/LoginTokens');
 const Characters = require('../plugins/accounts/Characters.plugin');
@@ -742,6 +742,31 @@ test('a league-only primary save also allows creating', async () => {
   const c = await connect('Zezima', 'pw', LOGIN_FLAG_CHARACTER_SELECT);
   await create(c, 'Alt');
   assert.equal(lastResult(c.channel).code, 0);
+});
+
+test('League X uses the League IV account password and loads a separate character', async (t) => {
+  const previous = GameConstants.WORLD_PROFILE;
+  t.after(() => { GameConstants.WORLD_PROFILE = previous; });
+  const original = seedSave('Zezima', { passwordHash: hashOf('pw'), profile: LEAGUE_PROFILE });
+  GameConstants.WORLD_PROFILE = LEAGUE_X_PROFILE;
+
+  assert.equal((await login('Zezima', 'wrong')).success, false);
+  const fresh = await connect('Zezima', 'pw');
+  assert.equal(fresh.response.success, true);
+  const [joined] = await handshake(t, fresh.connection, 'Zezima');
+  assert.equal(joined.profile, LEAGUE_X_PROFILE);
+  assert.equal(joined.isNewAccount, true);
+  assert.equal(joined.isNewLoginAccount, false);
+
+  const custom = seedSave('Zezima', { passwordHash: hashOf('pw'), profile: LEAGUE_X_PROFILE });
+  net.ClientConnection.pendingNames.clear();
+  const returning = await connect('Zezima', 'pw');
+  assert.equal(returning.connection.pending.save, custom);
+
+  GameConstants.WORLD_PROFILE = LEAGUE_PROFILE;
+  net.ClientConnection.pendingNames.clear();
+  const classic = await connect('Zezima', 'pw');
+  assert.equal(classic.connection.pending.save, original);
 });
 
 test('a new character enters as a new player; the primary re-enters as an old one', async (t) => {

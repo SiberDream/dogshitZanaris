@@ -94,7 +94,7 @@ function character(name, profile, tier = 0, leagueType = 4) {
   const sender = new Proxy({}, { get: () => () => sender });
   player.getPacketSender = () => sender;
   player.sendMessage = () => {};
-  if (profile === "league") {
+  if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
     const picks = {};
     for (let index = 0; index < tier; index++) picks[index] = 1;
@@ -813,11 +813,16 @@ test("boosted drops: Hunter's own rares (the loot sacks' rares, the tecu salaman
   }
 });
 
-test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its finished item, for their characters only", () => {
+test("combo boss drops: League X takes the chosen finished drops alongside the stock seasons", () => {
   const DATA = require("../plugins/modes/data/league-combo-drops.json");
   const id = (gameval) => core.CacheDefinitions.getObjId(gameval);
   // No relic yet: the swap is the league's, not a tier's.
-  const players = { 4: character("combo4", "league", 0, TRAILBLAZER), 5: character("combo5", "league", 0, ECHOES), 6: character("combo6", "league", 0, 6) };
+  const players = {
+    4: character("combo4", "league", 0, TRAILBLAZER),
+    5: character("combo5", "league", 0, ECHOES),
+    6: character("combo6", "league", 0, 6),
+    9: character("combo9", "league-x", 0, 9),
+  };
   const main = character("combomain", "main");
   const npcNamed = (name) => ({ getDefinition: () => ({ getName: () => name }) });
   assert.equal(DATA.items.length, 25);
@@ -825,8 +830,9 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
     assert.ok(id(part) > 0 && id(finished) > 0, `${source}: ${part} and ${finished} are in the cache`);
     const npc = npcs ? npcNamed(npcs[0]) : undefined;
     const roll = (player) => ask("npc-drops:roll", { player, npc, drops: [{ itemId: id(part), amount: 3, noted: true }] }).drops[0];
-    for (const league of [4, 5, 6]) {
-      const expected = leagues.includes(league) ? { itemId: id(finished), amount: 1, noted: false } : { itemId: id(part), amount: 3, noted: true };
+    for (const league of [4, 5, 6, 9]) {
+      const enabled = league === 9 ? part !== "vorkath_head" : leagues.includes(league);
+      const expected = enabled ? { itemId: id(finished), amount: 1, noted: false } : { itemId: id(part), amount: 3, noted: true };
       assert.deepEqual(roll(players[league]), expected, `${source} in league ${league}`);
     }
     if (!npcs) {
@@ -840,7 +846,28 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
   assert.equal(tail(6, "Alchemical Hydra"), id("bonecrusher_necklace"));
   assert.equal(tail(6, "Hydra"), id("bonecrusher_necklace"));
   assert.equal(tail(5, "Hydra"), id("hydra_tail"));
+  for (const name of ["Hydra", "Colossal Hydra", "Alchemical Hydra"]) assert.equal(tail(9, name), id("bonecrusher_necklace"));
+  assert.equal(tail(9, "King Black Dragon"), id("hydra_tail"), "the NPC restriction is retained");
+  assert.equal(ask("quest:equipment-waived", { player: players[9], itemId: id("dragonhunter_lance") }).waived, true);
   assert.deepEqual(ask("npc-drops:roll", { player: players[6], drops: [{ itemId: core.ItemIdentifiers.COINS, amount: 500 }] }).drops[0], { itemId: core.ItemIdentifiers.COINS, amount: 500 }, "other loot is untouched");
+});
+
+test("League X converts the awarded item after the same drop-rate check as Reloaded", () => {
+  const rule = require("../plugins/modes/league/BoostedDrops.LeagueMode").rule;
+  for (const tier of [0, 2, 4, 6, 8]) {
+    const reloaded = character(`chance4${tier}`, "league", tier, 4);
+    const leagueX = character(`chance9${tier}`, "league-x", tier, 9);
+    for (const [source, part] of [["Cerberus", "Eternal crystal"], ["Alchemical Hydra", "Hydra tail"],
+      ["Doom of Mokhaiotl", "Mokhaiotl cloth"], ["Vorkath", "Vorkath's head"],
+      ["Chambers of Xeric", "Twisted bow"], ["Theatre of Blood", "Scythe of vitur (uncharged)"],
+      ["Tombs of Amascut", "Tumeken's shadow (uncharged)"]]) {
+      const outcome = (player) => {
+        const result = rule(player, source);
+        return result && [result.multiplier, result.pattern.test(part)];
+      };
+      assert.deepEqual(outcome(leagueX), outcome(reloaded), `${source} at tier ${tier}`);
+    }
+  }
 });
 
 test("combo boss drops through the rollers: the Theatre of Blood's avernic defender, the Colosseum's echo boots, the Chambers' kodai wand", () => {

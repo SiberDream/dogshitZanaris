@@ -6,8 +6,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.awt.image.BufferedImage
+import java.nio.ByteBuffer
+import java.nio.file.Files
 import java.util.Base64
 
 /** The served cache follows what tsps's /api/league-content and /api/definition-archives say, read again at each refresh. */
@@ -16,10 +19,119 @@ class ServedCacheTest {
     private val plain = ClientCache(cache)
 
     @Test
+    fun `only League X serves a native completion script with an appended task word`() {
+        val archive = 12
+        val group = 9470
+        var league = 9
+        val served = ServedCache(cache) { """{"league":$league,"datasets":[]}""" }
+        val stock = checkNotNull(cache.file(archive, group))
+        val patched = Container.decompress(checkNotNull(served.refresh().container(archive, group)))
+        val extra = patched.size - stock.size
+        assertEquals(63, extra)
+        val before = ByteBuffer.wrap(stock)
+        val after = ByteBuffer.wrap(patched)
+        val switchLength = before.getShort(stock.size - 2).toInt() and 0xffff
+        val footer = stock.size - 2 - switchLength - 16
+        assertEquals(before.getInt(footer) + 12, after.getInt(footer + extra))
+        assertArrayEquals(stock.copyOfRange(1, footer), patched.copyOfRange(1 + extra, footer + extra))
+        assertArrayEquals(stock.copyOfRange(footer + 4, stock.size), patched.copyOfRange(footer + extra + 4, patched.size))
+        assertEquals(1984, after.getInt(9))
+        assertEquals(2016, after.getInt(27))
+        assertEquals(6398, after.getInt(39))
+        val types = VarTypes(cache)
+        assertTrue(types.varpCount <= 6398, "extension word is beyond rev 243's stock varps")
+        assertTrue(types.hasVarp(6398), "the gateway forwards the extension word")
+        league = 6
+        assertArrayEquals(stock, Container.decompress(checkNotNull(served.refresh().container(archive, group))))
+    }
+
+    @Test
+    fun `command shortcuts add one listener without replacing any stock gameframe widget`() {
+        var teleports: String? = """{"groupId":30007,"widgets":[{"fileId":0,"type":0,"parentUid":-1}]}"""
+        val served = ServedCache(cache, nativeLayouts = mapOf(30007 to { teleports })) { "" }
+        val enabled = served.refresh()
+        val index = ReferenceTable.decode(Container.decompress(checkNotNull(enabled.container(255, 3))))
+        for (root in listOf(161, 164, 548)) {
+            val original = cache.files(3, root)
+            val ids = index.groups.getValue(root).files
+            val actual = GroupFiles.split(Container.decompress(checkNotNull(enabled.container(3, root))), ids)
+            assertEquals(original.keys + (original.keys.max() + 1), actual.keys)
+            for ((component, bytes) in original) assertArrayEquals(bytes, actual.getValue(component))
+        }
+        val scripts = CommandShortcuts.scripts()
+        assertTrue(scripts.all { enabled.container(it.archive, it.group) != null })
+        teleports = ""
+        val disabled = served.refresh()
+        assertTrue(scripts.all { disabled.container(it.archive, it.group) == plain.container(it.archive, it.group) })
+    }
+
+    @Test
+    fun `Bestiary adds its pin layer to the stock map without changing the map canvas`() {
+        val group = NativeInterface.BESTIARY_MAP
+        val layout = """{"groupId":$group,"widgets":[{"fileId":0,"type":0,"parentUid":-1}]}"""
+        val served = ServedCache(cache, nativeLayouts = mapOf(group to { layout })) { "" }.refresh()
+        val map = BestiaryMapPins.MAP
+        val stock = cache.files(3, map)
+        val index = ReferenceTable.decode(Container.decompress(checkNotNull(served.container(255, 3))))
+        val actual = GroupFiles.split(Container.decompress(checkNotNull(served.container(3, map))),
+            index.groups.getValue(map).files)
+        assertEquals(stock.keys + (BestiaryMapPins.UID and 0xffff), actual.keys)
+        for ((component, bytes) in stock) assertArrayEquals(bytes, actual.getValue(component))
+        assertTrue(BestiaryMapPins.groups().all { served.container(it.archive, it.group) != null })
+    }
+
+    @Test
+    fun `Bestiary and shortcuts preserve the minimap and coexist on every native gameframe`() {
+        val map = NativeInterface.BESTIARY_MAP
+        val layouts = listOf(map, 30007).associateWith { group ->
+            { """{"groupId":$group,"widgets":[{"fileId":0,"type":0,"parentUid":-1}]}""" }
+        }
+        val served = ServedCache(cache, nativeLayouts = layouts) { "" }.refresh()
+        val index = ReferenceTable.decode(Container.decompress(checkNotNull(served.container(255, 3))))
+        for (root in listOf(161, 164, 548)) {
+            val layer = checkNotNull(BestiaryMinimapPins.layer(cache, root))
+            val original = cache.files(3, root)
+            val files = GroupFiles.split(Container.decompress(checkNotNull(served.container(3, root))), index.groups.getValue(root).files)
+            assertEquals(original.keys + listOf(layer.uid and 0xffff, (layer.uid and 0xffff) + 1), files.keys)
+            for ((component, bytes) in original) assertArrayEquals(bytes, files.getValue(component))
+            val overlay = files.getValue(layer.uid and 0xffff)
+            val minimap = original.getValue(layer.minimap and 0xffff)
+            assertArrayEquals(minimap.copyOfRange(4, 18), overlay.copyOfRange(4, 18))
+        }
+        assertTrue(BestiaryMinimapPins.groups().all { served.container(it.archive, it.group) != null })
+        assertTrue(CommandShortcuts.scripts().all { served.container(it.archive, it.group) != null })
+    }
+
+    @Test
+    fun `greaves are served at their real item ID with the base boot model and wear action`() {
+        var body: String? = Files.readString(TestCache.config.root.resolve("server/data/definitions/custom-items.json"))
+        val served = ServedCache(cache, customItems = { body }) { "" }
+        val native = served.refresh()
+        val type = requireNotNull(configFile(native, OBJ_GROUP, GREAVES))
+        val base = requireNotNull(configFile(plain, OBJ_GROUP, SEARING_BOOTS))
+        val overridden = setOf(2, 3, 15, 65)
+        assertArrayEquals(ObjTypes.replaceFields(base, overridden, byteArrayOf()),
+            ObjTypes.replaceFields(type, overridden, byteArrayOf()), "the base item model and wear action are unchanged")
+        assertTrue(type.toString(DbTypes.CP1252).contains("Sage's greaves\u0000"))
+        assertTrue(type.toString(DbTypes.CP1252).contains("Wear\u0000"))
+        val obj = served.customObjs.getValue(GREAVES)
+        assertEquals(ObjTypes(cache)[SEARING_BOOTS].wearpos, obj.wearpos)
+        assertEquals("Greaves that give you blazing speed.", obj.examine)
+        assertNull(configFile(native, OBJ_GROUP, DRAGONIC_KATANA), "custom model art isn't served by this resource")
+
+        body = null
+        assertSame(native, served.refresh())
+        body = "[]"
+        assertNull(configFile(served.refresh(), OBJ_GROUP, GREAVES))
+        assertTrue(served.customObjs.isEmpty())
+    }
+
+    @Test
     fun `tsps unreachable, without LeagueMode or on a plain world serves every world's patches`() {
+        val base = ClientCache(cache, additions = listOf(NativeInterface.actionsScript()))
         for (body in listOf(null, "", """{"league":null,"datasets":[]}""")) {
             val served = ServedCache(cache) { body }
-            assertArrayEquals(plain.masterIndex(), served.refresh().masterIndex(), "for $body")
+            assertArrayEquals(base.masterIndex(), served.refresh().masterIndex(), "for $body")
         }
     }
 
@@ -54,7 +166,10 @@ class ServedCacheTest {
     fun `a body that can't be read leaves the cache as it was`() {
         var body: String? = payload(null)
         val served = ServedCache(cache) { body }
-        assertArrayEquals(plain.masterIndex(), served.refresh().masterIndex(), "the enum with a null value is left out")
+        val initial = served.current
+        assertArrayEquals(initial.masterIndex(), served.refresh().masterIndex(), "the enum with a null value is left out")
+        assertArrayEquals(NativeInterface.actionsScript().data, Container.decompress(
+            requireNotNull(initial.container(12, NativeInterface.ACTIONS_SCRIPT))), "widget actions are available even without custom layouts")
         body = payload(10)
         val league = served.refresh()
         val unreadable = listOf(
@@ -145,6 +260,10 @@ class ServedCacheTest {
         const val CONFIG_ARCHIVE = 2
         const val LOC_GROUP = 6
         const val ENUM_GROUP = 8
+        const val OBJ_GROUP = 10
+        const val SEARING_BOOTS = 28771
+        const val DRAGONIC_KATANA = 50000
+        const val GREAVES = 50002
         const val POINTS_ENUM = 2671
         const val SPRITES_ARCHIVE = 8
         const val ADDED_SPRITE = 30_999

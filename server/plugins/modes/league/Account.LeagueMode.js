@@ -97,7 +97,7 @@ function applyIronman(player) {
 
 function login({ player, isNewAccount }) {
   if (!Common.isLeagueProfile(player)) return;
-  let type = Common.leagueOf(player);
+  let type = Common.leagueTypeOf(player);
   if (type === null) {
     type = Common.configuredType();
     player.setAttribute(Common.LEAGUE_TYPE_ATTRIBUTE, type);
@@ -105,12 +105,13 @@ function login({ player, isNewAccount }) {
       applyStartingLevels(player, type);
       giveStarterKit(player, type);
     }
-    Common.api.emitCustomEvent("league:joined", { player, league: type, isNewAccount });
+    Common.api.emitCustomEvent("league:joined", { player, league: Common.rulesType(type), leagueType: type, isNewAccount });
   }
-  sendVarbits(player, type);
+  const rules = Common.rulesType(type);
+  sendVarbits(player, rules);
   applyIronman(player);
   completeStartQuests(player, type);
-  Common.api.emitCustomEvent("league:login", { player, league: type });
+  Common.api.emitCustomEvent("league:login", { player, league: rules, leagueType: type });
 }
 
 /**
@@ -132,7 +133,8 @@ function refuseModeChange(change) {
 
 function profile(query) {
   if (!query?.player) return;
-  query.league = Common.leagueOf(query.player);
+  query.leagueType = Common.leagueTypeOf(query.player);
+  query.league = Common.rulesType(query.leagueType);
 }
 
 /** The league's XP rate multiplies every gain (the world's own rate still applies first). */

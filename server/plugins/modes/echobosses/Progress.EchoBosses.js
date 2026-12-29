@@ -20,6 +20,8 @@ const UNIQUE_TASKS = {
   5: [[1,"kill-1-unique-echo-boss"],[2,"kill-2-unique-echo-bosses"],[3,"kill-3-unique-echo-bosses"]],
   6: [[1,"defeat-1-unique-echo-boss"],[2,"defeat-2-unique-echo-bosses"],[3,"defeat-3-unique-echo-bosses"],[4,"defeat-4-unique-echo-bosses"]],
 };
+// League X uses the VI objective IDs. LeagueTasks awards only the ones in its live catalogue.
+const TASK_RULES = { 9: 6 };
 const TOTAL_TASKS = {
   5: [[25,"kill-25-echo-bosses"],[75,"kill-75-echo-bosses"]],
   6: [[25,"defeat-25-echo-bosses"],[75,"defeat-75-echo-bosses"],[150,"defeat-150-echo-bosses"]],
@@ -35,7 +37,7 @@ const NAMES = {
   hespori: "Hespori (Echo)", amoxliatl: "Amoxliatl (Echo)", "sol-heredit": "Sol Heredit (Echo)",
 };
 let api, nativeCounters;
-function inLeague(player) { return Leagues.hasEchoes(League.leagueOf(player)); }
+function inLeague(player) { return Leagues.hasEchoes(League.leagueTypeOf(player)); }
 const counts = value => !!value && typeof value === "object" && !Array.isArray(value) &&
   Object.values(value).every(count => Number.isSafeInteger(count) && count >= 0 && count <= MAX_COUNT);
 /** Saved per boss: Echo completions and the best time in ticks (from entry to completion). */
@@ -71,7 +73,7 @@ function resolveCounters() {
 function publish(player, state) {
   if (!nativeCounters) resolveCounters();
   const sender = player.getPacketSender();
-  const type = League.leagueOf(player);
+  const type = League.leagueTypeOf(player);
   // Amoxliatl and Sol Heredit share Varlamore's varbits: only the boss this league has writes them.
   for (const {boss,kills,best} of nativeCounters) {
     if (!Leagues.orbIn(type, boss)) continue;
@@ -82,7 +84,8 @@ function publish(player, state) {
   return count;
 }
 function tasks(player, count) {
-  const type = League.leagueOf(player);
+  const season = League.leagueTypeOf(player);
+  const type = TASK_RULES[season] ?? season;
   for (const [threshold,id] of UNIQUE_TASKS[type] ?? []) if (count.distinct >= threshold) api.emitCustomEvent("league:complete-task", {player,id});
   for (const [threshold,id] of TOTAL_TASKS[type] ?? []) if (count.total >= threshold) api.emitCustomEvent("league:complete-task", {player,id});
 }
@@ -93,7 +96,7 @@ function tasks(player, count) {
  * kill's count with no space after "is:" and every later one with a space.
  */
 function credited({player,boss,token,killCount,ticks}) {
-  if (!player || !inLeague(player) || !Object.hasOwn(REGIONS,boss) || typeof token !== "string" || !token ||
+  if (!player || !Object.hasOwn(REGIONS,boss) || !Leagues.orbIn(League.leagueTypeOf(player), boss) || typeof token !== "string" || !token ||
       !Number.isSafeInteger(killCount) || killCount < 1 || killCount > MAX_COUNT) return;
   const state = progress(player);
   if (!state || killCount <= (state.kills[boss]??0)) return;

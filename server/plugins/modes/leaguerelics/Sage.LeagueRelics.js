@@ -14,6 +14,7 @@ const Collect = require("./Collect.LeagueRelics");
 const Areas = require("../leagueareas/Interface.LeagueAreaUnlocks");
 const Panels = require("../league/Panels.LeagueMode");
 const RelicsInterface = require("./Interface.LeagueRelics");
+const LeagueMode = require("../league/Common.LeagueMode");
 
 const LEAGUE_TYPE_CONFIG = "league:type";
 
@@ -42,7 +43,7 @@ function eligible(player, npcId, npc) {
 
 /** A world running Raging Echoes or Trailblazer Reloaded (plugin config `league:type`) has the Sage in Lumbridge; Trailblazer (2020) has no `spawn`: the cache's tutor serves it. */
 function spawn() {
-  const type = Number(Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0));
+  const type = LeagueMode.rulesType(Number(Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0)));
   if (!config(type)?.spawn) return;
   const [x, y, z] = config(type).spawn;
   Common.api.spawnNpc({ id: config(type).npc, x, y, z, wanderRadius: 0 });

@@ -971,6 +971,29 @@ test('confirming tells the league task, once the chest has the items', async () 
   }
 });
 
+test('League X Ironmen can donate once for the Falador task after unlocking Asgarnia', async () => {
+  present();
+  const player = newPlayer('leaguetaskdonor');
+  player.setProfile('league-x');
+  player.setAttribute('league:type', 9);
+  player.setAttribute('ironman:mode', 'ironman');
+  player.setAttribute('league:areas', [1, 2]);
+  player.getInventory().adds(COINS, 100);
+
+  await send(player, objectClick(CLOSED_CHEST, CHEST));
+  assert.equal(screenOpen(player), false, 'Asgarnia locked');
+  player.setAttribute('league:areas', [1, 2, 3]);
+  await send(player, objectClick(CLOSED_CHEST, CHEST));
+  assert.equal(screenOpen(player), true, 'opened for the uncompleted task');
+  await send(player, widget(SIDE, 0, { id: COINS }));
+  await confirmClick(player);
+  assert.deepEqual(Store.chest(), [{ id: COINS, amount: 100 }]);
+  assert.ok(Object.hasOwn(player.getAttribute('league:tasks'), 'use-the-falador-party-room'));
+  screen().playerGone(player);
+  await send(player, objectClick(OPEN_CHEST, CHEST, 2));
+  assert.equal(screenOpen(player), false, 'the exception ends when the task completes');
+});
+
 const animationsOf = (player) => {
   const seen = [];
   const perform = player.performAnimation.bind(player);

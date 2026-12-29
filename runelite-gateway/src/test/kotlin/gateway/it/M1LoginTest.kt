@@ -69,7 +69,8 @@ class M1LoginTest {
             assertTrue(tile.x > 0 && tile.z > 0, "logged in at ${tile.x}, ${tile.z}")
             assertEquals(tile.x ushr 3, rebuild.zoneX)
             assertEquals(tile.z ushr 3, rebuild.zoneZ)
-            game.expect<IfOpenTop>()
+            // Local map updates can precede the initial gameframe, especially in Lumbridge.
+            game.expect<IfOpenTop>(limit = 25_000)
             game.expect<PlayerInfoV2>()
             game.expect<ServerTickEnd>()
             // Ticks keep coming: tsps drives the gateway's clock.

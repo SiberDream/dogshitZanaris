@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris: League X (type 9) offers Varlamore as a normal region pick at the inherited task thresholds. It appends 160 Demonic Pacts Varlamore tasks with Reloaded points, keeps six overlapping Kourend entries and all inherited completion positions, and gives access to the lair tasks through the Fortis waystone. Verified in server/tests/league-areas.test.cjs and server/tests/league-tasks.test.cjs for unlocks, entry gating, catalogue contents and task awards. This is a custom mode extension. Retail mode task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/tests/league-areas.test.cjs",
+    "server/tests/league-tasks.test.cjs"
+  ]
+}

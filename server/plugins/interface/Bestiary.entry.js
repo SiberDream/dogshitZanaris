@@ -23,6 +23,18 @@ function selection(player) {
   if (selected && selected.expiresAt <= Date.now()) { selections.delete(player); return undefined; }
   return selected;
 }
+function minimapAllowed(player) {
+  return !player.getPrivateArea?.() && player.getArea?.()?.countsAsMainWorld?.() !== false;
+}
+function updateNativeMinimap({ player }) {
+  if (player.getAttribute?.(api.core.NATIVE_CLIENT_ATTRIBUTE) !== true) return;
+  const selected = selection(player);
+  if (!selected) return;
+  const enabled = minimapAllowed(player);
+  if (enabled === selected.minimap) return;
+  selected.minimap = enabled;
+  send(player, { type: 'minimap', enabled, revision: ++revision });
+}
 function stateFor(player) {
   let state = browsing.get(player);
   if (!state) { state = { query: '', sent: false }; browsing.set(player, state); }
@@ -110,7 +122,9 @@ function findRows(player, variants) {
 }
 function sendSelection(player, selected) {
   const { npcId, name, level, points, limited, expiresAt, index } = selected;
-  send(player, { type: 'find', revision: ++revision, npcId, name, level, points, limited, expiresAt, focusIndex: index });
+  selected.minimap = minimapAllowed(player);
+  send(player, { type: 'find', revision: ++revision, npcId, name, level, points, limited, expiresAt,
+    focusIndex: index, minimap: selected.minimap });
 }
 function renderNavigation(player) {
   const selected = selection(player);
@@ -200,6 +214,7 @@ function attach(pluginApi) {
   api.onCustomEvent('network:plugin-message', receive);
   api.onPlayerLogout(forget);
   api.onPlayerDisconnect(forget);
+  api.onPlayerProcess(updateNativeMinimap);
   api.onServerShutdown(shutdown);
 }
 module.exports = { name: 'Bestiary', category: '@ Ghost Plugins @',

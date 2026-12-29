@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const variants = require("../data/league-variants.json");
 
 /** Chosen relics: tier index (0-7) -> slot (1-3). */
 const RELICS_ATTRIBUTE = "league:relics";
@@ -130,6 +131,21 @@ function relic(type, tier, slot) {
 function chosen(player) {
   const value = player.getAttribute(RELICS_ATTRIBUTE);
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+/** The season's own type. Relic effects still use the character's base league. */
+function seasonOf(player) {
+  const query = { player, leagueType: null };
+  api.emitCustomEvent("league:profile", query);
+  return query.leagueType;
+}
+
+function retiredRelics(season) {
+  return variants[season]?.retiredRelics ?? [];
+}
+
+function canPick(player, relic) {
+  return !!relic && !retiredRelics(seasonOf(player)).includes(relic.key);
 }
 
 function points(player) {
@@ -350,7 +366,7 @@ module.exports = {
   RELOADED_ATTRIBUTE, reloadedTiers, cacheLeague, slug, ids, message, maxHitFor, restoreSpecial, bankHasRoom, bank, noted, multipliable,
   processedHasRoom, deliverProcessed,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,
-  RELICS_ATTRIBUTE, structIds,
+  RELICS_ATTRIBUTE, structIds, canPick, seasonOf, retiredRelics,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

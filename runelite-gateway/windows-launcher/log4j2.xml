@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+    <Appenders>
+        <RollingFile name="Diagnostics"
+                     fileName="${sys:user.home}/.rsprox/logs/launcher.log"
+                     filePattern="${sys:user.home}/.rsprox/logs/launcher-%i.log.gz">
+            <PatternLayout pattern="%d{ISO8601} %-5p %c{1} - %m%n"/>
+            <Policies>
+                <SizeBasedTriggeringPolicy size="1 MB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="3"/>
+        </RollingFile>
+    </Appenders>
+    <Loggers>
+        <Root level="warn">
+            <AppenderRef ref="Diagnostics"/>
+        </Root>
+    </Loggers>
+</Configuration>

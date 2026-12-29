@@ -150,6 +150,15 @@ test('disabled monster plugin preserves ordinary contextual and native text exam
   assert.equal(f.typed[0][1], f.npc.getCurrentDefinition(f.p).getExamine());
 });
 
+test('a type-only RuneLite examine opens the window for a matching visible NPC', async (t) => {
+  const f = contextualExaminer(t);
+  t.mock.method(PM, 'hasCustomEventListeners', name => name === 'world:npc-examine');
+  await f.conn.dispatch([{ type: 'examine_npc', id: f.npc.getContentId(f.p) }], true);
+  assert.equal(f.p.getInterfaceId(), MonsterExamine._test.Layout.GROUP_ID);
+  assert.equal(f.opens.length, 1);
+  assert.deepEqual(f.typed, []);
+});
+
 test('ordinary non-attackable NPCs retain text', async (t) => {
   const f = contextualExaminer(t);
   t.mock.method(f.npc.getCurrentDefinition(f.p), 'isAttackable', () => false);

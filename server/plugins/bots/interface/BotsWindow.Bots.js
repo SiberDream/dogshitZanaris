@@ -290,6 +290,9 @@ function makeHandlers(ctx) {
   // ---------------------------------------------------------------------------------------
 
   function render(player, state) {
+    const nativeAttribute = ctx.api?.core?.NATIVE_CLIENT_ATTRIBUTE;
+    const native = nativeAttribute && player.getAttribute?.(nativeAttribute) === true;
+    const geometry = native ? L.NATIVE_LAYOUT : L;
     const page = pages[state.tab];
     TABS.forEach((_, index) => {
       show(player, K.TAB_ACTIVE_BAND[index], index === state.tab);
@@ -318,13 +321,13 @@ function makeHandlers(ctx) {
       if (!row) continue;
       if (row.header) send(player, K.ROW_HEADER[slot], row.label);
       else {
-        send(player, K.ROW_LABEL[slot], fit(FONT.BODY, row.label, ROW.labelWidth));
+        send(player, K.ROW_LABEL[slot], fit(FONT.BODY, row.label, geometry.ROW.labelWidth));
         // The band's text is its menu target (the full name, not the cut label); the client draws none.
         send(player, K.ROW_BAND[slot], row.label);
-        send(player, K.ROW_DETAIL[slot], fit(FONT.SMALL, row.detail, ROW.detailWidth - 4));
+        send(player, K.ROW_DETAIL[slot], fit(FONT.SMALL, row.detail, geometry.ROW.detailWidth - 4));
       }
     }
-    send(player, K.LIST_HEIGHT, Math.max(L.LIST.view.height, state.rows.length * ROW.height));
+    send(player, K.LIST_HEIGHT, Math.max(geometry.LIST.view.height, state.rows.length * geometry.ROW.height));
 
     let view;
     try {
@@ -333,8 +336,8 @@ function makeHandlers(ctx) {
       view = { title: "Error", subtitle: error.message, fields: [] };
     }
     state.fields = view.fields.slice(0, FIELD.slots);
-    send(player, K.TITLE, fit(FONT.BOLD, view.title, L.INSPECT.width));
-    send(player, K.SUBTITLE, L.clampLines(FONT.BODY, view.subtitle ?? "", L.INSPECT.width, L.INSPECT.subtitle.lines));
+    send(player, K.TITLE, fit(FONT.BOLD, view.title, geometry.INSPECT.width));
+    send(player, K.SUBTITLE, L.clampLines(FONT.BODY, view.subtitle ?? "", geometry.INSPECT.width, geometry.INSPECT.subtitle.lines));
     for (let slot = 0; slot < FIELD.slots; slot++) {
       const field = state.fields[slot];
       const box = !!field && field.kind === "param" && field.spec?.type === "boolean";
@@ -344,10 +347,10 @@ function makeHandlers(ctx) {
       show(player, K.FIELD_CHECK_OFF[slot], box && field.value !== true);
       show(player, K.FIELD_CHECK_ON[slot], box && field.value === true);
       if (!field) continue;
-      send(player, K.FIELD_LABEL[slot], fit(FONT.BODY, field.label, FIELD.labelWidth));
-      send(player, K.FIELD_VALUE[slot], fit(FONT.BODY, valueText(field.value), FIELD.valueWidth - 4));
+      send(player, K.FIELD_LABEL[slot], fit(FONT.BODY, field.label, geometry.FIELD.labelWidth));
+      send(player, K.FIELD_VALUE[slot], fit(FONT.BODY, valueText(field.value), geometry.FIELD.valueWidth - 4));
     }
-    send(player, K.INSPECT_HEIGHT, Math.max(L.INSPECT.view.height, state.fields.length * FIELD.height));
+    send(player, K.INSPECT_HEIGHT, Math.max(geometry.INSPECT.view.height, state.fields.length * geometry.FIELD.height));
 
     const buttons = page.buttons(state, selected, player);
     // A button with nothing to say on this page is not drawn at all (no empty stone buttons).
@@ -358,7 +361,7 @@ function makeHandlers(ctx) {
       }));
     }
     const more = rows.length > ROW.slots ? `Showing ${ROW.slots} of ${rows.length}: search to narrow it. ` : "";
-    send(player, K.STATUS, fit(FONT.BODY, `${more}${state.status ?? ""}`, L.STATUS.width));
+    send(player, K.STATUS, fit(FONT.BODY, `${more}${state.status ?? ""}`, geometry.STATUS.width));
   }
 
   function open(player, tab = TAB.PLANS) {

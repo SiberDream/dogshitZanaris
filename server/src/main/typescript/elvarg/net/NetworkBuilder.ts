@@ -1787,20 +1787,42 @@ export class ClientConnection {
   private examineNpc(id: number, index?: number): void {
     const player = this.player;
     if (!player || !Number.isInteger(id) || id < 0 || id >= CacheDefinitions.getCounts().npcs) return;
-    let npc;
+    let npc: NPC | undefined;
     if (index !== undefined) {
       if (!player.isRegistered() || !Number.isInteger(index) || index < 0) return;
       npc = World.getNpcs().get(index);
-      if (!npc || !player.getLocalNpcs().includes(npc) || !npc.isRegistered() || !npc.isVisible()
-        || BoatManager.syncArea(npc) !== BoatManager.syncArea(player) || npc.getContentId(player) !== id
-        || !(BoatManager.getBoatAboard(npc)
-          || CrossFloor.visible(BoatManager.rootLocation(player), npc.getLocation(), player.getNpcViewDistance()))
-        || !BoatManager.canSeeAboard(player, npc) || (npc.isOwnerOnly() && npc.getOwner() !== player)) return;
+      if (!npc || !player.getLocalNpcs().includes(npc) || !this.canExamineNpc(player, npc, id)) return;
+    } else if (player.isRegistered() && PluginManager.hasCustomEventListeners("world:npc-examine")) {
+      // The native packet has a type ID and no actor index. Use the nearest visible
+      // match, preferring the last interacted NPC if it is still visible and matches.
+      const local = player.getLocalNpcs();
+      const last = player.getLastInteractedNpc();
+      if (last && local.includes(last) && this.canExamineNpc(player, last, id)) {
+        npc = last;
+      } else {
+        const here = BoatManager.rootLocation(player);
+        let distance = Number.POSITIVE_INFINITY;
+        for (const candidate of local) {
+          if (!this.canExamineNpc(player, candidate, id)) continue;
+          const candidateDistance = here.getDistance(BoatManager.rootLocation(candidate));
+          if (candidateDistance >= distance) continue;
+          npc = candidate;
+          distance = candidateDistance;
+        }
+      }
     }
     const event = { player, npcId: id, npc, handled: false };
     PluginManager.emitCustomEvent("world:npc-examine", event);
     if (!event.handled) player.getPacketSender().sendTypedMessage(ChatType.NPC_EXAMINE,
       (npc?.getCurrentDefinition(player) ?? NpcDefinition.forId(id)).getExamine());
+  }
+
+  private canExamineNpc(player: Player, npc: NPC, id: number): boolean {
+    return npc.isRegistered() && npc.isVisible() && npc.getContentId(player) === id
+      && BoatManager.syncArea(npc) === BoatManager.syncArea(player)
+      && (Boolean(BoatManager.getBoatAboard(npc))
+        || CrossFloor.visible(BoatManager.rootLocation(player), npc.getLocation(), player.getNpcViewDistance()))
+      && BoatManager.canSeeAboard(player, npc) && (!npc.isOwnerOnly() || npc.getOwner() === player);
   }
 
   private rejectLoginExtension(error: unknown): void {

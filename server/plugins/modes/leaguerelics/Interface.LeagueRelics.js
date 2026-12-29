@@ -26,12 +26,16 @@ function ui() {
 }
 
 /** The relic at clickzone `sub` of a catalog, as { tier (index), slot (1-based) }, or null past its last relic. */
-function slotToRelic(catalog, sub) {
+function slotToRelic(catalog, sub, player) {
+  const retired = player ? Common.retiredRelics(Common.seasonOf(player)) : [];
   let first = 0;
   for (let tier = 0; tier < (catalog?.tiers.length ?? 0); tier++) {
-    const count = catalog.tiers[tier].relics.length;
-    if (sub < first + count) return { tier, slot: sub - first + 1 };
-    first += count;
+    const slots = catalog.tiers[tier].relics.flatMap((relic, index) => {
+      const slot = index + 1;
+      return retired.includes(relic.key) ? [] : [slot];
+    });
+    if (sub < first + slots.length) return { tier, slot: slots[sub - first] };
+    first += slots.length;
   }
   return null;
 }
@@ -50,7 +54,7 @@ function open({ player }) {
   sender.sendInterfaceFlagsRange(Unlock.uid(group, clickzones), clickzoneSlots[0], clickzoneSlots[1], FLAG_OP1);
   sender.sendInterfaceFlagsRange(Unlock.uid(group, menuFrame), menuFrameSlots[0], menuFrameSlots[1], FLAG_OP1);
   sender.sendInterfaceFlagsRange(Unlock.uid(group, ui().toggles), -1, -1, FLAG_SCRIPT_TRIGGER);
-  viewing.set(player, { slot: -1, bankOpen });
+  viewing.set(player, { relic: null, bankOpen });
   return true;
 }
 
@@ -78,13 +82,13 @@ function view({ player, slot }) {
   const index = Number(slot);
   const state = viewing.get(player);
   if (type === null || !state || !Number.isInteger(index) || index < 0) return false;
-  const at = slotToRelic(Common.catalog(type), index);
+  const at = slotToRelic(Common.catalog(type), index, player);
   if (!at) return false;
   const { tier, slot: relicSlot } = at;
   const { group, viewScript, viewScriptComponents, toggleScript, toggleScriptComponents } = ui();
   const structs = Common.structIds(type, tier, relicSlot);
   const sender = player.getPacketSender();
-  state.slot = index;
+  state.relic = at;
   sender.sendVarbit(Common.data.lastViewedVarbit, index);
   // This cache's script takes the relic's description and the tier's passive text after the structs.
   const relic = Common.relic(type, tier, relicSlot);
@@ -109,14 +113,14 @@ function confirm({ player }) {
     viewing.delete(player);
     return false;
   }
-  if (state.slot < 0) {
+  if (!state.relic) {
     player.sendMessage(Common.message("selectFirst"));
     return true;
   }
   // The bank counts while the player is still banking behind the modal (closing it resets the status).
   const bankOpen = state.bankOpen && player.getStatus() === Common.core.PlayerStatus.BANKING;
-  const at = slotToRelic(Common.catalog(Common.leagueOf(player)), state.slot);
-  if (at && Unlock.unlock(player, at.tier, at.slot, { bankOpen })) viewing.delete(player);
+  const { tier, slot } = state.relic;
+  if (Unlock.unlock(player, tier, slot, { bankOpen })) viewing.delete(player);
   return true;
 }
 

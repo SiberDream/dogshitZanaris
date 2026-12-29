@@ -41,7 +41,7 @@ function buildInterface() {
     add(C.CARD + i, view, { type: TYPE_RECTANGLE, rawWidth: 164, rawHeight: 160,
       filled: true, color: 0x28221b, mouseOverColor: 0x493d2b, ...active });
     add(C.BORDER + i, view, { type: TYPE_RECTANGLE, rawWidth: 164, rawHeight: 160, filled: false, color: 0x806845 });
-    add(C.MODEL + i, view, { type: TYPE_MODEL, rawX: 5, rawY: 23, rawWidth: 154, rawHeight: 80,
+    add(C.MODEL + i, view, { type: TYPE_MODEL, rawX: 5, rawY: 21, rawWidth: 154, rawHeight: 86,
       modelId: -1, npcFullBody: true, recycleModel: true, rotationX: 160, rotationY: 256, ...active });
     add(C.NAME + i, view, { ...text, rawX: 6, rawY: 3, rawWidth: 152, rawHeight: 18,
       fontId: 496, textColor: 0xffd27f, xTextAlignment: 1, overflowScroll: true, ...active });
@@ -72,7 +72,7 @@ function buildInterface() {
       cards: { minWidth: 158, maxColumns: 5, gap: 6, height: 160, groups: true,
         groupBackdrops: { backgroundStart: C.GROUP_BACKGROUND, borderStart: C.GROUP_BORDER, slotCount: GROUP_SLOTS, padding: 6,
           backgroundColors: [0x3a3022], borderColors: [0xa88a52] }, parts: [
-        part(C.BORDER, 0, 0, 0, 160, { stretch: true }), part(C.MODEL, 5, 23, 10, 80, { stretch: true }),
+        part(C.BORDER, 0, 0, 0, 160, { stretch: true }), part(C.MODEL, 5, 21, 10, 86, { stretch: true }),
         part(C.NAME, 6, 3, 12, 18, { stretch: true }), part(C.STATS, 4, 107, 8, 22, { stretch: true }),
         part(C.EXAMINE, 5, 133, 72, 22),
         part(C.EXAMINE_TEXT, 5, 133, 72, 22), part(C.FIND, -5, 133, 72, 22, { align: 'right' }),

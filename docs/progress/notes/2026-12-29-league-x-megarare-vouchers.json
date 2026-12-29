@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X uses the Demonic Pacts voucher exchange at its existing Sage in Lumbridge. Chambers of Xeric, Theatre of Blood and Tombs of Amascut award a voucher after their existing megarare roll. Opening a raid's loot credits its original weapon once. The exchange offers all three weapons and does not add collection-log credit. Verified offline with each raid's reward roller, chest logging and dialogue choices. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-combo-drops.json",
+    "server/plugins/modes/league/Voucher.LeagueMode.js",
+    "server/tests/league-megarare-voucher.test.cjs"
+  ]
+}

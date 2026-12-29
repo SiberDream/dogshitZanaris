@@ -6,6 +6,8 @@
  */
 const fs = require("fs");
 const path = require("path");
+const Mode = require("../league/Common.LeagueMode");
+const variants = require("../data/league-variants.json");
 
 /** Unlocked areas: area ids in unlock order (slot 0 Misthalin, 1 Karamja, then the picks). */
 const AREAS_ATTRIBUTE = "league:areas";
@@ -32,6 +34,22 @@ function init(pluginApi) {
   const dir = path.join(__dirname, "..", "data");
   data = JSON.parse(fs.readFileSync(path.join(dir, "league-areas.json"), "utf8"));
   leagues = JSON.parse(fs.readFileSync(path.join(dir, "leagues.json"), "utf8")).leagues;
+  for (const [type, variant] of Object.entries(variants)) {
+    const changes = variant.areaOverrides;
+    if (!changes) continue;
+    const base = data.leagues[variant.baseType];
+    const lair = changes.lair && data.leagues[changes.lair.sourceType];
+    data.leagues[type] = {
+      ...base,
+      areas: [...new Set([...base.areas, ...changes.add])],
+      spotanimPrefixes: { ...base.spotanimPrefixes, ...changes.spotanimPrefixes },
+      quests: { ...base.quests, ...changes.quests },
+      overrides: [...(base.overrides ?? []), ...(changes.overrides ?? [])],
+      visitVarlamoreOnUnlock: changes.visitVarlamoreOnUnlock === true,
+      ...(lair && { lair: { area: changes.lair.area, entry: lair.start }, stones: lair.stones, exit: lair.exit }),
+    };
+    leagues[type] = { ...leagues[variant.baseType], name: variant.name, shortName: variant.name };
+  }
   loadAreas();
   loadSpotanims();
   for (const entry of areas.values()) {
@@ -84,7 +102,7 @@ function loadSpotanims() {
   for (const [type, league] of Object.entries(data.leagues)) {
     const byArea = new Map();
     for (const id of league.areas) {
-      const name = league.spotanimPrefix + areas.get(id).key;
+      const name = (league.spotanimPrefixes?.[id] ?? league.spotanimPrefix) + areas.get(id).key;
       const spotanim = CacheDefinitions.getSpotanimId(name);
       if (spotanim === null) throw new Error(`league areas: the cache has no spotanim ${name}`);
       byArea.set(id, spotanim);
@@ -97,8 +115,16 @@ function loadSpotanims() {
 function leagueOf(player) {
   const query = { player, league: null };
   api.emitCustomEvent("league:profile", query);
-  const type = query.league;
+  const type = effectiveType(query);
   return type !== null && data.leagues[type] && leagues[type] ? Number(type) : null;
+}
+
+function effectiveType({ league, leagueType }) {
+  return data.leagues[leagueType] ? Number(leagueType) : league;
+}
+
+function configuredAreaType(type) {
+  return effectiveType({ league: Mode.rulesType(type), leagueType: type });
 }
 
 /** The league's area rules (defaults, thresholds, areas offered). */
@@ -145,11 +171,15 @@ function startsInVarlamore(type) {
  * A league character whose starting areas include Varlamore (Wiki: the Demonic Pacts character
  * "begins restricted to the area of Varlamore") has visited it at creation: `varlamore_visited`
  * is set (saved, since varbits are not) and sent again at every league login, so the Varlamore
- * fairy rings and charter ships work for it. Leagues that do not start there are left alone, and
- * a first visit by any other character still comes from the quetzals' first Fortis landing.
+ * fairy rings and charter ships work for it. A variant can also count the area pick as a visit.
+ * Otherwise a first visit comes from the quetzals' first Fortis landing.
  */
-function leagueLogin({ player, league: type }) {
-  if (startsInVarlamore(Number(type))) player.setAttribute(VISITED_ATTRIBUTE, 1);
+function leagueLogin(event) {
+  const { player } = event;
+  const type = effectiveType(event);
+  if (startsInVarlamore(type) || (league(type)?.visitVarlamoreOnUnlock && unlocked(player).includes(varlamoreId))) {
+    player.setAttribute(VISITED_ATTRIBUTE, 1);
+  }
   if (player.getAttribute(VISITED_ATTRIBUTE) === 1) sendVarlamoreVisited(player);
 }
 
@@ -213,7 +243,7 @@ function uid(group, child) {
 }
 
 module.exports = {
-  init, leagueOf, league, leagueInfo, area, areaByName, spotanim, unlocked, startsInVarlamore, leagueLogin, sendVarlamoreVisited, starterHouse,
+  init, leagueOf, league, leagueInfo, effectiveType, configuredAreaType, area, areaByName, spotanim, unlocked, startsInVarlamore, leagueLogin, sendVarlamoreVisited, starterHouse,
   tasks, thresholdFor, nextSlot, available,
   colourHex, message, uid, unpackCoord, AREAS_ATTRIBUTE, VISITED_ATTRIBUTE,
   get areas() { return areas; },

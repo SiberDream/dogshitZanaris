@@ -1,0 +1,12 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X uses the existing Leagues VI Echo Amoxliatl fight, Varlamore orb and Infernal tecpatl with demonbane. Varlamore is still a region pick and the normal quest gate applies. Two tasks pay 80 points each at positions 1984 and 1985. A League X completion word extends the native task list without moving existing rows or migrating saves. All 132 checked region states fit the login packet with the pilot rows and also with a trial catalogue containing all eleven Echo objectives. The other bosses and nine objectives are pending. Server task, orb, loot and equipment tests and the offline RuneLite served-cache test passed. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/echobosses/Leagues.EchoBosses.js",
+    "server/plugins/modes/data/league-x-echo-task-ids.json",
+    "server/tests/league-tasks.test.cjs",
+    "server/tests/league-echo-orbs.test.cjs",
+    "server/tests/echo-bosses.test.cjs",
+    "runelite-gateway/src/test/kotlin/gateway/cache/ServedCacheTest.kt"
+  ]
+}

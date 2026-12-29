@@ -1,5 +1,11 @@
 package gateway.down
 
+import gateway.cache.CommandsWindow
+import gateway.cache.NpcIconZoom
+import gateway.cache.flag
+import gateway.cache.BestiaryMinimapPins
+import gateway.cache.NativeInterface
+import gateway.cache.number
 import gateway.coverage.DropCounter
 import gateway.session.InterfaceTree
 import gateway.session.VarpMirror
@@ -35,7 +41,7 @@ import net.rsprot.protocol.message.OutgoingGameMessage
  * scripts; WIDGET_RUN_SCRIPT carries vars and inventories). They are split here in the order
  * the browser client applies them.
  */
-class Interfaces(
+internal class Interfaces(
     private val varps: VarpMirror,
     private val tree: InterfaceTree,
     private val stockMarket: StockMarket,
@@ -44,39 +50,63 @@ class Interfaces(
     /** Whether the client has this component; anything aimed at one it hasn't is dropped. */
     private val exists: (Int) -> Boolean,
     private val send: (OutgoingGameMessage) -> Unit,
+    private val nativeInterface: (Int) -> NativeInterface? = { null },
+    upstream: (ByteArray) -> Unit = {},
+    itemExamine: (Int) -> String? = { null },
+    private val hasGroup: (Int) -> Boolean = { exists(it shl 16) },
+    private val minimapLayer: (Int) -> BestiaryMinimapPins.Layer? = { null },
+    private val npcIconZoom: NpcIconZoom? = null,
 ) {
+    private val nativeWindows = NativeWindows(send, upstream, itemExamine, npcIconZoom)
+    fun nativeButton(uid: Int) = nativeWindows.button(uid)
+    fun nativeInput(text: String) = nativeWindows.input(text)
+    fun flushNativeWindows() = nativeWindows.flush()
+
     /** Returns false for a message this translator doesn't handle. */
     fun handle(packet: TspsPacket): Boolean {
         val reader = packet.reader()
         when (packet.opcode) {
+            TspsServerPacket.PLUGIN_MESSAGE -> return nativeWindows.bestiaryMap(packet.payload.toString(Charsets.UTF_8))
             TspsServerPacket.WIDGET_SET_ROOT -> setRoot(reader.u16())
             TspsServerPacket.WIDGET_OPEN -> {
                 val group = reader.u16()
                 val modal = reader.u8() != 0
-                if (!modal || group >= CUSTOM_INTERFACE_START) {
+                if (!modal || !hasGroup(group)) {
                     DropCounter.down(packet.opcode)
                 } else {
                     val target = tree.modalOpened(group)
+                    nativeWindows.close(target)
                     send(IfOpenSub(target ushr 16, target and 0xFFFF, group, MODAL))
+                    nativeInterface(group)?.let { initNative(it); nativeWindows.open(it, target) }
                 }
             }
-            TspsServerPacket.WIDGET_CLOSE -> tree.targetOf(reader.u16())?.let { send(IfCloseSub(it ushr 16, it and 0xFFFF)) }
+            TspsServerPacket.WIDGET_CLOSE -> {
+                val group = reader.u16()
+                nativeWindows.closeGroup(group)
+                tree.targetOf(group)?.let { send(IfCloseSub(it ushr 16, it and 0xFFFF)) }
+            }
             TspsServerPacket.WIDGET_OPEN_SUB -> openSubBundle(reader)
             TspsServerPacket.WIDGET_CLOSE_SUB -> {
                 val raw = reader.i32()
                 tree.gameframe(raw, mounted = false)
                 val target = tree.remap(raw)
-                tree.unmounted(target)
+                tree.unmounted(target)?.let(nativeWindows::closeGroup)
+                nativeWindows.close(target)
                 send(IfCloseSub(target ushr 16, target and 0xFFFF))
             }
-            TspsServerPacket.WIDGET_SET_TEXT -> component(reader) { i, c -> IfSetText(i, c, reader.string()) }
+            TspsServerPacket.WIDGET_SET_TEXT -> text(reader)
+            TspsServerPacket.WIDGET_SET_ACTIONS -> component(reader) { i, c ->
+                val count = reader.u8()
+                val actions = List(NativeInterface.ACTION_SLOTS) { if (it < count) reader.string() else "" }
+                RunClientScript(NativeInterface.ACTIONS_SCRIPT, listOf((i shl 16) or c) + actions)
+            }
             TspsServerPacket.WIDGET_SET_HIDDEN -> component(reader) { i, c -> IfSetHide(i, c, reader.u8() != 0) }
             TspsServerPacket.WIDGET_SET_ITEM ->
                 component(reader) { i, c ->
                     val obj = reader.u16().let { if (it == 0xFFFF) -1 else it }
                     IfSetObject(i, c, obj, reader.i32())
                 }
-            TspsServerPacket.WIDGET_SET_NPC_HEAD -> component(reader) { i, c -> IfSetNpcHead(i, c, reader.u16()) }
+            TspsServerPacket.WIDGET_SET_NPC_HEAD -> npcPreview(reader)
             TspsServerPacket.WIDGET_SET_PLAYER_HEAD -> component(reader) { i, c -> IfSetPlayerHead(i, c) }
             TspsServerPacket.WIDGET_SET_ANIMATION -> component(reader) { i, c -> IfSetAnim(i, c, reader.s16()) }
             TspsServerPacket.WIDGET_SET_ANGLE -> component(reader) { i, c -> IfSetAngle(i, c, reader.u16(), reader.u16(), reader.u16()) }
@@ -86,7 +116,7 @@ class Interfaces(
                     IfSetRotateSpeed(i, c, packed.toShort().toInt(), (packed ushr 16).toShort().toInt())
                 }
             TspsServerPacket.WIDGET_SET_MODEL -> component(reader) { i, c -> IfSetModelV2(i, c, reader.i32()) }
-            TspsServerPacket.WIDGET_SET_POSITION -> component(reader) { i, c -> IfSetPosition(i, c, reader.s16(), reader.s16()) }
+            TspsServerPacket.WIDGET_SET_POSITION -> position(reader)
             TspsServerPacket.WIDGET_SET_COLOUR ->
                 component(reader) { i, c ->
                     val rgb = reader.u16()
@@ -128,6 +158,30 @@ class Interfaces(
         }
     }
 
+    private fun npcPreview(reader: TspsReader) {
+        component(reader) { group, component ->
+            val npc = reader.u16()
+            val widget = nativeInterface(group)?.widgets?.get(component)
+            if (widget?.flag("npcFullBody") != true) return@component IfSetNpcHead(group, component, npc)
+            val width = widget.number("rawWidth")
+            val height = widget.number("rawHeight")
+            if (width > 0 && height > 0 && widget.number("widthMode") == 0 && widget.number("heightMode") == 0) {
+                val defaultZoom = widget.number("modelZoom", 500)
+                val pitch = widget.number("rotationX")
+                val yaw = widget.number("rotationY")
+                if (widget.flag("npcPreviewFit") && npcIconZoom != null) {
+                    val camera = npcIconZoom.preview(npc, width, height, pitch, yaw, defaultZoom)
+                    return@component RunClientScript(NativeInterface.NPC_PREVIEW_SCRIPT, listOf(npc, (group shl 16) or component,
+                        camera.offsetX, camera.offsetY, pitch, yaw, widget.number("rotationZ"), camera.zoom,
+                        if (camera.orthographic) 1 else 0))
+                }
+                val zoom = npcIconZoom?.fit(npc, true, width, height, defaultZoom) ?: defaultZoom
+                send(IfSetAngle(group, component, pitch, yaw, zoom))
+            }
+            RunClientScript(NativeInterface.NPC_BODY_SCRIPT, listOf(npc, (group shl 16) or component))
+        }
+    }
+
     /**
      * tsps shows the welcome screen as the browser's root. Live keeps the game behind it: it logs
      * in on root 165 with the gameframe moved there and the welcome screen as a modal in 165:40,
@@ -148,9 +202,13 @@ class Interfaces(
         // browser sizes itself, so tsps doesn't send it.
         WINDOW_MODE_LAYOUT[tree.root]?.let { send(RunClientScript(SET_LAYOUT_SCRIPT, listOf(it))) }
         send(IfOpenTop(tree.root))
+        nativeWindows.minimapRoot(minimapLayer(tree.root))
         // The browser moves tsps's mounts to a new root itself; the official client needs each one
         // moved, as live does on Play and on a game client layout change.
-        for ((source, target) in tree.moves(from)) send(IfMoveSub(source ushr 16, source and 0xFFFF, target ushr 16, target and 0xFFFF))
+        for ((source, target) in tree.moves(from)) {
+            nativeWindows.move(source, target)
+            send(IfMoveSub(source ushr 16, source and 0xFFFF, target ushr 16, target and 0xFFFF))
+        }
         if (welcomeShown) openSub((InterfaceTree.LOGIN_ROOT shl 16) or InterfaceTree.WELCOME_SLOT, WELCOME_SCREEN, MODAL)
     }
 
@@ -159,6 +217,8 @@ class Interfaces(
         private set
 
     private fun openSub(target: Int, group: Int, type: Int) {
+        tree.unmounted(target)?.let(nativeWindows::closeGroup)
+        nativeWindows.close(target)
         tree.mounted(target, group)
         send(IfOpenSub(target ushr 16, target and 0xFFFF, group, type))
     }
@@ -174,15 +234,33 @@ class Interfaces(
         val hidden = List(reader.optionalU8()) { reader.i32() }
         val preScripts = scripts(reader)
         val postScripts = scripts(reader)
-        preScripts.forEach(send)
-        if (group >= CUSTOM_INTERFACE_START) {
+        if (!hasGroup(group) || !exists(target)) {
             DropCounter.down(TspsServerPacket.WIDGET_OPEN_SUB)
             return
         }
+        val commands = group == CommandsWindow.GROUP
+        val layout = nativeInterface(group)
+        nativeWindows.close(target)
+        preScripts.forEach(send)
         tree.gameframe(raw, mounted = true)
-        openSub(target, group, type)
+        openSub(target, group, if (layout?.blocksGameplay == false) 1 else type)
+        layout?.let(::initNative)
         for (uid in hidden) if (exists(uid)) send(IfSetHide(uid ushr 16, uid and 0xFFFF, true)) else dropped(uid)
         postScripts.forEach(send)
+        if (commands) nativeWindows.openCommands(target)
+        if (layout != null) nativeWindows.open(layout, target)
+    }
+
+    private fun initNative(layout: NativeInterface) {
+        val base = layout.group.group shl 16
+        for ((component, flags) in layout.buttons) events(base or component, -1, -1, flags)
+        for (region in layout.scroll) scroll(base, region, region.height)
+    }
+
+    private fun scroll(base: Int, region: NativeInterface.ScrollRegion, height: Int) {
+        send(RunClientScript(NativeInterface.SCROLL_SCRIPT, listOf(
+            base or region.view, if (region.bar < 0) -1 else base or region.bar, height,
+        )))
     }
 
     /** `WIDGET_RUN_SCRIPT`: i32 script (-1: vars only), args, u16-counted varps and varbits, inventories. */
@@ -262,6 +340,37 @@ class Interfaces(
         if (exists(uid)) send(built) else dropped(uid)
     }
 
+    private fun position(reader: TspsReader) = component(reader) { group, component ->
+        val x = reader.s16()
+        val y = reader.s16()
+        val widget = nativeInterface(group)?.widgets?.get(component)
+        if (widget == null) IfSetPosition(group, component, x, y)
+        else RunClientScript(NativeInterface.POSITION_SCRIPT, listOf((group shl 16) or component, x, y,
+            widget.number("xPositionMode"), widget.number("yPositionMode")))
+    }
+
+    private fun text(reader: TspsReader) {
+        val uid = tree.remap(reader.i32())
+        val text = reader.string()
+        if (!exists(uid)) return dropped(uid)
+        val group = uid ushr 16
+        val component = uid and 0xFFFF
+        if (nativeWindows.text(group, component, text)) return
+        when (uid) {
+            CommandsWindow.uid(CommandsWindow.DATA) -> send(IfSetText(group, component, CommandsWindow.rows(text)))
+            CommandsWindow.uid(CommandsWindow.INPUT) -> {
+                send(IfSetText(group, CommandsWindow.QUERY, text))
+                send(RunClientScript(CommandsWindow.RENDER, emptyList()))
+            }
+            else -> send(IfSetText(group, component, text))
+        }
+        val layout = nativeInterface(group) ?: return
+        if (component in layout.targets) send(RunClientScript(NativeInterface.OPBASE_SCRIPT, listOf(uid, text)))
+        for (region in layout.scroll) {
+            if (region.heightComponent == component) scroll(group shl 16, region, text.toIntOrNull()?.coerceAtLeast(0) ?: region.height)
+        }
+    }
+
     private fun dropped(uid: Int) = DropCounter.missingComponent(uid)
 
     private fun TspsReader.optionalU8() = if (remaining > 0) u8() else 0
@@ -279,7 +388,6 @@ class Interfaces(
 
         /** Each gameframe root's layout, as script 3998 takes it. */
         val WINDOW_MODE_LAYOUT = mapOf(548 to 0, 161 to 1, 164 to 2)
-        const val CUSTOM_INTERFACE_START = 30_000
         const val ARG_STRING = 0
         const val ARG_LONG = 2
         const val OLD_OP_BITS = 0x3FF

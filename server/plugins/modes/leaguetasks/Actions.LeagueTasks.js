@@ -1049,17 +1049,17 @@ function lapped({ player, course, count: laps }) {
   if (player) count(player, "laps", course, Number(laps ?? 1) || 1);
 }
 
-function login({ player, league }) {
+function login(event) {
+  const { player } = event;
+  const league = Common.effectiveType(event);
   if (!Common.catalog(league)) return;
   checkWorn(player);
   checkCollectionLog(player, league);
 }
 
 /** An area unlocked: what is worn and logged is checked again for the tasks its lock refused (Complete). */
-function areaUnlocked({ player, league }) {
-  if (!player || !Common.catalog(league)) return;
-  checkWorn(player);
-  checkCollectionLog(player, league);
+function areaUnlocked(event) {
+  if (event.player) login(event);
 }
 
 module.exports = function attach(api) {

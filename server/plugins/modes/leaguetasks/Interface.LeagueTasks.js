@@ -113,8 +113,8 @@ function modalOpening({ player }) {
   if (player) close({ player });
 }
 
-function login({ player, league }) {
-  if (Common.catalog(league)) sendFilters(player);
+function login(event) {
+  if (Common.catalog(Common.effectiveType(event))) sendFilters(event.player);
 }
 
 module.exports = function attach(api) {

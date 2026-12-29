@@ -10,6 +10,8 @@ const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/Plug
 const { NOCLIP_ATTRIBUTE } = require("../../src/main/typescript/elvarg/game/model/movement/Noclip");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const AccountActions = require("../accounts/setup/Actions.AccountSetup");
+const SpawnSearch = require("./SpawnSearch.AdminCommands");
+const ClanWarPreview = require("./ClanWarPreview.AdminCommands");
 const { MagicSpellbook } = require("../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 const { WeaponInterfaceManager } = require("../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaceManager");
 const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
@@ -500,12 +502,23 @@ function spawnSearchPick(player, input) {
   // (the input handler clears the action unless it was replaced during the call).
   const armed = player.getEnteredSyntaxAction();
   if (armed) armSpawnSearch(player, armed.search, armed.searchToken);
-  if (op === SPAWN_OP_X) {
-    player.setEnteredAmountAction({ execute: (amount) => spawnEnteredAmount(spawn, amount, id) });
-    player.getPacketSender().sendEnterAmountPrompt("Enter the amount to spawn.");
+  applySpawnSearchPick(player, spawn, id, op);
+}
+
+function applySpawnSearchPick(player, spawn, id, op) {
+  if (op !== SPAWN_OP_X) {
+    spawn(id, SPAWN_OP_AMOUNTS[op - 1] ?? 1);
     return;
   }
-  spawn(id, SPAWN_OP_AMOUNTS[op - 1] ?? 1);
+  player.setEnteredAmountAction({ execute: (amount) => spawnEnteredAmount(spawn, amount, id) });
+  player.getPacketSender().sendEnterAmountPrompt("Enter the amount to spawn.");
+}
+
+function nativeSpawnSearchPick(player, kind, id, op, isOpen) {
+  const spawn = kind === "npc" ? spawnSearchedNpc : spawnSearchedItem;
+  applySpawnSearchPick(player, (id, amount) => {
+    if (isOpen()) spawn(player, id, amount);
+  }, id, op);
 }
 
 function spawnEnteredAmount(spawn, amount, id) {
@@ -531,12 +544,20 @@ function spawnSearchedNpc(player, id, amount) {
   spawnNpcs(player, id, amount);
 }
 
-function itemSearchCommand({ player }) {
+function itemSearchCommand({ player, parts = [] }) {
+  if (SpawnSearch.isNative(player)) {
+    SpawnSearch.open(player, "item", parts.slice(1).join(" "));
+    return true;
+  }
   openSpawnSearch(player, ITEM_SEARCH_TITLE, (id, amount) => spawnSearchedItem(player, id, amount));
   return true;
 }
 
-function npcSearchCommand({ player }) {
+function npcSearchCommand({ player, parts = [] }) {
+  if (SpawnSearch.isNative(player)) {
+    SpawnSearch.open(player, "npc", parts.slice(1).join(" "));
+    return true;
+  }
   openSpawnSearch(player, NPC_SEARCH_TITLE, (id, amount) => spawnSearchedNpc(player, id, amount));
   return true;
 }
@@ -1475,6 +1496,7 @@ module.exports = {
       return true;
     }, PlayerRights.OWNER, "Transform into NPC");
 
+    SpawnSearch.attach(api, nativeSpawnSearchPick);
     api.registerCommand("items", itemSearchCommand, PlayerRights.ADMINISTRATOR, "Open item spawner");
     api.registerCommand("npcs", npcSearchCommand, PlayerRights.OWNER, "Search and spawn NPCs");
     api.registerCommand("sethp", setNpcHpCommand, PlayerRights.OWNER, "Set an NPC's hitpoints (hitpoints [npc index or name])");
@@ -1852,14 +1874,14 @@ module.exports = {
       return true;
     }, PlayerRights.ADMINISTRATOR, "Save all players");
 
+    api.registerCustomInterface(ClanWarPreview.layout());
     api.registerCommand("cwar", ({ player, parts }) => {
       const x = parseIntArg(parts[1]);
       const y = parseIntArg(parts[2]);
       if (x === null || y === null) {
         return true;
       }
-      player.getPacketSender().sendInterface(11169);
-      player.getPacketSender().sendInterfaceComponentMoval(x, y, 11332);
+      ClanWarPreview.open(player, x, y);
       player.sendMessage(`Sending RedX to X=${x}, Y=${y}`);
       return true;
     }, PlayerRights.DEVELOPER, "Move clan-war interface");

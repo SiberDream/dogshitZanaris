@@ -15,6 +15,7 @@
  */
 const variants = require("../../../data/definitions/npc-encounter-variants.json");
 const League = require("../league/Common.LeagueMode");
+const Leagues = require("./Leagues.EchoBosses");
 
 const RAGING_ECHOES = 5;
 const RAGING_ECHOES_EQUIPMENT = require("../data/league-5-echo-equipment.json").bosses;
@@ -95,7 +96,9 @@ function complete(event, random = Math.random) {
   const state = stateOf(event.player);
   if (!state) return { success: false };
   const killCount = Math.min(MAX_COUNT, (state.kills[event.boss] ?? 0) + 1);
-  const drops = rollUniques(event.boss, killCount, state.received, random, League.leagueOf(event.player));
+  const source = Leagues.sourceIn(League.leagueTypeOf(event.player), event.boss);
+  if (source === null) return { success: false };
+  const drops = rollUniques(event.boss, killCount, state.received, random, source);
   const received = { ...state.received };
   for (const drop of drops) received[drop.key] = true;
   event.player.setAttribute(LOOT_ATTRIBUTE, { version: 1, kills: { ...state.kills, [event.boss]: killCount }, received });

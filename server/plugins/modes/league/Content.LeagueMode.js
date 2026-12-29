@@ -19,6 +19,7 @@
  * on the league, never on the player, except `lockedAreas`: the character's own, empty on that API.
  */
 const Common = require("./Common.LeagueMode");
+const LEAGUE_NAME_PARAM = 858;
 
 /** The first virtual struct / enum id of a league's own rows; units add their own offsets. */
 function virtualIdBase(type) {
@@ -26,8 +27,13 @@ function virtualIdBase(type) {
 }
 
 function rows(player, type) {
-  const query = { player, league: type, base: virtualIdBase(type), structs: [], enums: [], dbRows: [], lockedAreas: [] };
+  const rules = Common.rulesType(type);
+  const query = { player, league: rules, leagueType: type, base: virtualIdBase(rules), structs: [], enums: [], dbRows: [], lockedAreas: [] };
   Common.api.emitCustomEvent("league:content-rows", query);
+  if (type !== rules) {
+    const { name, struct } = Common.league(type);
+    query.structs.push({ structId: struct, params: { [LEAGUE_NAME_PARAM]: name } });
+  }
   return query;
 }
 
@@ -57,16 +63,16 @@ function send(player, type) {
 
 /** GET /api/league-content: the world's league and its payload, as a league login sends it. */
 function worldContent() {
-  const type = Common.worldLeague();
+  const type = Common.worldLeagueType();
   return { league: type, datasets: type === null ? [] : datasets(null, type) };
 }
 
-function login({ player, league }) {
-  send(player, league);
+function login({ player, league, leagueType = league }) {
+  send(player, leagueType);
 }
 
 function refresh(request) {
-  const type = request?.player ? Common.leagueOf(request.player) : null;
+  const type = request?.player ? Common.leagueTypeOf(request.player) : null;
   if (type !== null) send(request.player, type);
 }
 

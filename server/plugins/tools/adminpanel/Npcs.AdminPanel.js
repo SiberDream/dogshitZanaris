@@ -1,5 +1,5 @@
 const catalogues = new WeakMap();
-function search(core, query) {
+function search(core, query, limit = 50) {
   const wanted = query.trim().toLowerCase();
   if (wanted.length < 2 && !/^\d+$/.test(wanted)) return [];
   let catalogue = catalogues.get(core);
@@ -20,6 +20,6 @@ function search(core, query) {
     catalogue = { at: Date.now(), rows }; catalogues.set(core, catalogue);
   }
   return catalogue.rows.filter(row => row.name.toLowerCase().includes(wanted) || String(row.id) === wanted)
-    .sort((a, b) => Number(b.name.toLowerCase() === wanted) - Number(a.name.toLowerCase() === wanted) || a.name.localeCompare(b.name) || a.id - b.id).slice(0, 50);
+    .sort((a, b) => Number(b.name.toLowerCase() === wanted) - Number(a.name.toLowerCase() === wanted) || a.name.localeCompare(b.name) || a.id - b.id).slice(0, limit);
 }
 module.exports = { search };

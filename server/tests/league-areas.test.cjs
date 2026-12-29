@@ -361,17 +361,19 @@ test("login leaves leagues without area rules untouched, including saved area st
   }
 });
 
-test("both supported area leagues initialize defaults and restore saved unlocks through the real save API", () => {
+test("Reloaded, Raging Echoes and League X restore saved unlocks through the real save API", () => {
   const previousLeague = worldLeague;
   try {
-    for (const type of [4, 5]) {
+    for (const type of [4, 5, 9]) {
       worldLeague = type;
-      const player = character(`area-mode-${type}`);
+      const profile = type === 9 ? "league-x" : "league";
+      const player = character(`area-mode-${type}`, profile);
       // Raging Echoes' Karamja comes from the tutorial's pick, not the defaults.
       assert.deepEqual(player.getAttribute("league:areas"), type === 5 ? [MISTHALIN] : [MISTHALIN, KARAMJA]);
       player.setAttribute("league:areas", [MISTHALIN, KARAMJA, MORYTANIA]);
       player.setLocation(at(3495, 3491));
-      const restored = character(`area-mode-${type}`, "league", { restore: PlayerSave.fromPlayer(player) });
+      const restored = character(`area-mode-${type}`, profile, { restore: PlayerSave.fromPlayer(player) });
+      assert.equal(restored.getAttribute("league:type"), type);
       assert.deepEqual(restored.getAttribute("league:areas"), [MISTHALIN, KARAMJA, MORYTANIA]);
       assert.ok(restored.getLocation().equals(at(3495, 3491)), "an unlocked region stays open after reload");
       assert.deepEqual(SELECTION.map((id) => restored.sent.varbits.get(id)), [1, 2, MORYTANIA, 0, 0, 0]);
@@ -379,6 +381,57 @@ test("both supported area leagues initialize defaults and restore saved unlocks 
       hooks.onCanTeleport(teleport);
       assert.equal(teleport.allow, false, "locked areas remain enforced");
     }
+  } finally {
+    worldLeague = previousLeague;
+  }
+});
+
+test("League X adds Varlamore as a regular pick and keeps Reloaded's thresholds and relics", () => {
+  const previousLeague = worldLeague;
+  worldLeague = 9;
+  try {
+    const player = character("league-x", "league-x");
+    const profile = query("league:profile", { player });
+    assert.equal(profile.leagueType, 9);
+    assert.equal(profile.league, 4);
+    assert.equal(player.sent.varbits.get(10032), 4);
+    assert.deepEqual(thresholds(player), [0, 0, 60, 140, 300]);
+    assert.equal(areaAt(3208, 3220), MISTHALIN);
+    const gain = { player, multiplier: 1 };
+    hooks.onCanGainExperience(gain);
+    assert.equal(gain.multiplier, 5);
+
+    const relics = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
+    assert.equal(relics.unlock(player, 0, 1, { bankOpen: true }), true);
+    assert.deepEqual(query("league:relics", { player }).chosen, { 0: 1 });
+
+    const varlamore = 21;
+    const regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+    const areas = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+    const unlock = require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks");
+    const { x, y } = areas.area(varlamore).teleport;
+    assert.deepEqual(player.getAttribute("league:areas"), [MISTHALIN, KARAMJA]);
+    assert.equal(regions.isOpen(9, player, x, y), false);
+    assert.equal(regions.isOpen(9, player, 1503, 5602), false, "the lair is part of the same pick");
+    completeTasks(player, 59);
+    assert.equal(unlock.unlock(player, varlamore), false);
+    completeTasks(player, 1);
+    openAreas(player);
+    viewArea(player, varlamore);
+    hooks[`button:${uid(AREAS, 62)}`]({ player });
+    assert.deepEqual(player.getAttribute("league:areas"), [MISTHALIN, KARAMJA, varlamore]);
+    assert.equal(regions.isOpen(9, player, x, y), true);
+    assert.equal(regions.isOpen(9, player, 1503, 5602), true);
+    assert.equal(player.getAttribute("league:varlamore-visited"), 1);
+    assert.equal(areas.league(4).areas.includes(varlamore), false);
+    assert.deepEqual(areas.league(6).defaults, [varlamore]);
+    for (let tick = 0; tick < 14; tick++) core.TaskManager.process();
+    assert.deepEqual(emitted.filter(([name, event]) => name === "league:complete-quests" && event.player === player).at(-1)[1].quests,
+      ["Twilight's Promise", "Children of the Sun"]);
+    const structs = player.sent.content.at(-1).find((dataset) => dataset.key === "structOverrides").rows;
+    const league = structs.find((row) => row.structId === 4699);
+    assert.equal(league.params[858], "League X");
+    assert.equal(league.params[870], 204000, "the client still uses Reloaded's relic tiers");
   } finally {
     worldLeague = previousLeague;
   }
@@ -1941,7 +1994,7 @@ test("Trailblazer Reloaded's Desert and Fremennik expand Secrets of the North's 
   assert.ok(quests["4"].includes("Black Knights' Fortress"), "Kandarin");
 });
 
-test("Waystones spawn only in Demonic Pacts and their second Channel option views that area", (t) => {
+test("Demonic Pacts waystones keep their area options and League X adds only the Fortis waystone", (t) => {
   const startup = hooks.onServerStartup;
   const placed = [];
   t.mock.method(core.RegionManager, "loadMapFiles", () => {});
@@ -1983,6 +2036,23 @@ test("Waystones spawn only in Demonic Pacts and their second Channel option view
     assert.equal(options[`Channel (${name})`]({ player, object: stone(area) }), true, name);
     assert.equal(player.sent.varbits.get(LAST_VIEWED), viewed, name);
   }
+
+  placed.length = 0;
+  worldLeague = 9;
+  startup({});
+  const waystoneIds = Object.keys(tiles).map((area) => core.CacheDefinitions.getLocId(`league_6_yama_waystone_${area}`));
+  assert.deepEqual(placed.filter((loc) => waystoneIds.includes(loc.getId())).map((loc) => loc.getId()), [id]);
+  const leagueX = character("league-x-waystone", "league-x");
+  const fortis = stone("varlamore");
+  assert.equal(options.Channel({ player: leagueX, object: fortis }), false, "requires the Varlamore pick");
+  leagueX.setAttribute("league:areas", [MISTHALIN, KARAMJA, VARLAMORE]);
+  let destination;
+  t.mock.method(core.TeleportHandler, "confirm", (_player, tile) => { destination = tile; });
+  assert.equal(options.Channel({ player: leagueX, object: fortis }), true);
+  assert.equal(areaAt(destination.getX(), destination.getY(), { player: leagueX }), VARLAMORE, "the lair belongs to the pick");
+  assert.ok(Math.abs(destination.getX() - 1503) <= 2 && Math.abs(destination.getY() - 5602) <= 2);
+  assert.equal(options["Channel (Varlamore)"]({ player: leagueX, object: fortis }), true);
+  assert.equal(leagueX.sent.varbits.get(LAST_VIEWED), VARLAMORE);
 });
 
 test("the area teleport never lands on a blocked tile: not in a Waystone, not on the map's own walls", (t) => {

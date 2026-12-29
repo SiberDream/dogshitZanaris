@@ -21,8 +21,11 @@ class FilePatch(val archive: Int, val group: Int, val file: Int, val change: (By
     }
 }
 
-/** A one-file group the cache doesn't have, served as [archive]:[group] with [data] as its file 0. */
-class NewGroup(val archive: Int, val group: Int, val name: String, val data: ByteArray)
+/** A group the cache doesn't have, with its files packed in ascending id order. */
+class NewGroup(val archive: Int, val group: Int, val name: String, val data: ByteArray, val files: IntArray = intArrayOf(0)) {
+    constructor(archive: Int, group: Int, name: String, files: Map<Int, ByteArray>) :
+        this(archive, group, name, GroupFiles.join(files.toSortedMap().values.toList()), files.keys.sorted().toIntArray())
+}
 
 /**
  * The cache as JS5 serves it to the official client: the one tsps runs on, with [patches]
@@ -59,7 +62,7 @@ class ClientCache(
                 val crc = crc(container)
                 patched[key(archive, addition.group)] = container
                 // Any version will do; the CRC tells the client whether its copy is current.
-                index = ReferenceTable.withNewGroup(index, addition.group, ReferenceTable.djb2(addition.name), crc, crc, container.size, addition.data.size)
+                index = ReferenceTable.withNewGroup(index, addition.group, ReferenceTable.djb2(addition.name), crc, crc, container.size, addition.data.size, addition.files)
             }
             patched[key(DiskStore.MASTER_ARCHIVE, archive)] = Container.compress(index)
         }

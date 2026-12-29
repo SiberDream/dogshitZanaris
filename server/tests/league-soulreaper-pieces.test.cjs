@@ -49,9 +49,9 @@ test("a league boss's Soulreaper piece is one the character lacks; a main charac
   let leagueType = 6;
   t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? leagueType : getConfig(key, fallback));
   const [head, eye, staff, lure] = ["soulreaper_axe_head", "soulreaper_axe_eye", "soulreaper_axe_staff", "soulreaper_axe_lure"].map((name) => core.CacheDefinitions.getObjId(name));
-  const roll = (player) => {
-    const drops = [{ itemId: head, amount: 1 }];
-    PM.emitCustomEvent("npc-drops:roll", { player, drops });
+  const roll = (player, itemId = head, npcId) => {
+    const drops = [{ itemId, amount: 1 }];
+    PM.emitCustomEvent("npc-drops:roll", { player, npcId, drops });
     return drops[0].itemId;
   };
   for (const type of [6, 5]) {
@@ -62,6 +62,21 @@ test("a league boss's Soulreaper piece is one the character lacks; a main charac
     player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(staff, 1));
     assert.equal(roll(player), lure, `league ${type}`);
   }
+  leagueType = 9;
+  const leagueX = character(t, "league-x");
+  leagueX.getInventory().add(new core.Item(head, 1));
+  leagueX.getBank(1).add(new core.Item(eye, 1));
+  leagueX.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(staff, 1));
+  for (const [source, piece] of [["vardorvis", head], ["duke_sucellus", eye], ["the_whisperer", staff], ["the_leviathan", lure]]) {
+    assert.equal(roll(leagueX, piece, core.CacheDefinitions.getNpcId(source)), lure, source);
+  }
+  leagueX.getInventory().add(new core.Item(lure, 1));
+  t.mock.method(Math, "random", () => 0);
+  assert.equal(roll(leagueX, lure), head, "a complete set allows another piece");
+  leagueType = 4;
+  const reloaded = character(t, "league");
+  reloaded.getInventory().add(new core.Item(head, 1));
+  assert.equal(roll(reloaded), head);
   const main = character(t, "main");
   main.getInventory().add(new core.Item(head, 1));
   assert.equal(roll(main), head);

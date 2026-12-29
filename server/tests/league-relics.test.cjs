@@ -51,6 +51,9 @@ before(async () => {
     onInterfaceActionButton: (ids, handler) => {
       for (const id of [].concat(ids)) on(`button:${id}`)(handler);
     },
+    onItemAction: (name, actions) => {
+      for (const [option, handler] of Object.entries(actions)) on(`item:${name}:${option}`)(handler);
+    },
     onCustomEvent: (name, handler) => (custom[name] = (custom[name] ?? []).concat(handler)),
     emitCustomEvent: (name, payload) => {
       emitted.push([name, payload]);
@@ -100,6 +103,151 @@ function closeBank(player) {
   player.setStatus(PlayerStatus.NONE);
   player.setInterfaceId(-1);
 }
+
+test("League X can claim Fairy's Flight while standing by a bank", () => {
+  worldLeague = 9;
+  const league = character("x-fairy-bank", "league-x");
+  worldLeague = 4;
+  givePoints(league, 500);
+  hooks[`button:${uid(SIDE_PANEL, 44)}`]({ player: league });
+  hooks[`button:${uid(RELICS, 22)}`]({ player: league, slot: 3 });
+  const confirm = () => hooks[`button:${uid(RELICS, 51)}`]({ player: league });
+  confirm();
+  assert.equal(league.getAttribute("league:relics"), undefined);
+  assert.match(league.sent.messages.at(-1), /need to be in a bank/);
+
+  const near = (event) => { if (event.player === league) event.near = event.distance === 4; };
+  (custom["league:near-bank"] ??= []).push(near);
+  try {
+    confirm();
+    assert.deepEqual(league.getAttribute("league:relics"), { 1: 1 });
+    assert.ok(league.getInventory().contains(core.ItemIdentifiers.FAIRY_MUSHROOM));
+  } finally {
+    custom["league:near-bank"].pop();
+  }
+});
+
+test("League X offers two Tier 3 choices and reopens a retired Treasure Seeker pick on login", () => {
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
+  const id = Common.ids(4);
+  const create = (name, picks = {}, crystal = false) => {
+    const player = character(name, "league-x", { login: false });
+    player.setAttribute("league:type", 9);
+    player.setAttribute("league:relics", picks);
+    if (crystal) player.getBank(0).add(new core.Item(Common.data.effects.crystalOfMemories.tool, 1));
+    hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });
+    givePoints(player, 4000);
+    return player;
+  };
+  const slots = (player, tier) => dataset(player, "enumOverrides").find(row => row.enumId === id.relicsEnum(tier)).entries;
+  const open = (player) => hooks[`button:${uid(SIDE_PANEL, 44)}`]({ player });
+  const view = (player, slot) => hooks[`button:${uid(RELICS, 22)}`]({ player, slot });
+  const confirm = (player) => hooks[`button:${uid(RELICS, 51)}`]({ player });
+
+  const fresh = create("x-two-relics");
+  assert.deepEqual(slots(fresh, 1), [[1, id.relicStruct(1, 1)], [2, id.relicStruct(1, 2)]]);
+  assert.deepEqual(slots(fresh, 2), [[1, id.relicStruct(2, 1)], [2, id.relicStruct(2, 2)]]);
+  assert.equal(slots(fresh, 4)[0][1], id.relicStruct(4, 1), "Tier 5 still offers Treasure Seeker");
+  assert.equal(Unlock.unlock(fresh, 2, 3), false, "a direct claim cannot bypass the retirement");
+  open(fresh);
+  view(fresh, 6);
+  confirm(fresh);
+  assert.deepEqual(Common.chosen(fresh), { 2: 2 }, "Fire Sale retains its saved slot");
+  assert.ok(fresh.getInventory().contains(Common.data.effects.crystalOfMemories.tool), "Tier 3 grants the crystal");
+  open(fresh);
+  view(fresh, 10);
+  confirm(fresh);
+  assert.deepEqual(Common.chosen(fresh), { 2: 2, 4: 1 }, "the shorter Tier 3 still routes the later clicks correctly");
+
+  const banker = create("x-bankers-note");
+  openBank(banker);
+  open(banker);
+  view(banker, 5);
+  confirm(banker);
+  assert.deepEqual(Common.chosen(banker), { 2: 1 });
+  assert.ok(banker.getInventory().contains(core.ItemIdentifiers.BANKERS_NOTE));
+
+  const saved = { 2: 3, 3: 2, 4: 2 };
+  const legacy = create("x-legacy-relic", saved, true);
+  const crystal = Common.data.effects.crystalOfMemories.tool;
+  assert.deepEqual(saved, { 2: 3, 3: 2, 4: 2 }, "the replacement save does not mutate the old picks object");
+  assert.deepEqual(Common.chosen(legacy), { 3: 2, 4: 2 });
+  assert.equal(legacy.sent.varbits.get(Common.data.selectionVarbits[2]), 0);
+  assert.equal(Common.effectActive(legacy, Common.data.effects.treasureSeeker), false);
+  assert.equal(legacy.getBank(0).getAmount(crystal), 1);
+  assert.deepEqual(slots(legacy, 2).map(([slot]) => slot), [1, 2]);
+  assert.ok(legacy.sent.messages.some(message => message.includes("Choose a new Tier 3 relic")));
+  const saves = () => emitted.filter(([name, event]) => name === "persistence:save" && event.player === legacy
+    && event.reason === "league-retired-relic-pick").length;
+  assert.equal(saves(), 1);
+  openBank(legacy);
+  open(legacy);
+  view(legacy, 5);
+  confirm(legacy);
+  assert.ok(legacy.getInventory().contains(core.ItemIdentifiers.BANKERS_NOTE));
+  assert.equal(legacy.getInventory().getAmount(crystal), 0, "repicking does not duplicate the banked crystal");
+  hooks.onPlayerLogin({ player: legacy, isNewAccount: false, profile: "league-x" });
+  assert.deepEqual(Common.chosen(legacy), { 2: 1, 3: 2, 4: 2 }, "the replacement survives another login");
+  assert.equal(saves(), 1);
+
+  const tierFive = create("x-legacy-with-tier-five", { 2: 3, 4: 1 });
+  assert.deepEqual(Common.chosen(tierFive), { 4: 1 });
+  assert.equal(Common.effectActive(tierFive, Common.data.effects.treasureSeeker), true, "Tier 5 still enables the effects");
+  const stock = character("trl-three-relics");
+  stock.setAttribute("league:relics", { 2: 3 });
+  hooks.onPlayerLogin({ player: stock, isNewAccount: false, profile: "league" });
+  assert.equal(slots(stock, 2).length, 3);
+  assert.deepEqual(Common.chosen(stock), { 2: 3 });
+  const world = query("league:content-rows", { league: 4, leagueType: 9, structs: [], enums: [], dbRows: [], lockedAreas: [] });
+  assert.equal(world.enums.find(row => row.enumId === id.relicsEnum(1)).entries.length, 2, "RuneLite receives two Tier 2 choices");
+  assert.equal(world.enums.find(row => row.enumId === id.relicsEnum(2)).entries.length, 2, "the world cache serves the same two choices to RuneLite");
+});
+
+test("League X retires Tier 2 Crystal of Memories, keeps the item and unlocks its use at Tier 3", () => {
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
+  const { tool, toolName } = Common.data.effects.crystalOfMemories;
+  const useCrystal = (player) => hooks[`item:${toolName}:Teleport-back`]({ player, handled: false });
+  for (const [slot, itemName] of [[1, "FAIRY_MUSHROOM"], [2, "GLOBETROTTER_PENDANT"]]) {
+    const player = character(`x-old-crystal-${slot}`, "league-x", { login: false });
+    player.setAttribute("league:type", 9);
+    player.setAttribute("league:relics", { 0: 1, 1: 3, 3: 2 });
+    player.getInventory().add(new core.Item(tool, 1));
+    hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });
+    assert.deepEqual(Common.chosen(player), { 0: 1, 3: 2 });
+    assert.equal(player.sent.varbits.get(Common.data.selectionVarbits[1]), 0);
+    assert.ok(player.sent.messages.some(message => message.includes("Choose a new Tier 2 relic")));
+    assert.equal(player.getInventory().getAmount(tool), 1);
+    useCrystal(player);
+    assert.match(player.sent.messages.at(-1), /Choose a Tier 3 relic/);
+
+    givePoints(player, 1200);
+    assert.equal(Unlock.unlock(player, 1, 3), false);
+    openBank(player);
+    hooks[`button:${uid(SIDE_PANEL, 44)}`]({ player });
+    hooks[`button:${uid(RELICS, 22)}`]({ player, slot: slot + 2 });
+    hooks[`button:${uid(RELICS, 51)}`]({ player });
+    assert.deepEqual(Common.chosen(player), { 0: 1, 1: slot, 3: 2 });
+    assert.ok(player.getInventory().contains(core.ItemIdentifiers[itemName]));
+
+    useCrystal(player);
+    assert.match(player.sent.messages.at(-1), /Choose a Tier 3 relic/);
+    assert.equal(Unlock.unlock(player, 2, 2), true, "Fire Sale grants the Tier 3 passive");
+    assert.equal(player.getInventory().getAmount(tool), 1, "the existing crystal is not duplicated");
+    useCrystal(player);
+    assert.equal(player.sent.messages.at(-1), Common.message("memoriesNothing"), "the crystal reaches its usual teleport checks");
+    hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });
+    assert.deepEqual(Common.chosen(player), { 0: 1, 1: slot, 2: 2, 3: 2 });
+  }
+
+  const stock = character("trl-crystal-unchanged");
+  stock.setAttribute("league:relics", { 1: 3 });
+  hooks.onPlayerLogin({ player: stock, isNewAccount: false, profile: "league" });
+  assert.deepEqual(Common.chosen(stock), { 1: 3 });
+  useCrystal(stock);
+  assert.equal(stock.sent.messages.at(-1), Common.message("memoriesNothing"));
+});
 
 function givePoints(player, points) {
   hooks["command:leaguetask"]({ player, parts: ["leaguetask", `task-${points}-${Math.random()}`, String(points)] });

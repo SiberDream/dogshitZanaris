@@ -1,7 +1,6 @@
 "use strict";
 
 const { randomUUID } = require("node:crypto");
-const League = require("../league/Common.LeagueMode");
 const Actors = require("./Actors.EchoBosses");
 const Leagues = require("./Leagues.EchoBosses");
 const ENCOUNTER_ATTRIBUTE = "echo-boss:encounter";
@@ -9,7 +8,7 @@ const sessions = new Map();
 let api;
 
 function eligible(player, boss) {
-  const orb = Leagues.orbIn(League.leagueOf(player), boss);
+  const orb = Leagues.orbFor(api, player, boss);
   return !!orb && player.isRegistered?.() !== false &&
     player.getHitpoints() > 0 && player.getInventory().contains(api.core.ItemIdentifiers[orb.item]);
 }
@@ -64,7 +63,7 @@ function completed(event) {
   const session = matching(event);
   // Hunllef's temporary kit replaces the inventory containing the orb. Possession was
   // checked before escrow; completion must not require it to exist in the supplied kit.
-  if (!session || session.state !== "active" || !Leagues.orbIn(League.leagueOf(event.player), session.boss) ||
+  if (!session || session.state !== "active" || !Leagues.orbFor(api, event.player, session.boss) ||
       event.player.isRegistered?.() === false || event.player.getHitpoints() <= 0 ||
       !Array.isArray(event.npcs) || !event.npcs.length ||
       event.npcs.some(npc => !session.actors.has(npc))) return;

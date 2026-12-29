@@ -435,7 +435,7 @@ test("a league character's boss door keeps the kill count (Wiki, Leagues II Fixe
   }, { get: (target, key) => target[key] ?? (() => {}) }));
   const { payEntry } = require("../plugins/bosses/godwars/Chambers.GodWars");
   const faction = Common.factionByKey("bandos");
-  for (const [profile, left] of [["league", 40], ["main", 0]]) {
+  for (const [profile, left] of [["league", 40], ["league-x", 40], ["main", 0]]) {
     const player = fakePlayer();
     player.getProfile = () => profile;
     player.getInventory = () => ({ contains: () => false });
@@ -443,6 +443,6 @@ test("a league character's boss door keeps the kill count (Wiki, Leagues II Fixe
     Common.setEssence(player, faction, 40);
     assert.equal(payEntry(player, faction), true);
     assert.equal(Common.getEssence(player, faction), left, profile);
-    assert.equal(Common.keepsEssence(player), profile === "league", "the rope asks the same");
+    assert.equal(Common.keepsEssence(player), profile !== "main", "the rope asks the same");
   }
 });

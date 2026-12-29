@@ -55,16 +55,20 @@ function structRows(type) {
   return rows;
 }
 
-function enumRows(type) {
+function enumRows(type, season = type) {
   const id = Common.ids(type);
   const tiers = Common.catalog(type).tiers;
+  const retired = Common.retiredRelics(season);
   const rows = [{
     enumId: id.tiersEnum, valueType: "J", defaultValue: -1,
     entries: tiers.map((_tier, tierIndex) => [tierIndex, id.tierStruct(tierIndex)]),
   }];
   tiers.forEach((tier, tierIndex) => rows.push({
     enumId: id.relicsEnum(tierIndex), valueType: "J", defaultValue: -1,
-    entries: tier.relics.map((_relic, slotIndex) => [slotIndex + 1, id.relicStruct(tierIndex, slotIndex + 1)]),
+    entries: tier.relics.flatMap((relic, slotIndex) => {
+      const slot = slotIndex + 1;
+      return retired.includes(relic.key) ? [] : [[slot, id.relicStruct(tierIndex, slot)]];
+    }),
   }));
   return rows;
 }
@@ -81,7 +85,7 @@ function content(query) {
   const type = query?.league;
   if (!Common.catalog(type) || Common.catalog(type).fromCache) return;
   query.structs.push(...structRows(type));
-  query.enums.push(...enumRows(type));
+  query.enums.push(...enumRows(type, query.leagueType ?? type));
 }
 
 module.exports = function attach(api) {

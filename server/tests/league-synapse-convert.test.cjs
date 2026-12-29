@@ -44,7 +44,7 @@ function character(t, profile) {
 }
 after(() => PM.emitServerShutdown({}));
 
-test("a Raging Echoes character's Inspect on a synapse converts it; others' does not", (t) => {
+test("Raging Echoes and League X can use Inspect for instant synapse conversion", (t) => {
   const getConfig = PM.getPluginConfig.bind(PM);
   let leagueType = 5;
   t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? leagueType : getConfig(key, fallback));
@@ -55,6 +55,10 @@ test("a Raging Echoes character's Inspect on a synapse converts it; others' does
   };
   assert.equal(instant("league"), true);
   assert.equal(instant("main"), false);
+  leagueType = 9;
+  assert.equal(instant("league-x"), true);
+  leagueType = 4;
+  assert.equal(instant("league"), false);
   leagueType = 6;
   assert.equal(instant("league"), false);
 });
@@ -65,20 +69,23 @@ test("the synapse's Inspect shows the conversion menu only when content says ins
     { get: (target, name) => (name in target ? target[name] : () => {}) });
   const rewards = require("../plugins/quests/wgs/Rewards.WhileGuthixSleeps")({ api, stage: () => 0, held: () => false, give() {}, val: () => 0, play() {}, ATTRIBUTES: [] });
   const getConfig = PM.getPluginConfig.bind(PM);
-  let leagueType = 5;
+  const leagueType = 9;
   t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? leagueType : getConfig(key, fallback));
-  const player = character(t, "league");
-  player.getInventory().add(new core.Item(29580, 1));
-  const synapse = player.getInventory().getItems().find((each) => each?.getId() === 29580);
-  rewards.inspect({ player, item: synapse });
-  assert.equal(picks.length, 1, "a menu");
-  picks[0][1]();
-  assert.notEqual(synapse.getId(), 29580);
+  const player = character(t, "league-x");
+  const { TORMENTED_SYNAPSE, SCORCHING_BOW, PURGING_STAFF, EMBERLIGHT } = core.ItemIdentifiers;
+  for (const [index, id] of [SCORCHING_BOW, PURGING_STAFF, EMBERLIGHT].entries()) {
+    player.getInventory().add(new core.Item(TORMENTED_SYNAPSE, 1));
+    const synapse = player.getInventory().getItems().find((each) => each?.getId() === TORMENTED_SYNAPSE);
+    rewards.inspect({ player, item: synapse });
+    assert.deepEqual(picks.at(-1).filter((_, i) => i % 2 === 0), ["scorching bow", "purging staff", "Emberlight"]);
+    picks.at(-1)[index * 2 + 1]();
+    assert.equal(synapse.getId(), id);
+  }
   const main = character(t, "main");
   main.getInventory().add(new core.Item(29580, 1));
   const other = main.getInventory().getItems().find((each) => each?.getId() === 29580);
   main.getDialogueManager = () => ({ startDialogues() {} });
   rewards.inspect({ player: main, item: other });
-  assert.equal(picks.length, 1, "no menu for a main character");
+  assert.equal(picks.length, 3, "no menu for a main character");
   assert.equal(other.getId(), 29580);
 });
