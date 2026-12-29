@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/prayer-ruinous-powers.test.cjs
-// Ruinous Powers (Wiki): the second prayer book of Trailblazer Reloaded's relic. Ids 30-53 in the
-// order the client draws them (children 9-32), lit as bits of varbit 14827.
+// Ruinous Powers: the second prayer book of Trailblazer Reloaded's relic.
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
+const path = require("node:path");
+const { before, test } = require("node:test");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -11,6 +11,10 @@ const { PrayerHandler, PrayerData } = require("../dist/game/content/PrayerHandle
 const { CombatType } = require("../dist/game/content/combat/CombatType");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Skill } = require("../dist/game/model/Skill");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+
+before(() => CachePipeline.initialize(path.resolve(__dirname, "..")));
 
 function nativePlayer(t, prayer = 99) {
   const player = new Player(null);
@@ -23,14 +27,28 @@ function nativePlayer(t, prayer = 99) {
   return { player, varbits, mask: () => varbits.filter(([id]) => id === 14827).at(-1)?.[1] };
 }
 
-test("book open: children 9-32 are prayers 30-53; closed: the standard map", (t) => {
-  const { player } = nativePlayer(t);
+test("each Ruinous icon toggles the prayer and glow bit assigned by the cache", (t) => {
+  const { player, mask } = nativePlayer(t);
   assert.equal(PrayerHandler.prayerIdForChild(9, player), 0);
   PrayerHandler.setRuinousBook(player, true);
-  assert.equal(PrayerHandler.prayerIdForChild(9, player), PrayerHandler.REJUVENATION);
-  assert.equal(PrayerHandler.prayerIdForChild(32, player), PrayerHandler.INTENSIFY);
+  const icons = CacheDefinitions.getEnumValues(4959);
+  assert.equal(icons.size, 24);
+  for (const itemId of icons.values()) {
+    const params = CacheDefinitions.getItem(itemId).params;
+    const child = params.get(1751) & 0xffff;
+    const id = PrayerHandler.prayerIdForChild(child, player);
+    const name = params.get(1752);
+    assert.equal(PrayerData.prayerData.get(id)?.getPrayerName(), name);
+    assert.equal(PrayerHandler.childForPrayer(id, player), child, name);
+    assert.equal(PrayerHandler.togglePrayer(player, child), true, name);
+    assert.equal(PrayerHandler.isActivated(player, id), true, name);
+    assert.equal(mask(), 1 << params.get(630), name);
+    assert.equal(PrayerHandler.togglePrayer(player, child), true, name);
+    assert.equal(mask(), 0, name);
+  }
   assert.equal(PrayerHandler.prayerIdForChild(33, player), null);
-  assert.equal(PrayerData.prayerData.get(PrayerHandler.INTENSIFY).getPrayerName(), "Intensify");
+  PrayerHandler.setRuinousBook(player, false);
+  assert.equal(PrayerHandler.prayerIdForChild(9, player), PrayerHandler.THICK_SKIN);
 });
 
 test("swapping books sends the book varbit and switches every prayer off", (t) => {

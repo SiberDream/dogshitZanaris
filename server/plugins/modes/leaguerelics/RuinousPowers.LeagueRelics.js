@@ -21,6 +21,11 @@ const Common = require("./Common.LeagueRelics");
 
 // Trailblazer Reloaded's +40% (Wiki, Changes 21 January 2026: Deadman: Annihilation made it 50%).
 const INTENSIFY_PERCENT = 140;
+const PRAYER_TAB = 541;
+const PRAYER_TAB_MOUNT = (161 << 16) | 81;
+const PRAYER_TAB_INIT = 458;
+// Interface 541:0's onLoad arguments, with its event widget id resolved to 541:0.
+const PRAYER_TAB_INIT_ARGS = [0, 7, 3, 8, 2, 4, 42, 6, 39].map(child => (PRAYER_TAB << 16) | child);
 let effect;
 let PrayerHandler;
 let api;
@@ -35,6 +40,13 @@ function swap({ player }) {
   if (!active(player)) return;
   const open = !PrayerHandler.ruinousBookOpen(player);
   PrayerHandler.setRuinousBook(player, open);
+  const sender = player.getPacketSender();
+  const mount = sender.getSubInterfaceAt(PRAYER_TAB_MOUNT);
+  // The gameframe's initial mount is implicit. If another interface is in that slot,
+  // the prayer tab will read the new book when it is next mounted.
+  if (!sender.isSubInterfaceClosed(PRAYER_TAB_MOUNT) && (!mount || mount.groupId === PRAYER_TAB)) {
+    sender.sendInterfaceScript(PRAYER_TAB_INIT, PRAYER_TAB_INIT_ARGS);
+  }
   player.sendMessage(open ? "You switch to the Ruinous Powers prayer book." : "You switch to the standard prayer book.");
 }
 

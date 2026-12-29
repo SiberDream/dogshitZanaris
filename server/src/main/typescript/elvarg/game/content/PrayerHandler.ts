@@ -32,13 +32,13 @@ export class PrayerHandler {
     /** When Metabolise was switched on (epoch ms): its food bonus waits 15 seconds (ours: wall-clock, not 25 ticks). */
     public static readonly METABOLISE_SINCE_ATTRIBUTE = "prayer:metabolise-since";
     public static readonly RUINOUS_FIRST = 30;
-    public static readonly RUINOUS_COUNT = 24;
+    private static readonly RUINOUS_FIRST_CHILD = 9;
 
     public static ruinousBookOpen(player: Player): boolean {
         return player.getAttribute(this.RUINOUS_BOOK_ATTRIBUTE) === true;
     }
 
-    /** Swaps prayer books (the Ruinous powers book's Swap): every prayer goes off, the client redraws the tab. */
+    /** Switches books and clears active prayers before sending the new book state. */
     public static setRuinousBook(player: Player, open: boolean): void {
         this.deactivatePrayers(player, false);
         player.setAttribute(this.RUINOUS_BOOK_ATTRIBUTE, open);
@@ -69,8 +69,7 @@ export class PrayerHandler {
 
     public static prayerIdForChild(childId: number, player?: Player): number | null {
         if (player && this.ruinousBookOpen(player)) {
-            const slot = childId - 9;
-            return slot >= 0 && slot < this.RUINOUS_COUNT ? this.RUINOUS_FIRST + slot : null;
+            return this.RUINOUS_PRAYERS_BY_SLOT[childId - this.RUINOUS_FIRST_CHILD] ?? null;
         }
         return this.PRAYER_BY_CHILD.get(childId) ?? null;
     }
@@ -82,8 +81,8 @@ export class PrayerHandler {
      */
     public static childForPrayer(prayerId: number, player?: Player): number | null {
         if (player && this.ruinousBookOpen(player)) {
-            const slot = prayerId - this.RUINOUS_FIRST;
-            return slot >= 0 && slot < this.RUINOUS_COUNT ? 9 + slot : null;
+            const slot = this.RUINOUS_PRAYERS_BY_SLOT.indexOf(prayerId);
+            return slot === -1 ? null : this.RUINOUS_FIRST_CHILD + slot;
         }
         const bookId = prayerId === this.ZEAL ? this.PIETY : prayerId;
         for (const [childId, id] of this.PRAYER_BY_CHILD) {
@@ -197,7 +196,7 @@ export class PrayerHandler {
     public static RIGOUR = 27
     public static AUGURY = 28;
     public static ZEAL = 29;
-    // Ruinous Powers, in the order the book draws them (child 9 + n).
+    // Stable server ids for Ruinous Powers.
     public static REJUVENATION = 30;
     public static ANCIENT_STRENGTH = 31;
     public static ANCIENT_SIGHT = 32;
@@ -222,6 +221,15 @@ export class PrayerHandler {
     public static GLACIES_VOW = 51;
     public static WRATH = 52;
     public static INTENSIFY = 53;
+    /** Widget children 9-32, from enum 4959's prayer objects and their component param (1751). */
+    private static readonly RUINOUS_PRAYERS_BY_SLOT: readonly number[] = [
+        this.ANCIENT_STRENGTH, this.ANCIENT_SIGHT, this.ANCIENT_WILL, this.TRINITAS,
+        this.DECIMATE, this.ANNIHILATE, this.VAPORISE, this.DAMPEN_MELEE,
+        this.DAMPEN_RANGED, this.DAMPEN_MAGIC, this.PURGE, this.REJUVENATION,
+        this.RUINOUS_GRACE, this.WRATH, this.METABOLISE, this.BERSERKER,
+        this.FUMUS_VOW, this.CRUORS_VOW, this.UMBRAS_VOW, this.GLACIES_VOW,
+        this.INTENSIFY, this.REBUKE, this.VINDICATION, this.RUINOUS_PROTECT_ITEM,
+    ];
     /** Wiki: the stat prayers replace one another; Dampen/Purge/Rebuke/Vindication/Wrath are the overheads. */
     public static RUINOUS_COMBAT: number[] = [31, 32, 33, 39, 45, 46, 47];
     public static RUINOUS_OVERHEADS: number[] = [36, 37, 38, 41, 43, 44, 52];

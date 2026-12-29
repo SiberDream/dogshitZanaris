@@ -1071,9 +1071,9 @@ recording of Trailblazer Reloaded exists; the options and lines are ours.
 ### Ruinous Powers (Trailblazer Reloaded)
 
 `leaguerelics/RuinousPowers.LeagueRelics.js`: the Ruinous powers book's **Change Prayerbook** swaps
-the prayer tab (varbit prayerbook 14826; every prayer goes off). The client draws the 24 prayers from
-the cache; they are prayer ids 30-53 in `PrayerData` in the order of the book's children 9-32, lit as
-bits of varbit 14827 (`PrayerHandler.sendRuinousMask`). Working: levels and drain effects (Wiki table).
+the prayer tab (varbit prayerbook 14826; every prayer goes off), then runs the tab's redraw script.
+The cache's enum 4959 assigns the 24 prayers to children 9–32. The server maps those children to
+its stable prayer IDs 30–53 and sends active icons as bits of varbit 14827 (`PrayerHandler.sendRuinousMask`).
 
 **The numbers are Trailblazer Reloaded's, not the Wiki table's.** On 21 January 2026 ("Holy Moleys and the
 Hooded Slayer Helm are Here!") the Ruinous Powers values were changed for Deadman: Annihilation, so the

@@ -23,6 +23,7 @@ before(async () => {
     core,
     persistAttribute() {},
     emitCustomEvent() {},
+    onItemAction: (item, actions) => (hooks[item] = actions),
     onCustomEvent: (name, handler) => (hooks[name] = handler),
   }, { get: (target, key) => (key in target ? target[key] : (handler) => (hooks[String(key)] = handler)) });
   require("../plugins/modes/leaguerelics/Common.LeagueRelics").init(api);
@@ -49,6 +50,31 @@ const npcWith = (levels) => ({
   }),
 });
 const hit = (damage) => ({ getTotalDamage: () => damage });
+
+test("Change Prayerbook redraws the mounted prayer tab after setting the book in either direction", (t) => {
+  const player = fighter(t);
+  const relics = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  t.mock.method(relics, "effectActive", () => true);
+  const calls = [];
+  let mount;
+  const sender = new Proxy({
+    getSubInterfaceAt: () => mount,
+    isSubInterfaceClosed: () => false,
+    sendVarbit: (id, value) => { if (id === PrayerHandler.PRAYERBOOK_VARBIT) calls.push(value); return sender; },
+    sendInterfaceScript: (id, args) => { calls.push([id, args]); return sender; },
+  }, { get: (obj, key) => obj[key] ?? (() => sender) });
+  player.getPacketSender.mock.mockImplementation(() => sender);
+
+  const swap = hooks["Ruinous powers"]["Change Prayerbook"];
+  const redraw = [458, [0, 7, 3, 8, 2, 4, 42, 6, 39].map(child => (541 << 16) | child)];
+  swap({ player });
+  swap({ player });
+  assert.deepEqual(calls, [1, redraw, 0, redraw]);
+
+  mount = { groupId: 77 }; // Quick-prayer setup is mounted instead.
+  swap({ player });
+  assert.deepEqual(calls, [1, redraw, 0, redraw, 1]);
+});
 
 test("Rejuvenation triples a Hitpoints regen; without it nothing changes", (t) => {
   const player = fighter(t);
