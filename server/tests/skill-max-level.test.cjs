@@ -1164,6 +1164,46 @@ test("every level-up message is player-facing text with no wiki markup left", ()
   assert.ok(Object.keys(messages.Runecrafting).length > 40, "Runecrafting reads Transcript:Runecraft");
 });
 
+test("repeated gains update the open skill notice and merge queued notices for other skills", () => {
+  const core = require("../dist/plugins/PluginManager").PluginManager.getCoreApi();
+  const hooks = registerFeedbackPlugin("interface/SkillLevelUp", core);
+  const player = levelledPlayer(core);
+  const gain = (skill, oldLevel, newLevel) => hooks.onPlayerLevelUp({ player, skill, oldLevel, newLevel });
+  const continuePopup = () => hooks.onInterfaceActionButton({ player });
+  const shownLevels = () => player.sent.filter(([type, , id]) => type === "sendString" && id === ((233 << 16) | 2))
+    .map(([, text]) => text);
+
+  gain(Skill.RANGED, 1, 2);
+  gain(Skill.DEFENCE, 1, 2);
+  gain(Skill.RANGED, 2, 3);
+  gain(Skill.DEFENCE, 2, 4);
+  gain(Skill.RANGED, 3, 5);
+  assert.deepEqual(shownLevels(), [
+    "Your Ranged level is now 2.", "Your Ranged level is now 3.", "Your Ranged level is now 5.",
+  ]);
+  assert.equal(continuePopup(), true);
+  assert.equal(shownLevels().at(-1), "Your Defence level is now 4.");
+  assert.equal(continuePopup(), true);
+  assert.equal(continuePopup(), false, "both skills were acknowledged with two clicks");
+});
+
+test("a merged notice keeps the unlock preference for each gain", () => {
+  const core = require("../dist/plugins/PluginManager").PluginManager.getCoreApi();
+  const hooks = registerFeedbackPlugin("interface/SkillLevelUp", core);
+  const player = levelledPlayer(core);
+  const sender = player.getPacketSender();
+  sender.sendVarbit(4371, 1);
+  sender.sendVarbit(CHATBOX_LIST, 1);
+  hooks.onPlayerLevelUp({ player, skill: Skill.RANGED, oldLevel: 4, newLevel: 5 });
+  sender.sendVarbit(4371, 0);
+  hooks.onPlayerLevelUp({ player, skill: Skill.RANGED, oldLevel: 5, newLevel: 10 });
+  assert.equal(hooks.onInterfaceActionButton({ player }), true);
+  const boxes = [...player.statements.at(-1).dialogues.values()].filter(dialogue => typeof dialogue.getText === "function");
+  assert.equal(boxes.length, 1);
+  assert.match(boxes[0].getText(), /oak bows/);
+  assert.equal(player.messages.filter(line => line.includes("black throwing weapons")).length, 1);
+});
+
 test("Show level & unlocks: continuing opens a box with them, and the skill resumes when it closes", () => {
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const core = PluginManager.getCoreApi();

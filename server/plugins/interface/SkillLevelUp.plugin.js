@@ -188,11 +188,11 @@ function unlockDialogue(index, items, text) {
  * (Ours: a lamp's several levels each get theirs, in order). Its text also goes to the chat as
  * a message-box line. False when those levels unlock nothing.
  */
-function showUnlockBox(player, state, skill, fromLevel, toLevel) {
+function showUnlockBox(player, state, { skill, unlockLevels }) {
   const { DialogueChainBuilder, EndDialogue } = pluginApi.core;
   const chain = new DialogueChainBuilder();
   const texts = [];
-  for (let level = fromLevel + 1; level <= toLevel; level++) {
+  for (const level of unlockLevels) {
     const lines = unlocksFor(player, skill, level - 1, level);
     if (lines.length === 0) continue;
     const text = lines.join("<br>");
@@ -237,13 +237,20 @@ function openPopup(player, layer, line1, line2) {
 
 function openSkillPopup(player, skill, oldLevel, newLevel, boxed) {
   let state = pending.get(player);
-  if (!state) {
-    state = { actions: new Map(), queue: [], location: player.getLocation().clone(), replacing: false };
-    pending.set(player, state);
-  } else {
-    state.queue.push({ skill, oldLevel, newLevel, boxed });
+  const current = state?.current;
+  const existing = current?.skill === skill ? current : state?.queue.find(entry => entry.skill === skill);
+  const notice = existing ?? { skill, level: newLevel, unlockLevels: new Set() };
+  notice.level = Math.max(notice.level, newLevel);
+  if (boxed) {
+    for (let level = oldLevel + 1; level <= newLevel; level++) notice.unlockLevels.add(level);
+  }
+  if (state) {
+    if (!existing) state.queue.push(notice);
+    else if (existing === current) player.getPacketSender().sendString(skillLevelLine(notice), TEXT2);
     return;
   }
+  state = { actions: new Map(), queue: [], location: player.getLocation().clone(), replacing: false };
+  pending.set(player, state);
   pluginApi.emitCustomEvent(POPUP_OPENED_EVENT, {
     player, skill,
     pause: (action, resume, cancel) => state.actions.set(action, { resume, cancel }),
@@ -254,17 +261,21 @@ function openSkillPopup(player, skill, oldLevel, newLevel, boxed) {
   if (!combat.getTarget() && !combat.getAttacker()) {
     player.performAnimation(pluginApi.core.Animation.DEFAULT_RESET_ANIMATION);
   }
-  showSkillPopup(player, skill, oldLevel, newLevel, boxed);
+  showSkillPopup(player, state, notice);
 }
 
-function showSkillPopup(player, skill, oldLevel, newLevel, boxed) {
-  const state = pending.get(player);
-  if (state) state.current = { skill, from: oldLevel, to: newLevel, boxed };
+function skillLevelLine({ skill, level }) {
+  const name = skill.getName();
+  return name === "Hitpoints" ? `Your Hitpoints are now ${level}.` : `Your ${name} level is now ${level}.`;
+}
+
+function showSkillPopup(player, state, notice) {
+  state.current = notice;
+  const { skill } = notice;
   const name = skill.getName();
   // As recorded: "an Agility level" (10), "an Attack level" (3); "Your Hitpoints are now N." (18).
   const article = /^[AEIOU]/i.test(name) ? "an" : "a";
-  const now = name === "Hitpoints" ? `Your Hitpoints are now ${newLevel}.` : `Your ${name} level is now ${newLevel}.`;
-  openPopup(player, SKILL_LAYERS[skill.getIndex()], `Congratulations, you just advanced ${article} ${name} level.`, now);
+  openPopup(player, SKILL_LAYERS[skill.getIndex()], `Congratulations, you just advanced ${article} ${name} level.`, skillLevelLine(notice));
 }
 
 function openCombatPopup(player, from) {
@@ -389,7 +400,7 @@ function continueLevelUp({ player }) {
   const state = pending.get(player);
   const current = state?.current;
   if (current) state.current = null;
-  if (current?.boxed && showUnlockBox(player, state, current.skill, current.from, current.to)) {
+  if (current?.unlockLevels.size && showUnlockBox(player, state, current)) {
     state.awaitingUnlockBox = true;
     return true;
   }
@@ -400,7 +411,7 @@ function continueLevelUp({ player }) {
 function showNext(player, state) {
   const next = state?.queue.shift();
   if (next) {
-    showSkillPopup(player, next.skill, next.oldLevel, next.newLevel, next.boxed);
+    showSkillPopup(player, state, next);
     return;
   }
   const combatFrom = player.getAttribute(COMBAT_POPUP_FROM_ATTRIBUTE);
@@ -430,8 +441,9 @@ function cancelPending({ player }) {
   player.setAttribute(COMBAT_POPUP_FROM_ATTRIBUTE, undefined);
   // With "Show level & unlocks" the unlock lines wait for the box; a level-up given up before
   // its box opens still puts them in the chat, for the open pop-up's skill and every queued one.
-  if (state.current?.boxed) announceUnlocks(player, state.current.skill, state.current.from, state.current.to);
-  for (const { skill, oldLevel, newLevel, boxed } of state.queue) if (boxed) announceUnlocks(player, skill, oldLevel, newLevel);
+  for (const { skill, unlockLevels } of [state.current, ...state.queue].filter(Boolean)) {
+    for (const level of unlockLevels) announceUnlocks(player, skill, level - 1, level);
+  }
   for (const action of state.actions.values()) action.cancel();
 }
 
