@@ -6,6 +6,10 @@ const CLOSE_BUTTONS = [
   "indexed_book:close_button", // 680:7
   "gauntlet_recipes:close", // 640:2
   "trailblazer_areas:close_button", // 512:5
+  "league_info:close_button", // 654:15
+  "league_relics:close_button", // 655:4 (the extra-info popup has its own close)
+  "league_rank:close_button", // 64:13
+  "league_firsts:close_button", // 676:7
   "warguild_defence:close", // 410:3
   "warguild_dummy:close", // 412:18
   "ballot:close", // 928:4, the poll window

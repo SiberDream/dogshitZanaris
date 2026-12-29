@@ -127,3 +127,25 @@ test("Close buttons with no client-side close now close their interface", async 
     assert.notEqual(player.getInterfaceId(), group, name);
   }
 });
+
+test("League X Info and Relics close from their top-right X and clear the league modal state", async (t) => {
+  const { player, connection } = createPlayer(t);
+  player.setProfile("league-x");
+  player.setAttribute("league:type", 9);
+  const leagues = require("../plugins/modes/data/leagues.json");
+  const relics = require("../plugins/modes/data/league-relics.json");
+  const panels = [
+    [leagues.panels.info.buttonByLeague[4], "league_info:close_button"],
+    [relics.interface.openButton, "league_relics:close_button"],
+  ];
+
+  for (const [[group, child], close] of panels) {
+    const button = component(close);
+    await click(connection, (group << 16) | child);
+    assert.equal(player.getInterfaceId(), button >>> 16, close);
+    assert.equal(player.getPacketSender().getVarbit(leagues.modals.busyVarbit), 1, close);
+    await click(connection, button);
+    assert.equal(player.getInterfaceId(), -1, close);
+    assert.equal(player.getPacketSender().getVarbit(leagues.modals.busyVarbit), 0, close);
+  }
+});
