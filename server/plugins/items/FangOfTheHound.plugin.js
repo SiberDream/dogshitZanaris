@@ -41,13 +41,7 @@ const INSPECT_SEQUENCE = "human_karambit_inspect";
 const FLAMES_GRAPHIC_1X1 = 3742;
 const FLAMES_GRAPHIC_LARGEST = 5;
 
-/** Leagues VI (Demonic Pacts) item: its effects are a Leagues VI character's only (LeagueMode's `league:profile`). */
-const LEAGUE_VI = 6;
-function inLeagueSix(player) {
-  const query = { player, league: null };
-  pluginApi.emitCustomEvent("league:profile", query);
-  return Number(query.league) === LEAGUE_VI;
-}
+const { usesDemonicPactsEquipment } = require("./EchoItems");
 
 function wieldingFang(player) {
   const { Equipment, ItemIdentifiers } = core;
@@ -130,7 +124,7 @@ function castFlames(player, target, delay) {
 function hitDamage({ attacker, combatType, hit }) {
   if (combatType !== core.CombatType.MELEE || !attacker?.isPlayer?.() || !hit || fangHits.has(hit)) return;
   const player = attacker.getAsPlayer();
-  if (!wieldingFang(player) || !inLeagueSix(player)) return;
+  if (!wieldingFang(player) || !usesDemonicPactsEquipment(pluginApi, player)) return;
   const special = player.isSpecialActivated() && player.getCombatSpecial?.()?.getId?.() === SPECIAL_ID;
   fangHits.set(hit, { special });
 }

@@ -604,8 +604,9 @@ test("Drygore blowpipe: Raging Echoes' wielder has the double roll but no burn; 
   stub(core.AccuracyFormulasDpsCalc, "specialRolls", () => ({ attack: 100, defence: 100 }));
   const single = hitChance(100, 100, 1);
   const extra = (hitChance(100, 100, 2) - single) / (1 - single);
-  for (const [league, doubles, burns] of [[5, true, false], [4, false, false], [6, true, true]]) {
+  for (const [league, doubles, burns] of [[5, true, false], [4, false, false], [6, true, true], [9, true, true]]) {
     const player = character(`drygore-league-${league}`);
+    if (league === 9) player.setProfile("league-x");
     player.setAttribute("league:type", league);
     const { pipe } = loadDrygore(player, DRAGON_DART);
     player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, pipe);

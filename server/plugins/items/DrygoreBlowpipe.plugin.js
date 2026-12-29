@@ -15,27 +15,18 @@
  * - Burn: a 25% chance on a landed hit to start a burn (Burns plugin, its usual damage). Ours:
  *   not from a pact echo (no attack of the pipe's).
  */
+const { usesDemonicPactsEquipment, usesRagingEchoesEquipment } = require("./EchoItems");
+
 const BURN_CHANCE = 0.25;
 const ATTACK_SEQUENCE = "drygore_blowpipe_attack";
 
 let core;
 let pluginApi;
 
-/** A Raging Echoes (5) and Demonic Pacts (6) echo item: its effects are those leagues' characters' only (LeagueMode's `league:profile`). */
-const RAGING_ECHOES = 5;
-const LEAGUE_VI = 6;
-function leagueOf(player) {
-  const query = { player, league: null };
-  pluginApi.emitCustomEvent("league:profile", query);
-  return Number(query.league);
-}
-function inLeagueSix(player) {
-  return leagueOf(player) === LEAGUE_VI;
-}
-
 function wieldsDrygore(player) {
   const weapon = player?.getEquipment?.().get?.(core.Equipment.WEAPON_SLOT);
-  return weapon?.getId?.() === core.ItemIdentifiers.DRYGORE_BLOWPIPE && [RAGING_ECHOES, LEAGUE_VI].includes(leagueOf(player));
+  return weapon?.getId?.() === core.ItemIdentifiers.DRYGORE_BLOWPIPE &&
+    (usesDemonicPactsEquipment(pluginApi, player) || usesRagingEchoesEquipment(pluginApi, player));
 }
 
 /**
@@ -82,7 +73,7 @@ function burnOnHit({ attacker, target, hit }) {
   if (!attacker?.isPlayer?.() || !target || hit?.getCombatType?.() !== core.CombatType.RANGED || !hit.isAccurate?.()) return;
   // After-hit effects off (Spear Wall's immunity): no burn.
   if (hit.getHandleAfterHitEffects?.() === false) return;
-  if (!firedFromDrygore(hit) || !inLeagueSix(attacker.getAsPlayer()) || isPactEcho(hit) || target.getHitpoints() <= 0) return;
+  if (!firedFromDrygore(hit) || !usesDemonicPactsEquipment(pluginApi, attacker.getAsPlayer()) || isPactEcho(hit) || target.getHitpoints() <= 0) return;
   if (Math.random() >= BURN_CHANCE) return;
   pluginApi.emitCustomEvent("combat:burn", { attacker, target });
 }

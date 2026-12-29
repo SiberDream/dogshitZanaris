@@ -13,8 +13,18 @@
       "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 }
     },
     "taskCompletionVarps": [6398],
+    "echoEquipmentTypes": [6, 5],
     "echoBosses": {
-      "amoxliatl": { "sourceType": 6, "region": 21 }
+      "cerberus": { "sourceType": 6, "region": 3 },
+      "thermonuclear-smoke-devil": { "sourceType": 6, "region": 4 },
+      "grotesque-guardians": { "sourceType": 6, "region": 5 },
+      "kalphite-queen": { "sourceType": 6, "region": 6 },
+      "corrupted-hunllef": { "sourceType": 6, "region": 7 },
+      "dagannoth-kings": { "sourceType": 6, "region": 8 },
+      "king-black-dragon": { "sourceType": 6, "region": 11 },
+      "hespori": { "sourceType": 6, "region": 20 },
+      "amoxliatl": { "sourceType": 6, "region": 21 },
+      "sol-heredit": { "sourceType": 5, "region": 21 }
     },
     "areaOverrides": {
       "add": [21],
@@ -31,7 +41,7 @@
       { "sourceType": 6, "area": 21 },
       { "sourceType": 6, "idsFile": "league-x-regional-task-ids.json" },
       { "sourceType": 6, "idsFile": "league-x-general-task-ids.json" },
-      { "sourceType": 6, "idsFile": "league-x-echo-task-ids.json" }
+      { "sourceType": 6, "idsFile": "league-x-echo-task-ids.json", "includeEchoEquipment": true }
     ]
   }
 }

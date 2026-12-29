@@ -15,7 +15,7 @@
  * weakness a target already has doubled, none added; Raging Echoes' is the same (Wiki: Raging Echoes League/Echo bosses and echo equipment).
  */
 
-const { inDemonicPacts, inGridMaster, inRagingEchoes } = require("./EchoItems");
+const { usesDemonicPactsEquipment, inGridMaster, usesRagingEchoesEquipment } = require("./EchoItems");
 
 const ADDED_WEAKNESS = 30;
 
@@ -32,12 +32,11 @@ function wearsElement(entity) {
 function addWeakness(request) {
   if (!wearsElement(request?.attacker)) return;
   const player = request.attacker.getAsPlayer();
-  if (inGridMaster(api, player) || inRagingEchoes(api, player)) {
+  if (usesDemonicPactsEquipment(api, player)) {
+    request.added = (Number(request.added) || 0) + ADDED_WEAKNESS;
+  } else if (inGridMaster(api, player) || usesRagingEchoesEquipment(api, player)) {
     if (request.weakness) request.weakness.percent *= 2;
-    return;
   }
-  if (!inDemonicPacts(api, player)) return;
-  request.added = (Number(request.added) || 0) + ADDED_WEAKNESS;
 }
 
 module.exports = {

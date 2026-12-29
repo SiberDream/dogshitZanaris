@@ -147,7 +147,7 @@ test("Amoxliatl's orb comes from the regular boss, not the quest's guardian", ()
   assert.deepEqual(kill(player, "Amoxliatl", core.NpcIdentifiers.AMOXLIATL_2), []);
 });
 
-test("League X opens only Echo Amoxliatl and only after the Varlamore pick", (t) => {
+test("League X requires the region pick and uses the right prompt for each Echo", (t) => {
   Math.random = () => 0;
   const player = character("x-amox", "league-x", 9);
   let unlocked = [1, 2];
@@ -158,14 +158,26 @@ test("League X opens only Echo Amoxliatl and only after the Varlamore pick", (t)
   player.getInventory().add(new Item(ORB().VARLAMORE_ECHO_ORB));
   assert.deepEqual(regular(), []);
   assert.equal(prompt("amoxliatl"), false);
+  assert.equal(prompt("sol-heredit"), false);
 
   unlocked = [1, 2, 21];
   assert.equal(regular()[0].itemId, ORB().VARLAMORE_ECHO_ORB);
   assert.deepEqual(kill(player, "Amoxliatl", core.NpcIdentifiers.AMOXLIATL_2), []);
   assert.equal(prompt("amoxliatl"), true);
   assert.equal(prompts.at(-1).title, "Fight the Echo of Amoxliatl?");
-  assert.equal(prompt("sol-heredit"), false, "the shared orb cannot admit the League V boss");
-  assert.deepEqual(kill(player, "Cerberus", 1), [], "no other Echo source is enabled for League X");
+  assert.equal(prompt("sol-heredit"), true, "the Varlamore orb works at both entrances");
+  assert.equal(prompts.at(-1).title, "Fight the Raging Echo of Sol Heredit?");
+  const source = { player, source: "Fortis Colosseum" };
+  assert.equal(emit("colosseum:victory-drops", { ...source, drops: [] }).drops[0].id, ORB().VARLAMORE_ECHO_ORB);
+  assert.deepEqual(emit("colosseum:victory-drops", { ...source, echo: true, drops: [] }).drops, []);
+
+  player.getInventory().add(new Item(ORB().ASGARNIA_ECHO_ORB));
+  assert.deepEqual(kill(player, "Cerberus", 1), [], "a locked region does not roll an orb");
+  assert.equal(prompt("cerberus"), false);
+  unlocked.push(3);
+  assert.equal(kill(player, "Cerberus", 1)[0].itemId, ORB().ASGARNIA_ECHO_ORB);
+  assert.equal(prompt("cerberus"), true);
+  assert.equal(prompts.at(-1).title, "Fight the Echo of Cerberus?", "the shared boss uses League VI's entry");
 });
 
 test("the Corrupted Gauntlet's chest rolls the Tirannwn orb (1/15); the normal Gauntlet's does not", () => {

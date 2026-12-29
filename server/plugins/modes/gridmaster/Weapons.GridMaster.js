@@ -18,6 +18,7 @@
 const Common = require("./Common.GridMaster");
 const League = require("../league/Common.LeagueMode");
 const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
+const { equipmentTypes } = require("../../items/EchoItems");
 
 const { weapons } = Common.DATA;
 
@@ -35,6 +36,10 @@ const ctx = {
 
 function objId(gameval) {
   return ctx.core.CacheDefinitions.getObjId(gameval);
+}
+
+function ragingEchoesKhopesh(player) {
+  return equipmentTypes(League.leagueTypeOf(player)).includes(5);
 }
 
 /** Whether `mobile` stands within `reach` tiles of `tile` (the 3x3 by default), with any of its tiles. */
@@ -82,7 +87,7 @@ function callLightning(attacker, target, kind) {
   const half = Math.floor((Math.max(1, target.getSize?.() ?? 1) - 1) / 2);
   const tile = { x: at.getX() + half, y: at.getY() + half, z: at.getZ() };
   const { lightning, passiveShare, specialShare } = weapons.khopesh;
-  const share = kind === "special" ? (League.leagueOf(attacker) === 5 ? 2.25 : specialShare) : passiveShare;
+  const share = kind === "special" ? (ragingEchoesKhopesh(attacker) ? 2.25 : specialShare) : passiveShare;
   // A newly queued special at impact must not boost this bolt a second time.
   const maximum = Math.floor(DamageFormulas.calculateMaxMeleeHit(attacker, false) * share);
   target.performGraphic(graphic(lightning[kind].charge));
@@ -231,7 +236,7 @@ function registerSpecials(api) {
   api.registerCombatSpecial({
     id: "thunder_khopesh", itemIds: [objId(khopesh.item)], drainAmount: khopesh.drain,
     strengthMultiplier: 1, accuracyMultiplier: 1, traits: { hitCount: 2 },
-    traitsFor: (player) => ({ hitCount: 2, damageMultiplier: League.leagueOf(player) === 5 ? 1.5 : 1 }),
+    traitsFor: (player) => ({ hitCount: 2, damageMultiplier: ragingEchoesKhopesh(player) ? 1.5 : 1 }),
     combatMethod: lingeringLightning,
   });
 

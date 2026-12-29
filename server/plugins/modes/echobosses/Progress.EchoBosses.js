@@ -74,9 +74,11 @@ function publish(player, state) {
   if (!nativeCounters) resolveCounters();
   const sender = player.getPacketSender();
   const type = League.leagueTypeOf(player);
-  // Amoxliatl and Sol Heredit share Varlamore's varbits: only the boss this league has writes them.
+  // Varlamore's native card shows Amoxliatl when both bosses are available. Sol retains his own saved count and PB.
+  const published = new Set();
   for (const {boss,kills,best} of nativeCounters) {
-    if (!Leagues.orbIn(type, boss)) continue;
+    if (!Leagues.orbIn(type, boss) || published.has(kills.id)) continue;
+    published.add(kills.id);
     sender.sendVarbit(best.id,Math.min(best.maximum,state.best[boss]??0));
     sender.sendVarbit(kills.id,Math.min(kills.maximum,state.kills[boss]??0));
   }

@@ -1,5 +1,38 @@
 # Leagues V and VI Echo bosses
 
+## League X
+
+League X uses the League VI encounter for shared bosses, and League V's Echo Sol Heredit.
+Unlock the boss's region and carry its Echo orb to the usual entrance. The Varlamore orb
+works at both entrances and comes from normal Amoxliatl or completing the normal Colosseum.
+
+| Region | Encounter | Echo equipment |
+|---|---|---|
+| Asgarnia | Cerberus | Fang of the hound, The dogsword |
+| Desert | Kalphite Queen | Drygore blowpipe |
+| Fremennik | Dagannoth Kings | V's helm, Amulet of the monarchs, Emperor ring |
+| Kandarin | Thermonuclear Smoke Devil | Devil's element, Shadowflame quadrant |
+| Kourend | Hespori | Nature's recurve, Nature's reprisal |
+| Morytania | Grotesque Guardians | Lithic sceptre, Gloves of the Damned |
+| Tirannwn | Corrupted Hunllef | Crystal blessing |
+| Wilderness | King Black Dragon | King's barrage, Thunder khopesh, Thousand-dragon ward |
+| Varlamore | Amoxliatl | Infernal tecpatl |
+| Varlamore | Sol Heredit | Sunlight spear, Sunlit bracers |
+
+Each item keeps its source rate and first-copy guarantee. Shared equipment rolls once and uses
+its League VI behavior. All eleven Echo objectives use League X's existing points by tier, and
+equipment from either season counts. The four-distinct-boss milestone requires Varlamore
+alongside two other Echo regions under League X's existing three-region limit.
+
+RuneLite's native Varlamore card shows Amoxliatl's count and personal best. Sol Heredit reports
+his own count and time after each kill, and both bosses count separately toward Echo objectives.
+Sol uses the existing League V encounter implementation, including the limitations below.
+
+Sources: [Raging Echoes equipment](https://oldschool.runescape.wiki/w/Raging_Echoes_League/Echo_bosses_and_echo_equipment) and
+[Demonic Pacts equipment](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Echo_bosses_and_echo_equipment).
+
+## Stock leagues
+
 **Raging Echoes (Leagues V)** runs the same encounters, orbs and kill counts for the eight bosses the
 two leagues share (`plugins/modes/echobosses/Leagues.EchoBosses.js` says which league has which
 orb); its tasks are "Kill N unique Echo bosses" and "Kill 25 / 75 Echo bosses". Its committed

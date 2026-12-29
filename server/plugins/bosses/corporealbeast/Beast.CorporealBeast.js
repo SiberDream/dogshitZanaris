@@ -25,6 +25,7 @@ const Shared = require("./Shared.CorporealBeast");
 const Attacks = require("./Attacks.CorporealBeast");
 const DarkCore = require("./DarkCore.CorporealBeast");
 const { attackWeaponName, attackBonusType } = require("../../combat/effects/AttackWeapon");
+const { usesDemonicPactsEquipment } = require("../../items/EchoItems");
 
 const RESPAWN_TICKS = 50;
 const SIZE = 5;
@@ -99,19 +100,12 @@ function tick() {
   });
 }
 
-/** King's barrage is a Leagues VI (Demonic Pacts) item: its full damage is a Leagues VI character's only. */
-function inLeagueSix(attacker) {
-  const query = { player: attacker, league: null };
-  Shared.api().emitCustomEvent("league:profile", query);
-  return Number(query.league) === 6;
-}
-
 /** Half damage from melee and ranged, unless the hit was a Corpbane weapon's stab or a King's barrage shot. */
 function halved(attacker, combatType, hit = null) {
   const { CombatType } = Shared.core();
   if (combatType === CombatType.MAGIC) return false;
   const name = attackWeaponName(hit, attacker);
-  if (combatType === CombatType.RANGED) return !(RANGED_CORPBANE.test(name) && inLeagueSix(attacker));
+  if (combatType === CombatType.RANGED) return !(RANGED_CORPBANE.test(name) && usesDemonicPactsEquipment(Shared.api(), attacker));
   if (combatType !== CombatType.MELEE) return true;
   const stab = attackBonusType(hit, attacker) === STAB;
   return !(stab && CORPBANE.test(name));

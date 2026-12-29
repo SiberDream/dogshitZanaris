@@ -274,7 +274,7 @@ test('Loot counts completions, remembers what was received and delivers through 
   assert.equal(ItemIdentifiers.COINS > 0, true);
 });
 
-test("League X commits only Amoxliatl's Echo session and delivers VI's guaranteed tecpatl once", () => {
+test("League X keeps the saved Amoxliatl guarantee and commits each session once", () => {
   const api = pluginApi();
   const record = api.emitCustomEvent;
   api.emitCustomEvent = (name, event) => {
@@ -285,7 +285,7 @@ test("League X commits only Amoxliatl's Echo session and delivers VI's guarantee
   Sessions.attach(api);
   Loot.attach(api);
   const player = leaguePlayer("LeagueXEcho", { league: 9 });
-  const blocked = { player, boss: "sol-heredit", token: null };
+  const blocked = { player, boss: "cerberus", token: null };
   Sessions.claim(blocked);
   assert.equal(blocked.token, null);
 
@@ -305,6 +305,33 @@ test("League X commits only Amoxliatl's Echo session and delivers VI's guarantee
   assert.deepEqual(drops, [{ itemId: ItemIdentifiers.INFERNAL_TECPATL, amount: 1 }]);
   assert.equal(events.filter(({ name }) => name === "echo-boss:credited").length, 1);
   Sessions.release(encounter);
+});
+
+test("League X enables every source encounter and rolls both reward tables once per unique item", () => {
+  const Leagues = require("../plugins/modes/echobosses/Leagues.EchoBosses");
+  Loot.attach(pluginApi());
+  const rewards = {
+    cerberus: ["FANG_OF_THE_HOUND", "THE_DOGSWORD"],
+    "kalphite-queen": ["DRYGORE_BLOWPIPE_EMPTY_"],
+    "dagannoth-kings": ["VS_HELM", "AMULET_OF_THE_MONARCHS", "EMPEROR_RING"],
+    "thermonuclear-smoke-devil": ["DEVILS_ELEMENT", "SHADOWFLAME_QUADRANT"],
+    "grotesque-guardians": ["LITHIC_SCEPTRE_UNCHARGED_", "GLOVES_OF_THE_DAMNED"],
+    "corrupted-hunllef": ["CRYSTAL_BLESSING"],
+    "king-black-dragon": ["KINGS_BARRAGE", "THUNDER_KHOPESH", "THOUSAND_DRAGON_WARD"],
+    hespori: ["NATURES_RECURVE", "NATURES_REPRISAL"],
+    amoxliatl: ["INFERNAL_TECPATL"],
+    "sol-heredit": ["SUNLIGHT_SPEAR", "SUNLIT_BRACERS"],
+  };
+  for (const [boss, items] of Object.entries(rewards)) {
+    assert.equal(Leagues.sourceIn(9, boss), boss === "sol-heredit" ? 5 : 6);
+    const ids = items.map((item) => ItemIdentifiers[item]);
+    assert.ok(ids.every(Number.isInteger));
+    assert.deepEqual(Loot.rollUniques(boss, 1, {}, () => 0, 9).map((drop) => drop.itemId), ids, boss);
+  }
+  const fang = ItemIdentifiers.FANG_OF_THE_HOUND;
+  const dogsword = ItemIdentifiers.THE_DOGSWORD;
+  assert.deepEqual(Loot.rollUniques("cerberus", 50, { [`cerberus:${fang}`]: true }, () => 0.99, 9)
+    .map((drop) => drop.itemId), [dogsword], "each item's guarantee follows its own saved receipt");
 });
 
 test("Raging Echoes: the shared Echoes run, credit and count toward its own tasks; Amoxliatl's is Demonic Pacts' only; no Pacts equipment drops", (t) => {

@@ -341,8 +341,17 @@ test("League X preserves its existing positions and appends distinct regional an
     assert.deepEqual(echo.map(({ id, index, points, pactTask }) => [id, index, points, pactTask]), [
       ["defeat-1-unique-echo-boss", 1984, 80, false],
       ["equip-one-unique-echo-item", 1985, 80, false],
+      ["defeat-2-unique-echo-bosses", 1986, 80, false],
+      ["defeat-3-unique-echo-bosses", 1987, 80, false],
+      ["defeat-4-unique-echo-bosses", 1988, 200, false],
+      ["defeat-25-echo-bosses", 1989, 80, false],
+      ["defeat-75-echo-bosses", 1990, 200, false],
+      ["defeat-150-echo-bosses", 1991, 200, false],
+      ["equip-2-unique-echo-items", 1992, 80, false],
+      ["equip-3-unique-echo-items", 1993, 80, false],
+      ["equip-four-unique-echo-items", 1994, 200, false],
     ]);
-    assert.equal(rows.length, 1986);
+    assert.equal(rows.length, 1995);
     assert.doesNotThrow(() => encodeContentData("server", customLeague.sent.content.at(-1)));
     assert.equal(rows[1480].rowId, tasks.rowId(9, 1480));
     assert.equal(dataset(original, "dbRowOverrides").length, 1480);
@@ -406,6 +415,18 @@ test("League X preserves its existing positions and appends distinct regional an
     assert.equal(restored.sent.varps.get(6398), 3, "rebuild the extended word from saved task IDs");
     assert.equal(restored.sent.varps.get(bitVarp(last.index)), customLeague.sent.varps.get(bitVarp(last.index)));
     assert.equal(points(restored), points(customLeague));
+
+    for (const [boss, killCount] of [["sol-heredit", 2], ["cerberus", 24], ["hespori", 123]]) {
+      progress.credited({ player: customLeague, boss, token: boss, killCount, ticks: 61 });
+    }
+    const { ItemIdentifiers, Equipment } = core;
+    for (const item of [ItemIdentifiers.SUNLIGHT_SPEAR, ItemIdentifiers.THE_DOGSWORD, ItemIdentifiers.THUNDER_KHOPESH]) {
+      customLeague.getEquipment().getItems()[Equipment.WEAPON_SLOT] = new Item(item);
+      api.emitCustomEvent("equipment:changed", { player: customLeague });
+    }
+    assert.equal(customLeague.sent.varps.get(6398), (1 << 11) - 1, "both seasons' items and both Varlamore bosses credit the full task set");
+    const nativeKills = CacheDefinitions.getVarbitId("league_echo_killcount_varlamore");
+    assert.equal(customLeague.sent.varbits.get(nativeKills), 1, "the native Amoxliatl card keeps its own kill count");
   } finally {
     worldLeague = previous;
   }

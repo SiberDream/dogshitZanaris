@@ -25,7 +25,7 @@
 const BankCharges = require("./BankCharges");
 const { promptShards, chargesWith, CHARGES_PER_SHARD } = require("./CrystalShards");
 const { isPoweredStaffSpell } = require("./PoweredStaff");
-const { inDemonicPacts, inRagingEchoes } = require("./EchoItems");
+const { usesDemonicPactsEquipment, usesRagingEchoesEquipment } = require("./EchoItems");
 
 const START_CHARGES = 2500;
 const MAX_CHARGES = 20000;
@@ -107,7 +107,7 @@ function wearingSignet(player) {
 function wearsBlessing(player, melee = false) {
   const ammo = player.getEquipment().getItems()[core.Equipment.AMMUNITION_SLOT];
   if (Number(ammo?.getId?.() ?? -1) !== core.ItemIdentifiers.CRYSTAL_BLESSING || !pluginApi) return false;
-  return inDemonicPacts(pluginApi, player) || (melee && inRagingEchoes(pluginApi, player));
+  return usesDemonicPactsEquipment(pluginApi, player) || (melee && usesRagingEchoesEquipment(pluginApi, player));
 }
 
 /** The attack's spell: the one being cast, or the one about to be (a powered staff's built-in spell). */
