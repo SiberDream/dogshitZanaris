@@ -39,14 +39,24 @@ function stateOf(player) {
   return saved;
 }
 
-/** The boss's Echo equipment rows that can be rolled, in a league (Raging Echoes' own table, else Demonic Pacts'). */
-function uniquesOf(boss, league = 6) {
+/** The boss's Echo equipment rows in one stock league. */
+function stockUniques(boss, league) {
   if (league === RAGING_ECHOES) {
     return (RAGING_ECHOES_EQUIPMENT[boss] ?? []).map((entry) => ({ item_id: api.core.ItemIdentifiers[entry.item], out_of: entry.out_of }))
       .filter((entry) => Number.isSafeInteger(entry.item_id) && entry.item_id >= 0);
   }
   return (variants.bosses?.[boss]?.unique_table?.entries ?? []).filter((entry) =>
     Number.isSafeInteger(entry.item_id) && entry.item_id >= 0 && Number.isSafeInteger(entry.out_of) && entry.out_of > 0);
+}
+
+function uniquesOf(boss, league) {
+  const equipment = new Map();
+  for (const source of Leagues.rewardSources(league, boss)) {
+    for (const entry of stockUniques(boss, source)) {
+      if (!equipment.has(entry.item_id)) equipment.set(entry.item_id, entry);
+    }
+  }
+  return [...equipment.values()];
 }
 
 function multiplier() {
@@ -96,9 +106,9 @@ function complete(event, random = Math.random) {
   const state = stateOf(event.player);
   if (!state) return { success: false };
   const killCount = Math.min(MAX_COUNT, (state.kills[event.boss] ?? 0) + 1);
-  const source = Leagues.sourceIn(League.leagueTypeOf(event.player), event.boss);
-  if (source === null) return { success: false };
-  const drops = rollUniques(event.boss, killCount, state.received, random, source);
+  const league = League.leagueTypeOf(event.player);
+  if (Leagues.sourceIn(league, event.boss) === null) return { success: false };
+  const drops = rollUniques(event.boss, killCount, state.received, random, league);
   const received = { ...state.received };
   for (const drop of drops) received[drop.key] = true;
   event.player.setAttribute(LOOT_ATTRIBUTE, { version: 1, kills: { ...state.kills, [event.boss]: killCount }, received });

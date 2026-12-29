@@ -57,13 +57,7 @@ let IceHit = null;
 let rolling = null;
 const iceHits = new WeakSet();
 
-/** Leagues VI (Demonic Pacts) item: its effects are a Leagues VI character's only (LeagueMode's `league:profile`). */
-const LEAGUE_VI = 6;
-function inLeagueSix(player) {
-  const query = { player, league: null };
-  pluginApi.emitCustomEvent("league:profile", query);
-  return Number(query.league) === LEAGUE_VI;
-}
+const { usesDemonicPactsEquipment } = require("./EchoItems");
 
 function wieldsBarrage(player) {
   const weapon = player?.getEquipment?.().get?.(core.Equipment.WEAPON_SLOT);
@@ -172,12 +166,12 @@ function createMethod() {
 function resolveMethod(attacker) {
   if (!attacker?.isPlayer?.()) return null;
   const player = attacker.getAsPlayer();
-  return wieldsBarrage(player) && inLeagueSix(player) && !player.isSpecialActivated?.() ? method : null;
+  return wieldsBarrage(player) && usesDemonicPactsEquipment(pluginApi, player) && !player.isSpecialActivated?.() ? method : null;
 }
 
 function toggleFreeze({ player }) {
   // The freeze is Leagues VI's, so is its toggle (ours: elsewhere the option does nothing).
-  if (!inLeagueSix(player)) return true;
+  if (!usesDemonicPactsEquipment(pluginApi, player)) return true;
   const disable = freezes(player);
   player.setAttribute(FREEZE_DISABLED_ATTRIBUTE, disable);
   player.sendMessage(disable ? FREEZE_OFF_TEXT : FREEZE_ON_TEXT);

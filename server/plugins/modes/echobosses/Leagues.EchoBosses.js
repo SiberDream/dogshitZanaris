@@ -21,6 +21,13 @@ function orbIn(type, boss) {
   return sourceIn(type, boss) === null ? null : data.orbs[boss];
 }
 
+/** Equipment source seasons for this boss, in precedence order for items common to both. */
+function rewardSources(type, boss) {
+  const source = sourceIn(type, boss);
+  if (source === null) return [];
+  return (variants[type]?.echoEquipmentTypes ?? [source]).filter((season) => orbIn(season, boss));
+}
+
 /** Custom seasons can require a region pick even when the source league starts there. */
 function orbFor(api, player, boss) {
   const type = League.leagueTypeOf(player);
@@ -38,4 +45,4 @@ function hasEchoes(type) {
   return data.leagues.includes(type) || Object.keys(variants[type]?.echoBosses ?? {}).some((boss) => orbIn(type, boss));
 }
 
-module.exports = { orbIn, orbFor, hasEchoes, sourceIn };
+module.exports = { orbIn, orbFor, hasEchoes, sourceIn, rewardSources };

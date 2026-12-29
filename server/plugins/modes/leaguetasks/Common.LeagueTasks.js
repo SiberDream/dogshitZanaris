@@ -57,7 +57,7 @@ function init(pluginApi) {
     const byId = new Map(base.byId);
     const pointsByTier = new Map(base.tasks.map(({ tier, points }) => [tier, points]));
     let slots = base.slots;
-    for (const { sourceType, area, idsFile } of variant.taskImports) {
+    for (const { sourceType, area, idsFile, includeEchoEquipment } of variant.taskImports) {
       const catalog = catalogs.get(sourceType);
       const selection = idsFile
         ? read(idsFile).ids.map((id) => {
@@ -73,6 +73,12 @@ function init(pluginApi) {
           continue;
         }
         const task = { ...source, index: slots++, points: pointsByTier.get(source.tier), pactTask: false };
+        if (includeEchoEquipment && task.trigger?.kind === "equip-count") {
+          // Append the other season's equipment. Keep VI's names and order for existing worn progress.
+          const extraItems = variant.echoEquipmentTypes.flatMap((season) =>
+            catalogs.get(season).byId.get("equip-one-unique-echo-item").trigger.items);
+          task.trigger = { ...task.trigger, items: [...new Set([...task.trigger.items, ...extraItems])] };
+        }
         tasks.push(task);
         byId.set(task.id, task);
       }

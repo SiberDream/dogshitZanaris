@@ -1,0 +1,11 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-29, dogshitZanaris. League X enables all ten existing encounters. Shared bosses use their League VI fights and roll both seasons' uniques at their original rates and first-copy guarantees, once per item. Varlamore's orb works at Amoxliatl and League V's Sol Heredit. The remaining nine Echo objectives append to the existing task list, and either season's equipment counts. Region picks and the pilot's save keys and task positions are preserved. See docs/echo-bosses.md for the roster, public sources and the native Varlamore card's Amoxliatl display. Server tests cover both orb sources, combined rewards, gear effects and all eleven task bits. A rendered RuneLite client and each full player fight remain to be tested. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/plugins/modes/echobosses/Loot.EchoBosses.js",
+    "server/tests/echo-bosses.test.cjs",
+    "server/tests/league-echo-orbs.test.cjs",
+    "server/tests/league-tasks.test.cjs"
+  ]
+}

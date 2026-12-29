@@ -25,13 +25,7 @@ const HEAL_GRAPHIC = "vfx_natures_recurve_spotanim_01";
 let core;
 let pluginApi;
 
-/** Leagues VI (Demonic Pacts) item: its effects are a Leagues VI character's only (LeagueMode's `league:profile`). */
-const LEAGUE_VI = 6;
-function inLeagueSix(player) {
-  const query = { player, league: null };
-  pluginApi.emitCustomEvent("league:profile", query);
-  return Number(query.league) === LEAGUE_VI;
-}
+const { usesDemonicPactsEquipment } = require("./EchoItems");
 
 function isPactEcho(hit) {
   const query = { hit, echo: false };
@@ -60,7 +54,7 @@ function hitLanded({ attacker, hit }) {
   if (!attacker?.isPlayer?.() || !hit || hit.getCombatType?.() !== core.CombatType.RANGED) return;
   const player = attacker.getAsPlayer();
   const splats = (hit.getHits?.() ?? []).filter((splat) => Number(splat?.getDamage?.() ?? 0) > 0);
-  if (!hit.isAccurate?.() || !splats.length || !firedFromRecurve(hit) || !inLeagueSix(player) || isPactEcho(hit)) return;
+  if (!hit.isAccurate?.() || !splats.length || !firedFromRecurve(hit) || !usesDemonicPactsEquipment(pluginApi, player) || isPactEcho(hit)) return;
   if (Math.random() >= HEAL_CHANCE) return;
   let waiting = splats.length;
   let taken = 0;

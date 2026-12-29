@@ -185,6 +185,15 @@ test("Raging Echoes' Devil's element doubles the weakness a spell meets, adds no
   assert.equal(PluginManager.emitSpellRuneBypass(none.p, core.MagicSpellbook.NORMAL, 0, I.FIRE_RUNE), true, "unlimited runes");
 });
 
+test("League X uses Demonic Pacts' Devil's element effect without doubling the natural weakness", (t) => {
+  const fire = caster(t, "FIRE_SURGE", { type: 4, percent: 20 });
+  fire.p.setProfile("league-x");
+  fire.p.setAttribute("league:type", 9);
+  wear(fire.p, SHIELD(), I.DEVILS_ELEMENT);
+  assert.equal(fire.max(), 24 + Math.floor(24 * 50 / 100));
+  assert.equal(PluginManager.emitSpellRuneBypass(fire.p, core.MagicSpellbook.NORMAL, 0, I.FIRE_RUNE), true);
+});
+
 test("the Devil's element's accuracy bonus follows the weakness", (t) => {
   const f = caster(t, "FIRE_SURGE", { type: 0, percent: 0 });
   const base = f.roll();
@@ -561,9 +570,11 @@ test("Raging Echoes khopesh rolls two 150% hits then a 225% base bolt; other mod
   const Weapons = require("../plugins/modes/gridmaster/Weapons.GridMaster");
   t.mock.method(PluginManager, "emitCombatHitRoll", event => { event.forceAccurate = true; });
   t.mock.method(Math, "random", () => 0.999999);
-  for (const type of [5, 6]) {
+  for (const type of [5, 6, 9]) {
     const p = player();
+    if (type === 9) p.setProfile("league-x");
     p.setAttribute("league:type", type);
+    const ragingKhopesh = type === 5 || type === 9;
     wear(p, WEAPON(), I.THUNDER_KHOPESH);
     const spec = core.CombatSpecial.getForWeaponId(I.THUNDER_KHOPESH);
     p.setCombatSpecial(spec);
@@ -571,27 +582,27 @@ test("Raging Echoes khopesh rolls two 150% hits then a 225% base bolt; other mod
     const base = Damage.sourceMaxHit(p, core.CombatType.MELEE);
     assert.equal(Damage.calculateMaxMeleeHit(p), base, "default inactive stays ordinary");
     assert.equal(Damage.calculateMaxMeleeHit(p, false), base);
-    assert.equal(Damage.calculateMaxMeleeHit(p, true), Math.floor(base * (type === 5 ? 1.5 : 1)), "explicit preview sees selected melee traits before activation");
+    assert.equal(Damage.calculateMaxMeleeHit(p, true), Math.floor(base * (ragingKhopesh ? 1.5 : 1)), "explicit preview sees selected melee traits before activation");
     const target = new NPC(BLACK_DEMON, new core.Location(3201, 3200));
     target.setRegistered(true);
     target.setHitpoints(1000);
     p.setSpecialActivated(true);
-    assert.equal(Damage.calculateMaxMeleeHit(p), Math.floor(base * (type === 5 ? 1.5 : 1)), "default active keeps special traits");
+    assert.equal(Damage.calculateMaxMeleeHit(p), Math.floor(base * (ragingKhopesh ? 1.5 : 1)), "default active keeps special traits");
     const hit = spec.getCombatMethod().hits(p, target)[0];
     assert.equal(hit.getHits().length, 2);
-    assert.deepEqual(hit.getHits().map(damage => damage.getDamage()), [0, 1].map(() => Math.floor(base * (type === 5 ? 1.5 : 1))));
+    assert.deepEqual(hit.getHits().map(damage => damage.getDamage()), [0, 1].map(() => Math.floor(base * (ragingKhopesh ? 1.5 : 1))));
     // Combat clears activation after the swing, before the landed-hit callback.
     p.setSpecialActivated(false);
     spec.getCombatMethod().handleAfterHitEffects(hit);
     for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
-    assert.equal(target.getCombat().getHitQueue().getQueuedDamage(), Math.floor(base * (type === 5 ? 2.25 : 1)), "bolt derives from ordinary maximum, not boosted hits");
+    assert.equal(target.getCombat().getHitQueue().getQueuedDamage(), Math.floor(base * (ragingKhopesh ? 2.25 : 1)), "bolt derives from ordinary maximum, not boosted hits");
     target.getCombat().getHitQueue().clear();
     p.setSpecialActivated(true); // the player queues their next special before this bolt's callback
     assert.equal(Damage.calculateMaxMeleeHit(p, false), base, "explicit ordinary maximum excludes active special traits");
     Weapons.callLightning(p, target, "special");
     assert.equal(p.isSpecialActivated(), true, "computing a bolt never changes queued player input");
     for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
-    assert.equal(target.getCombat().getHitQueue().getQueuedDamage(), Math.floor(base * (type === 5 ? 2.25 : 1)));
+    assert.equal(target.getCombat().getHitQueue().getQueuedDamage(), Math.floor(base * (ragingKhopesh ? 2.25 : 1)));
     p.setSpecialActivated(false);
     target.getCombat().getHitQueue().clear();
     Weapons.callLightning(p, target, "passive");

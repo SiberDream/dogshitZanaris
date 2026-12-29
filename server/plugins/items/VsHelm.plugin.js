@@ -22,17 +22,11 @@ const MESSAGE = "V's helmet fills you with energy.";
 let core;
 let pluginApi;
 
-/** Leagues VI (Demonic Pacts) item: its effects are a Leagues VI character's only (LeagueMode's `league:profile`). */
-const LEAGUE_VI = 6;
-function inLeagueSix(player) {
-  const query = { player, league: null };
-  pluginApi.emitCustomEvent("league:profile", query);
-  return Number(query.league) === LEAGUE_VI;
-}
+const { usesDemonicPactsEquipment } = require("./EchoItems");
 
 function wearingHelm(player) {
   const { Equipment, ItemIdentifiers } = core;
-  return player.getEquipment?.()?.get?.(Equipment.HEAD_SLOT)?.getId?.() === ItemIdentifiers.VS_HELM && inLeagueSix(player);
+  return player.getEquipment?.()?.get?.(Equipment.HEAD_SLOT)?.getId?.() === ItemIdentifiers.VS_HELM && usesDemonicPactsEquipment(pluginApi, player);
 }
 
 function cycle() {

@@ -1,6 +1,15 @@
 {
   "ids": [
     "defeat-1-unique-echo-boss",
-    "equip-one-unique-echo-item"
+    "equip-one-unique-echo-item",
+    "defeat-2-unique-echo-bosses",
+    "defeat-3-unique-echo-bosses",
+    "defeat-4-unique-echo-bosses",
+    "defeat-25-echo-bosses",
+    "defeat-75-echo-bosses",
+    "defeat-150-echo-bosses",
+    "equip-2-unique-echo-items",
+    "equip-3-unique-echo-items",
+    "equip-four-unique-echo-items"
   ]
 }

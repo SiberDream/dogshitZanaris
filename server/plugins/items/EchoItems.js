@@ -1,27 +1,31 @@
 "use strict";
 
 /**
- * Shared by the Demonic Pacts echo items (Wiki: Demonic Pacts League/Echo bosses and echo
- * equipment). Some of them were echo items in earlier leagues too, with other effects (the Devil's
- * element and the crystal blessing in Raging Echoes): the effects in these plugins are the Demonic
- * Pacts versions for a Demonic Pacts character, and the Devil's element and crystal blessing also
- * have their Raging Echoes versions here (`inRagingEchoes`); the Devil's element's is also a Grid Master character's (`inGridMaster`),
- * the crystal blessing's is Raging Echoes only.
+ * Eligibility for Echo equipment effects. A custom season can opt into the effects of both
+ * stock seasons without inheriting their other game rules.
  */
-
-/** The Demonic Pacts league type (data/leagues.json, cache enum 2670). */
+const variants = require("../modes/data/league-variants.json");
 const DEMONIC_PACTS = 6;
+const RAGING_ECHOES = 5;
 
-/** Whether `player` is a Demonic Pacts league character (LeagueMode's `league:profile`). */
-function inDemonicPacts(api, player) {
-  if (!player?.isPlayer?.()) return false;
-  const query = { player, league: null };
-  api.emitCustomEvent("league:profile", query);
-  return Number(query.league) === DEMONIC_PACTS;
+function equipmentTypes(type) {
+  return variants[type]?.echoEquipmentTypes ?? [Number(type)];
 }
 
-/** The Raging Echoes league type: the same items as Demonic Pacts', some with the older effects. */
-const RAGING_ECHOES = 5;
+function equipmentTypesOf(api, player) {
+  if (!player) return [];
+  const query = { player, league: null, leagueType: null };
+  api.emitCustomEvent("league:profile", query);
+  return equipmentTypes(query.leagueType ?? query.league);
+}
+
+function usesDemonicPactsEquipment(api, player) {
+  return equipmentTypesOf(api, player).includes(DEMONIC_PACTS);
+}
+
+function usesRagingEchoesEquipment(api, player) {
+  return equipmentTypesOf(api, player).includes(RAGING_ECHOES);
+}
 
 /** Whether `player` is a Raging Echoes league character (LeagueMode's `league:profile`). */
 function inRagingEchoes(api, player) {
@@ -39,4 +43,4 @@ function inGridMaster(api, player) {
   return query.playing === true;
 }
 
-module.exports = { DEMONIC_PACTS, RAGING_ECHOES, inDemonicPacts, inRagingEchoes, inGridMaster };
+module.exports = { equipmentTypes, usesDemonicPactsEquipment, usesRagingEchoesEquipment, inRagingEchoes, inGridMaster };
