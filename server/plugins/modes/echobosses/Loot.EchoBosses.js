@@ -15,7 +15,11 @@
  */
 const variants = require("../../../data/definitions/npc-encounter-variants.json");
 const League = require("../league/Common.LeagueMode");
+const Prestige = require("../league/PrestigeState.LeagueMode");
 const Leagues = require("./Leagues.EchoBosses");
+const { ROLES } = require("./Actors.EchoBosses");
+const { ENCOUNTER_ATTRIBUTE } = require("./Sessions.EchoBosses");
+const ORBS = require("../data/league-echo-orbs.json").orbs;
 
 const RAGING_ECHOES = 5;
 const RAGING_ECHOES_EQUIPMENT = require("../data/league-5-echo-equipment.json").bosses;
@@ -64,10 +68,15 @@ function multiplier() {
   return Number.isFinite(value) && value > 1 ? value : 1;
 }
 
-function amountOf(entry, random) {
+function quantityOf(entry) {
   const [min, max] = Array.isArray(entry.quantity) ? entry.quantity : [1, 1];
   const low = Number.isSafeInteger(min) && min > 0 ? min : 1;
   const high = Number.isSafeInteger(max) && max >= low ? max : low;
+  return [low, high];
+}
+
+function amountOf(entry, random) {
+  const [low, high] = quantityOf(entry);
   return high === low ? low : low + Math.floor(random() * (high - low + 1));
 }
 
@@ -117,9 +126,38 @@ function complete(event, random = Math.random) {
   return { success: true, killCount };
 }
 
+/** Also previews Echo equipment when examining the matching normal boss. */
+function bossForExamine({ npc, npcId, name }) {
+  const encounter = npc?.getAttribute?.(ENCOUNTER_ATTRIBUTE);
+  if (encounter) return encounter.boss;
+  const { CacheDefinitions } = api.core;
+  const role = ROLES.find(row => (row.normalId ?? CacheDefinitions.getNpcId(row.normal)) === npcId);
+  if (role) return role.boss;
+  const npcName = String(name ?? "").toLowerCase();
+  return Object.entries(ORBS).find(([, orb]) =>
+    [...(orb.npcs ?? []), ...(orb.sources ?? [])].some(candidate => candidate.toLowerCase() === npcName))?.[0];
+}
+
+function describeEquipment(event) {
+  const league = League.leagueTypeOf(event.player);
+  if (league !== Prestige.TYPE) return;
+  for (const entry of uniquesOf(bossForExamine(event), league)) {
+    event.entries.push({
+      item_id: entry.item_id,
+      quantity: quantityOf(entry),
+      out_of: entry.out_of,
+      notes: [
+        "Only awarded for completing the Echo encounter. Rate is per Echo completion, before boosts.",
+        `Guaranteed by ${entry.out_of * 2} Echo completions if you have never received it from this boss.`,
+      ],
+    });
+  }
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   api.persistAttribute(LOOT_ATTRIBUTE, EMPTY);
+  api.onCustomEvent("monster-examine:echo-rewards", describeEquipment);
 }
 
 module.exports = { attach, complete, rollUniques, stateOf, LOOT_ATTRIBUTE };

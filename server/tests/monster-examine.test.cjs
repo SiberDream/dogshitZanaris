@@ -91,6 +91,22 @@ test('missing tables, shared sources and cycles stay honest and bounded', () => 
   assert.match(missing.note, /missing/);
 });
 
+test('Echo equipment has its own section even when the normal loot source is unavailable', () => {
+  const equipment = [{
+    item_id: 33243, quantity: [1, 1], out_of: 30,
+    notes: ['Only awarded for completing the Echo encounter.', 'Guaranteed by 60 Echo completions if you have never received it.'],
+  }];
+  for (const source of [null, { table: { entries: [{ item_id: 995, quantity: [1, 1], always: true }] } }]) {
+    const display = buildDrops(source, names, equipment);
+    const rows = groupRows(display.rows);
+    assert.equal(rows[0].name, 'Echo equipment (1)');
+    const item = rows.find(row => row.icon === 33243);
+    assert.match(item.panel.rate, /1\/30/);
+    assert.match(item.panel.info, /60 Echo completions/);
+    assert.equal(rows.some(row => row.icon === 995), source !== null);
+  }
+});
+
 test('duplicate amounts collapse with a combined main-roll chance, while distinct item categories have no total rate', () => {
   const dump = require('../data/definitions/npc-drops.json');
   const result = buildDrops({ table: dump.tables.guard }, names);

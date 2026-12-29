@@ -33,7 +33,9 @@ function show(api, player, npc, definition, dropNpc = npc) {
   const npcId = definition.getId();
   const query = { player, npc: dropNpc, npcId, source: null };
   api.emitCustomEvent('npc-drops:describe', query);
-  const display = buildDrops(query.source, id => api.core.ItemDefinition.forId(id).getName());
+  const rewards = { player, npc, npcId, name: definition.getName(), entries: [] };
+  api.emitCustomEvent('monster-examine:echo-rewards', rewards);
+  const display = buildDrops(query.source, id => api.core.ItemDefinition.forId(id).getName(), rewards.entries);
   const rows = groupRows(display.rows);
   const parts = splitRows(rows);
   const lines = combatFacts(api.core, player, npc, definition);

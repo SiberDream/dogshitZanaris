@@ -2,10 +2,10 @@
 const { stateful } = require('../../npcs/OrderedRewards.NpcDrops');
 const MAX_ROWS = 600;
 const MAX_VISITS = 4000;
-const GROUPS = { guaranteed: 'Guaranteed', main: 'Main table', shared: 'Shared tables', tertiary: 'Tertiary rolls', conditional: 'Conditional rewards' };
+const GROUPS = { echo: 'Echo equipment', guaranteed: 'Guaranteed', main: 'Main table', shared: 'Shared tables', tertiary: 'Tertiary rolls', conditional: 'Conditional rewards' };
 const GROUP_HELP = { guaranteed: 'Given on every eligible kill', main: 'The regular reward roll',
   shared: 'Rewards from nested tables', tertiary: 'Extra rolls alongside the main loot',
-  conditional: 'Conditions or reward progress' };
+  conditional: 'Conditions or reward progress', echo: 'Rewards for completing the Echo encounter. Rates are per Echo completion.' };
 /** How often one hit on a shared-table row rolls that table: "1 to 3 times, 2 on average". */
 function rollCounts(weights) {
   const counts = weights.filter(row => row.weight > 0), rolls = counts.map(row => row.rolls);
@@ -120,7 +120,7 @@ function shownEntries(entries) {
     return items.map(item => ({ ...item, bundled: true }));
   });
 }
-function buildDrops(source, itemName) {
+function buildDrops(source, itemName, echoRewards = []) {
   const rows = [];
   let visits = 0, truncated = false, incomplete = false;
   function each(entries, callback) {
@@ -208,8 +208,9 @@ function buildDrops(source, itemName) {
       { group: 'conditional', path: context.path, sourceGroup: context.sourceGroup,
         progression: true, reasons: ['Requires reward progress built up over earlier kills.'] }, depth + 1);
   }
+  each(echoRewards, entry => visit(entry, rateOf(entry), { group: 'echo' }));
   const table = source?.table;
-  if (!table) return { rows, note: 'Drop source unavailable. Encounter loot may apply.' };
+  if (!table) return { rows, note: rows.length ? 'Normal drop source unavailable. Echo chances are shown before boosts.' : 'Drop source unavailable. Encounter loot may apply.' };
   // A chain that keeps no state has fixed per-kill chances: each stage is rolled only if every earlier
   // one missed, and the standard table only if all of them did.
   const chain = table.reward_chain;

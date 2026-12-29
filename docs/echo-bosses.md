@@ -24,6 +24,10 @@ its League VI behavior. All eleven Echo objectives use League X's existing point
 equipment from either season counts. The four-distinct-boss milestone requires Varlamore
 alongside two other Echo regions under League X's existing three-region limit.
 
+Monster Examine shows these drops in a separate **Echo equipment** section on both the
+normal boss and its Echo. The section lists each item's base chance per Echo completion
+and the first-copy guarantee.
+
 RuneLite's native Varlamore card shows Amoxliatl's count and personal best. Sol Heredit reports
 his own count and time after each kill, and both bosses count separately toward Echo objectives.
 Sol uses the existing League V encounter implementation, including the limitations below.

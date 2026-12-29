@@ -377,7 +377,8 @@ test("League X keeps the saved Amoxliatl guarantee and commits each session once
 
 test("League X enables every source encounter and rolls both reward tables once per unique item", () => {
   const Leagues = require("../plugins/modes/echobosses/Leagues.EchoBosses");
-  Loot.attach(pluginApi());
+  const hooks = new Map();
+  Loot.attach({ ...pluginApi(), onCustomEvent: (name, handler) => hooks.set(name, handler) });
   const rewards = {
     cerberus: ["FANG_OF_THE_HOUND", "THE_DOGSWORD"],
     "kalphite-queen": ["DRYGORE_BLOWPIPE_EMPTY_"],
@@ -400,6 +401,27 @@ test("League X enables every source encounter and rolls both reward tables once 
   const dogsword = ItemIdentifiers.THE_DOGSWORD;
   assert.deepEqual(Loot.rollUniques("cerberus", 50, { [`cerberus:${fang}`]: true }, () => 0.99, 9)
     .map((drop) => drop.itemId), [dogsword], "each item's guarantee follows its own saved receipt");
+
+  const viewer = leaguePlayer("EchoExamine", { league: 9 });
+  const describe = (player, npc, { npcId = npc.getId(), name = npc.getDefinition().getName() } = {}) => {
+    const event = { player, npc, npcId, name, entries: [] };
+    hooks.get("monster-examine:echo-rewards")(event);
+    return event.entries;
+  };
+  for (const { boss, normalId, normal } of Actors.ROLES) {
+    const npc = normalId ? new core.NPC(normalId, new core.Location(3200, 3200, 0)) : spawn(normal);
+    const expected = rewards[boss].map(item => ItemIdentifiers[item]);
+    assert.deepEqual(describe(viewer, npc).map(row => row.item_id), expected, boss);
+    npc.setAttribute(Sessions.ENCOUNTER_ATTRIBUTE, { boss });
+    assert.deepEqual(describe(viewer, npc, { npcId: -1, name: "Echo" }).map(row => row.item_id), expected, boss);
+    assert.deepEqual(describe(leaguePlayer("LeagueIV", { league: 4 }), npc), [], boss);
+  }
+  const amox = spawn("amoxliatl");
+  const equipment = describe(viewer, amox);
+  assert.deepEqual(equipment.map(row => [row.item_id, row.out_of]), [[ItemIdentifiers.INFERNAL_TECPATL, 30]]);
+  assert.match(equipment[0].notes.join(" "), /Guaranteed by 60 Echo completions/);
+  assert.deepEqual(describe(viewer, amox, { npcId: -1 }), [], "a different NPC named Amoxliatl does not get the preview");
+  assert.equal(viewer.getAttribute(Loot.LOOT_ATTRIBUTE), undefined, "examine never records a kill or grants an item");
 });
 
 test("Raging Echoes: the shared Echoes run, credit and count toward its own tasks; Amoxliatl's is Demonic Pacts' only; no Pacts equipment drops", (t) => {
