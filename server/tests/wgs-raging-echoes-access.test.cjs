@@ -21,7 +21,9 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   PM.emitServerStartup({});
-  PM.createApi("WgsAccessTest").onCustomEvent("league:profile", (request) => { request.league = leagues.get(request.player) ?? request.league; });
+  PM.createApi("WgsAccessTest").onCustomEvent("league:profile", (request) => { const season = leagues.get(request.player);
+    request.league = season === 9 ? 4 : season ?? request.league;
+    request.leagueType = season; });
 });
 after(() => PM.emitServerShutdown({}));
 
@@ -40,7 +42,11 @@ function player(t, name, league, x, y, z = 0) {
 const at = (p) => [p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()];
 const stage = (p) => QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "while_guthix_sleeps").getStage(p);
 
-for (const [league, open] of [[5, true], [null, false]]) test(`league ${league}: the temple and the chasm are ${open ? "open" : "shut"} without the quest`, (t) => {
+for (const [league, open] of [[5, true], [9, true], [null, false]]) test(`league ${league}: the temple and the chasm are ${open ? "open" : "shut"} without the quest`, (t) => {
+  const access = { player: player(t, `wgsaccess${league}`, league, 3229, 9527, 2), allowed: false };
+  PM.emitCustomEvent("wgs:temple-bypass", access);
+  assert.equal(access.allowed, open, "the teleport scroll uses the same access rule");
+
   const temple = player(t, `wgstemple${league}`, league, 4061, 4466);
   const varbits = new Map();
   const sender = temple.getPacketSender(), send = sender.sendVarbit.bind(sender);

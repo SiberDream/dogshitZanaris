@@ -13,7 +13,7 @@ object ClientCachePatches {
     private const val LEAGUE_TASK_COMPLETE = 9470
     private const val STOCK_TASK_POSITIONS = 1984
     // League X's taskCompletionVarps in league-variants.json, also read by the browser CS2 patch.
-    const val LEAGUE_X_TASK_COMPLETION_VARP = 6398
+    val leagueXTaskCompletionVarps = listOf(6398, 6400, 6401)
 
     /**
      * Enum 850: the world the Grouping tab (interface 76) suggests for each activity. Script 435
@@ -54,25 +54,28 @@ object ClientCachePatches {
         val input = ByteBuffer.wrap(script)
         require(input.get(0).toInt() == 0 && input.getShort(1).toInt() == 33 && input.getInt(3) == 0 &&
             input.getShort(7).toInt() == 0 && input.getInt(9) == 32) { "unexpected League task completion script" }
-        // For positions in the appended word, return testbit(varp, position - 1984).
-        val prefix = ByteBuffer.allocate(63)
+        // Each word checks its upper bound and returns its bit, or skips to the next word.
+        val prefix = ByteBuffer.allocate(18 + 45 * leagueXTaskCompletionVarps.size)
             .putShort(33).putInt(0)
             .putShort(0).putInt(STOCK_TASK_POSITIONS)
-            .putShort(9).putInt(9)
-            .putShort(33).putInt(0)
-            .putShort(0).putInt(STOCK_TASK_POSITIONS + Int.SIZE_BITS)
-            .putShort(32).putInt(6)
-            .putShort(1).putInt(LEAGUE_X_TASK_COMPLETION_VARP)
-            .putShort(33).putInt(0)
-            .putShort(0).putInt(STOCK_TASK_POSITIONS)
-            .putShort(4001).put(0)
-            .putShort(4010).put(0)
-            .putShort(21).put(0)
-            .array()
+            .putShort(9).putInt(9 * leagueXTaskCompletionVarps.size)
+        leagueXTaskCompletionVarps.forEachIndexed { word, varp ->
+            val start = STOCK_TASK_POSITIONS + word * Int.SIZE_BITS
+            prefix.putShort(33).putInt(0)
+                .putShort(0).putInt(start + Int.SIZE_BITS)
+                .putShort(32).putInt(6)
+                .putShort(1).putInt(varp)
+                .putShort(33).putInt(0)
+                .putShort(0).putInt(start)
+                .putShort(4001).put(0)
+                .putShort(4010).put(0)
+                .putShort(21).put(0)
+        }
+        val extra = prefix.array()
         val switchLength = input.getShort(script.size - 2).toInt() and 0xffff
         val footer = script.size - 2 - switchLength - 16
-        val patched = script.copyOfRange(0, 1) + prefix + script.copyOfRange(1, script.size)
-        ByteBuffer.wrap(patched).putInt(footer + prefix.size, input.getInt(footer) + 12)
+        val patched = script.copyOfRange(0, 1) + extra + script.copyOfRange(1, script.size)
+        ByteBuffer.wrap(patched).putInt(footer + extra.size, input.getInt(footer) + 3 + 9 * leagueXTaskCompletionVarps.size)
         patched
     }
 

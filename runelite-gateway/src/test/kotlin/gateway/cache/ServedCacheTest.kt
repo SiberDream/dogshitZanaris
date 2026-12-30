@@ -19,7 +19,7 @@ class ServedCacheTest {
     private val plain = ClientCache(cache)
 
     @Test
-    fun `only League X serves a native completion script with an appended task word`() {
+    fun `only League X serves a native completion script with three appended task words`() {
         val archive = 12
         val group = 9470
         var league = 9
@@ -27,20 +27,26 @@ class ServedCacheTest {
         val stock = checkNotNull(cache.file(archive, group))
         val patched = Container.decompress(checkNotNull(served.refresh().container(archive, group)))
         val extra = patched.size - stock.size
-        assertEquals(63, extra)
+        assertEquals(153, extra)
         val before = ByteBuffer.wrap(stock)
         val after = ByteBuffer.wrap(patched)
         val switchLength = before.getShort(stock.size - 2).toInt() and 0xffff
         val footer = stock.size - 2 - switchLength - 16
-        assertEquals(before.getInt(footer) + 12, after.getInt(footer + extra))
+        assertEquals(before.getInt(footer) + 30, after.getInt(footer + extra))
         assertArrayEquals(stock.copyOfRange(1, footer), patched.copyOfRange(1 + extra, footer + extra))
         assertArrayEquals(stock.copyOfRange(footer + 4, stock.size), patched.copyOfRange(footer + extra + 4, patched.size))
         assertEquals(1984, after.getInt(9))
-        assertEquals(2016, after.getInt(27))
-        assertEquals(6398, after.getInt(39))
+        assertEquals(27, after.getInt(15), "stock tasks skip all three added blocks")
         val types = VarTypes(cache)
-        assertTrue(types.varpCount <= 6398, "extension word is beyond rev 243's stock varps")
-        assertTrue(types.hasVarp(6398), "the gateway forwards the extension word")
+        assertTrue(types.varpCount <= 6398, "extension words are beyond rev 243's stock varps")
+        listOf(6398, 6400, 6401).forEachIndexed { word, varp ->
+            val offset = 45 * word
+            assertEquals(2016 + 32 * word, after.getInt(27 + offset))
+            assertEquals(6, after.getInt(33 + offset), "skip the current block at its upper bound")
+            assertEquals(varp, after.getInt(39 + offset))
+            assertEquals(1984 + 32 * word, after.getInt(51 + offset))
+            assertTrue(types.hasVarp(varp), "the gateway forwards word $varp")
+        }
         league = 6
         assertArrayEquals(stock, Container.decompress(checkNotNull(served.refresh().container(archive, group))))
     }

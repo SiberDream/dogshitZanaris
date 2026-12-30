@@ -51,18 +51,6 @@ class LeagueContentTest {
         val list = EnumDefinition.decode(served.files(ENUM_GROUP).getValue(TASK_ENUM)).entries
         val row = DbTypes.decodeRow(served.files(DbTypes.ROW_GROUP).getValue(list.getValue(position) as Int))
         assertEquals(listOf(tasks[position].second), row.columns.getValue(NAME_COLUMN).values, "League X serves the inherited task row")
-        assertEquals(tasks.size + 160 + 228 + 116 + 2, list.size, "the native list also includes both pilot tasks")
-        val last = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Obtain 50 Million XP in 3 non-combat skills") }
-        assertEquals(last.id, list.getValue(1983), "the final General task retains the last stock bit")
-        val echo = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Defeat 1 unique Echo Boss") }
-        assertEquals(echo.id, list.getValue(1984), "the first Echo task starts the extended completion word")
-        val rumours = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Complete a Hunter Rumour") }
-        val importedSlot = list.entries.single { it.value == rumours.id }.key
-        assertTrue(importedSlot >= tasks.size, "imported task uses a new completion position")
-        assertEquals(rumours.columns[NAME_COLUMN],
-            DbTypes.decodeRow(served.files(DbTypes.ROW_GROUP).getValue(rumours.id)).columns.getValue(NAME_COLUMN).values)
-        assertEquals(40, EnumDefinition.decode(served.files(ENUM_GROUP).getValue(2671)).entries.getValue(2))
-
         val name = LiveGateway.newAccount("gwlx")
         LiveGateway.login(name).use { game ->
             var page = game.awaitInterface(378, 558, 677, 679)
@@ -90,6 +78,34 @@ class LeagueContentTest {
             game.ticks(TICKS, varps)
             assertEquals(mask, (varps[varp] ?: 0) and mask, "the inherited task's completion bit")
         }
+    }
+
+    @Test
+    fun `League X serves every appended task through native JS5`() {
+        assumeTrue(league == 9, "requires a League X world")
+        val served = Served(LiveGateway.client())
+        val list = EnumDefinition.decode(served.files(ENUM_GROUP).getValue(TASK_ENUM)).entries
+        assertEquals(2080, list.size, "the native list includes all 85 appended Raging Echoes tasks")
+        val last = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Obtain 50 Million XP in 3 non-combat skills") }
+        assertEquals(last.id, list.getValue(1983), "the final General task retains the last stock bit")
+        val echo = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Defeat 1 unique Echo Boss") }
+        assertEquals(echo.id, list.getValue(1984), "the first Echo task starts the extended completion word")
+        val selection = TestCache.config.root.resolve("server/plugins/modes/data/league-x-raging-echoes-task-ids.json")
+        val ids = JsonParser.parseString(Files.readString(selection)).asJsonObject.getAsJsonArray("ids")
+        val ragingEchoes = checkNotNull(catalog(5)).toMap()
+        assertEquals(85, ids.size())
+        val rows = served.files(DbTypes.ROW_GROUP)
+        ids.forEachIndexed { offset, task ->
+            val id = task.asString
+            val row = DbTypes.decodeRow(rows.getValue(list.getValue(1995 + offset) as Int))
+            assertEquals(listOf(ragingEchoes.getValue(id)), row.columns.getValue(NAME_COLUMN).values, id)
+        }
+        val rumours = content.dbRows.single { it.columns[NAME_COLUMN] == listOf("Complete a Hunter Rumour") }
+        val importedSlot = list.entries.single { it.value == rumours.id }.key
+        assertTrue(importedSlot >= 1480, "imported task uses a new completion position")
+        assertEquals(rumours.columns[NAME_COLUMN],
+            DbTypes.decodeRow(rows.getValue(rumours.id)).columns.getValue(NAME_COLUMN).values)
+        assertEquals(40, EnumDefinition.decode(served.files(ENUM_GROUP).getValue(2671)).entries.getValue(2))
     }
 
     private fun HeadlessClient.Game.awaitInterface(vararg ids: Int): Int {

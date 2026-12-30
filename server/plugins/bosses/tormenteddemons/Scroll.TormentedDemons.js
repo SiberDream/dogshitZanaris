@@ -2,7 +2,7 @@
 
 /**
  * The Guthixian temple teleport (Wiki): a scroll the demons drop that teleports to the temple
- * entrance at the bottom of the Chasm of Tears, once While Guthix Sleeps is complete (or in Raging Echoes). The chasm
+ * entrance at the bottom of the Chasm of Tears, once the quest or league grants access. The chasm
  * itself belongs to the quest (plugins/quests/wgs/Chasm.WhileGuthixSleeps.js), which takes the
  * player in on arrival ("wgs:enter-chasm").
  *
@@ -14,7 +14,6 @@ const Shared = require("./Shared.TormentedDemons");
 
 const SCROLL_NAME = "Guthixian temple teleport";
 const SCROLL = 29684;
-const QUEST_KEY = "while_guthix_sleeps";
 const LOCKED_MESSAGE = "You need to complete the While Guthix Sleeps quest before you can teleport to Ancient Guthixian Temple.";
 /** Wiki: the scroll's destination, before the skulls at the foot of the temple walls. */
 const DESTINATION = Object.freeze([4063, 4557, 0]);
@@ -32,17 +31,14 @@ function scrollTeleport() {
   return teleportType;
 }
 
-function questComplete(player) {
-  const request = { player, key: QUEST_KEY, complete: false };
-  Shared.api().emitCustomEvent("quest:is-complete", request);
-  return request.complete === true;
-}
-
-/** Raging Echoes reaches the temple without the quest (Wiki), the scroll included (its bug fix there). */
-function leagueFive(player) {
-  const request = { player, league: null };
-  Shared.api().emitCustomEvent("league:profile", request);
-  return request.league === 5;
+function templeOpen(player) {
+  const api = Shared.api();
+  const quest = { player, key: "while_guthix_sleeps", complete: false };
+  api.emitCustomEvent("quest:is-complete", quest);
+  if (quest.complete === true) return true;
+  const bypass = { player, allowed: false };
+  api.emitCustomEvent("wgs:temple-bypass", bypass);
+  return bypass.allowed;
 }
 
 /** The clicked slot, else wherever the scroll is now, as a "teleport-scroll:read" source. */
@@ -62,7 +58,7 @@ function inventoryScroll(player, slot) {
 
 function readScroll({ player, slot, source = inventoryScroll(player, slot) }) {
   const { Location, TeleportHandler, Graphic } = Shared.core();
-  if (!questComplete(player) && !leagueFive(player)) {
+  if (!templeOpen(player)) {
     player.sendMessage(LOCKED_MESSAGE);
     return;
   }
@@ -99,4 +95,4 @@ function attach(api) {
   api.onCustomEvent("teleport-scroll:destinations", describeScrolls);
 }
 
-module.exports = { attach, _test: { readScroll, questComplete } };
+module.exports = { attach, _test: { readScroll, templeOpen } };

@@ -82,6 +82,7 @@ before(async () => {
   require("../plugins/modes/Base.LeagueMode").register(api);
   require("../plugins/modes/Points.LeagueMode").register(api);
   require("../plugins/modes/Tasks.LeagueMode").register(api);
+  require("../plugins/npcs/RedberryAntelope.plugin").register(api);
 });
 
 /** A real player whose packets are recorded in order; logged in as a new character of `profile`. */
@@ -310,7 +311,7 @@ test("League X preserves its existing positions and appends distinct regional an
     const imported = custom.tasks.slice(reloaded.tasks.length, firstRegionalPosition);
     const regional = custom.tasks.slice(firstRegionalPosition, firstGeneralPosition);
     const general = custom.tasks.slice(firstGeneralPosition, 1984);
-    const echo = custom.tasks.slice(1984);
+    const echo = custom.tasks.slice(1984, 1995);
     assert.deepEqual(custom.tasks.slice(0, reloaded.tasks.length), reloaded.tasks);
     assert.equal(imported.length, 160);
     assert.ok(imported.every((task) => task.area === 21 && !task.pactTask && task.trigger));
@@ -351,7 +352,7 @@ test("League X preserves its existing positions and appends distinct regional an
       ["equip-3-unique-echo-items", 1993, 80, false],
       ["equip-four-unique-echo-items", 1994, 200, false],
     ]);
-    assert.equal(rows.length, 1995);
+    assert.equal(rows.length, 2080);
     assert.doesNotThrow(() => encodeContentData("server", customLeague.sent.content.at(-1)));
     assert.equal(rows[1480].rowId, tasks.rowId(9, 1480));
     assert.equal(dataset(original, "dbRowOverrides").length, 1480);
@@ -430,6 +431,97 @@ test("League X preserves its existing positions and appends distinct regional an
   } finally {
     worldLeague = previous;
   }
+});
+
+test("League X appends the Raging Echoes tasks with their gates and restores all three completion words", (t) => {
+  const previous = worldLeague;
+  const savedAreas = custom["league:areas"];
+  const unlocked = [1, 2];
+  custom["league:areas"] = [(query) => Object.assign(query, {
+    league: 4, leagueType: 9, areas: [1, 2, 3, 5, 6, 7, 8, 20, 21], unlocked,
+  })];
+  worldLeague = 9;
+  t.after(() => {
+    worldLeague = previous;
+    if (savedAreas) custom["league:areas"] = savedAreas;
+    else delete custom["league:areas"];
+    completedQuests.delete("Perilous Moons");
+  });
+
+  const common = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+  const ids = require("../plugins/modes/data/league-x-raging-echoes-task-ids.json").ids;
+  const rows = common.catalog(9).tasks.slice(1995);
+  const rates = new Map(common.catalog(4).tasks.map(task => [task.tier, task.points]));
+  assert.equal(ids.length, 85);
+  assert.deepEqual(rows.map(task => task.id), ids);
+  for (const [offset, task] of rows.entries()) {
+    const source = common.task(5, task.id);
+    assert.deepEqual(task, { ...source, index: 1995 + offset, points: rates.get(source.tier), pactTask: false });
+  }
+  assert.deepEqual(rows.filter(task => task.trigger === null).map(task => task.id), [
+    "buy-a-candle-in-lumbridge", "make-a-pie-for-romily", "provide-terry-a-buckle", "give-a-dwarf-redberry-antelope",
+  ], "these four interactions already award the task ID directly");
+
+  const player = character("league-x-l5-tasks", "league-x");
+  const event = (name, payload) => api.emitCustomEvent(name, { player, ...payload });
+  const assertBit = (position, expected, subject = player) => {
+    const words = [...completionVarps(), 6398, 6400, 6401];
+    const value = subject.sent.varps.get(words[Math.floor(position / 32)]);
+    assert.equal((value >>> (position % 32)) & 1, expected, `completion position ${position}`);
+  };
+  for (const word of [6398, 6400, 6401]) assert.equal(player.sent.varps.get(word), 0);
+
+  event("food:eaten", { itemId: core.ItemIdentifiers.BANANA });
+  assertBit(1995, 1);
+  const raid = { player, id: "100-chambers-of-xeric" };
+  api.emitCustomEvent("league:task-available", raid);
+  assert.equal(raid.available, false);
+  unlocked.push(20);
+  api.emitCustomEvent("league:task-available", raid);
+  assert.equal(raid.available, true, "Kourend's area ID is 20");
+  event("combat-achievements:kill", { monster: "Chambers of Xeric", amount: 99 });
+  assert.ok(!completed(player).includes(raid.id));
+  event("combat-achievements:kill", { monster: "Chambers of Xeric", amount: 1 });
+  assert.ok(completed(player).includes("100-chambers-of-xeric"));
+
+  event("colosseum:glory", { glory: 20000 });
+  player.setAttribute("viero:redberry-antelope", 3);
+  event("league:login", { league: 4, leagueType: 9 });
+  completedQuests.add("Perilous Moons");
+  event("quest:completed", { quest: { name: "Perilous Moons" } });
+  assertBit(2079, 0);
+  assert.ok(!completed(player).includes("give-a-dwarf-redberry-antelope"));
+  assert.ok(!completed(player).includes("complete-perilous-moons"));
+
+  unlocked.push(21);
+  event("league:area-unlocked", { league: 4, leagueType: 9, area: 21 });
+  assert.ok(completed(player).includes("complete-perilous-moons"), "catch up the quest on area unlock");
+  assert.ok(completed(player).includes("give-a-dwarf-redberry-antelope"), "catch up a one-time delivery");
+  event("colosseum:glory", { glory: 19999 });
+  assertBit(2079, 0);
+  event("colosseum:glory", { glory: 20000 });
+  assertBit(2079, 1);
+
+  for (const position of [1983, 1984, 2015, 2016]) {
+    event("league:complete-task", { id: common.catalog(9).tasks[position].id });
+    assertBit(position, 1);
+  }
+  for (const position of [2047, 2048]) {
+    event("league:complete-task", { id: common.catalog(9).tasks[position].id });
+    assertBit(position, 0);
+  }
+  unlocked.push(5, 6);
+  for (const position of [2047, 2048]) {
+    event("league:complete-task", { id: common.catalog(9).tasks[position].id });
+    assertBit(position, 1);
+  }
+
+  const restored = character("league-x-l5-tasks", "league-x", { login: false });
+  restored.setAttribute("league:type", 9);
+  restored.setAttribute("league:tasks", player.getAttribute("league:tasks"));
+  api.emitCustomEvent("league:login", { player: restored, league: 4, leagueType: 9 });
+  for (const position of [1983, 1984, 1995, 2015, 2016, 2047, 2048, 2079]) assertBit(position, 1, restored);
+  assert.equal(points(restored), points(player));
 });
 
 test("Demonic Pacts, the cache's own league: no catalog overrides, and a task's bit is its cache position", () => {

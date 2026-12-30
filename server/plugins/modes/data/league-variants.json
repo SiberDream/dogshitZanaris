@@ -14,7 +14,7 @@
       "scytheBloodRunes": { "fromTier": 0, "runesPerCharge": 3 },
       "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 }
     },
-    "taskCompletionVarps": [6398],
+    "taskCompletionVarps": [6398, 6400, 6401],
     "echoEquipmentTypes": [6, 5],
     "echoWeaknessSourceType": 6,
     "echoBosses": {
@@ -45,7 +45,8 @@
       { "sourceType": 6, "area": 21 },
       { "sourceType": 6, "idsFile": "league-x-regional-task-ids.json" },
       { "sourceType": 6, "idsFile": "league-x-general-task-ids.json" },
-      { "sourceType": 6, "idsFile": "league-x-echo-task-ids.json", "includeEchoEquipment": true }
+      { "sourceType": 6, "idsFile": "league-x-echo-task-ids.json", "includeEchoEquipment": true },
+      { "sourceType": 5, "idsFile": "league-x-raging-echoes-task-ids.json" }
     ]
   }
 }

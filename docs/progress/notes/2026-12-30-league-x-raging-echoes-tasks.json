@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-30, branch feat/league-x-raging-echoes-tasks: League X appends 85 distinct Raging Echoes objectives at positions 1995–2079. They use the existing Raging Echoes award mappings and direct NPC interaction awards, region gates and Reloaded tier points. The browser client and RuneLite gateway read two additional completion words, and saved task IDs retain their positions. The sapphire lantern route and Guthixian temple scroll now use the same Tormented Demons access rule in League X. Viero’s one-time delivery catches up from saved dialogue progress. Verified by 173 server tests, the browser’s real completion script and worktree play through the agent MCP. Banana, Hans and Field ration credit survived a relog across all three completion words, and Field ration credit required Kourend. Retail league task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-x-raging-echoes-task-ids.json",
+    "server/tests/league-tasks.test.cjs",
+    "server/tests/wgs-raging-echoes-access.test.cjs"
+  ]
+}

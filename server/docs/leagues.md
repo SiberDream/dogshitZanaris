@@ -56,18 +56,25 @@ random events, Port master dialogue, and XP and Combat Achievement milestones.
 The existing superior Slayer, timed chicken and STASH tasks own the credit for
 six differently named entries with the same completion rules. Distinct milestones
 can still be earned in the same activity, such as burying one bone and six bones.
-League X preserves those 1,984 task positions and adds a completion word (varp 6398)
-for positions 1984–2015. The RuneLite gateway serves the extended completion script
-in League X and the browser client can read the same word. Completion and points
-still reload from the same saved task IDs.
+League X appends 11 Echo kill and equipment objectives at positions 1984–1994.
+The Varlamore Echo pilot opens after choosing the region and completing The Heart
+of Darkness. Amoxliatl drops the reusable Varlamore echo orb at 1/40, with the
+40th kill guaranteed if dry. Echo Amoxliatl drops Infernal tecpatl at 1/30, with
+the 60th Echo kill guaranteed for the first copy.
 
-The Echo pilot opens after a player picks Varlamore and completes The Heart of
-Darkness. Regular Amoxliatl drops the reusable Varlamore echo orb at 1/40, with
-the 40th kill guaranteed if dry. Echo Amoxliatl reuses the League VI fight and
-drops Infernal tecpatl at 1/30, with the 60th Echo kill guaranteed for the first
-copy. The pilot appends the first unique Echo boss kill and first unique Echo
-item equip tasks (80 points each). The remaining nine Echo objectives fit the
-extended list and are pending the wider Echo rollout.
+League X then appends 85 Raging Echoes objectives at positions 1995–2079 from
+`plugins/modes/data/league-x-raging-echoes-task-ids.json`. They keep their
+Raging Echoes objectives and region requirements and award Reloaded tier points.
+The task for Perilous Moons can credit when Varlamore grants the quest or on
+login for characters who already have it. Viero's one-time redberry antelope
+delivery also catches up from saved dialogue progress. The Ancient Guthixian Temple uses
+Raging Echoes' sapphire lantern route and scroll access in League X so players
+can reach Tormented Demons without While Guthix Sleeps.
+
+The browser client and RuneLite gateway read League X's extra completion words
+from varps 6398, 6400 and 6401. They cover positions 1984–2015, 2016–2047 and
+2048–2079 respectively. Existing positions and saved task IDs stay in place.
+Completion and points reload from those IDs.
 
 The preset is declared in `plugins/modes/data/league-variants.json`. Inside existing
 League hooks, `league` is the rules type (4 for League X) and `leagueType` is the

@@ -80,6 +80,11 @@ function line(event) {
   }
 }
 
+/** The dish is accepted only once. Credit deliveries saved before this task was added. */
+function creditSavedDelivery({ player }) {
+  if (progress(player) >= 3) emit("league:complete-task", { player, id: TASK });
+}
+
 module.exports = {
   name: "RedberryAntelope",
   description: "Viero's redberry antelope request: Marla cooks it from raw sunlight antelope and redberries.",
@@ -92,5 +97,7 @@ module.exports = {
     api.onNpcDialogueCondition(condition);
     api.onCustomEvent("npc-dialogue:line", line);
     api.onCustomEvent("npc-dialogue:choice", again);
+    api.onCustomEvent("league:login", creditSavedDelivery);
+    api.onCustomEvent("league:area-unlocked", creditSavedDelivery);
   },
 };

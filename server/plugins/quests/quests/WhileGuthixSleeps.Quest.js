@@ -24,10 +24,17 @@ module.exports = function registerWhileGuthixSleeps(api) {
   const held = (p,id) => p.getInventory().contains(id);
   const stage = p => quest.getStage(p);
   const advance = (p,s) => { if(stage(p)<s) quest.setStage(p,s); };
-  // The chasm, the temple and its demons are open once the quest is done, and to a Raging Echoes character
-  // without it (Wiki, Raging Echoes League: "the only requirement is a Sapphire Lantern").
-  const open = p => stage(p)>=900 || leagueOf(p)===5;
-  const leagueOf = p => { const request={player:p,league:null}; api.emitCustomEvent('league:profile',request); return request.league; };
+  // Raging Echoes uses the sapphire lantern route without the quest. League X imports the temple tasks.
+  const TEMPLE_ACCESS_SEASONS = new Set([5, 9]);
+  function leagueTempleBypass(player) {
+    const query = { player, league: null };
+    api.emitCustomEvent('league:profile', query);
+    return TEMPLE_ACCESS_SEASONS.has(query.leagueType ?? query.league);
+  }
+  const open = player => stage(player) >= 900 || leagueTempleBypass(player);
+  function templeBypass(query) {
+    query.allowed = leagueTempleBypass(query.player);
+  }
   const play = (p,id,variant,select) => startTranscript(api,p,id,PAGE,variant,select);
   const equipped = (p,id) => p.getEquipment().getItems().some(i=>i?.getId()===id);
   function give(p,id,amount=1) {
@@ -99,6 +106,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
     onReward: reward,
     buildJournal: journal,
   });
+  api.onCustomEvent('wgs:temple-bypass', templeBypass);
   progress = require('../wgs/Progress.WhileGuthixSleeps')({api,quest,stage,held,val,ATTRIBUTES});
   const { mark } = progress;
   function reward(p) {
