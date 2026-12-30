@@ -1,0 +1,5 @@
+{
+  "item": "Leagues/Area unlocks",
+  "note": "2026-12-30, branch feat/league-x-prestige-quests. League X carries recorded manual quest completions and their quest points across prestige. The quest starter offers the recorded item and XP rewards once per run and reports missing start requirements. Automatic and developer completions are excluded. Verified by server/tests/league-x-prestige-quests.test.cjs with a reset and reload, the Fremennik Isles starter, missing skill and quest requirements, chosen combat XP and its helm. A local League X run completed Cook's Assistant, prestiged through the Sage and claimed the XP at the Cook, who returned to his post-quest dialogue on the next click. Older completions without provenance and unlisted quest-specific handovers remain outside reclaim coverage. Existing task statuses are unchanged.",
+  "implementedIn": ["server/plugins/modes/league/QuestRewards.LeagueMode.js", "server/tests/league-x-prestige-quests.test.cjs"]
+}

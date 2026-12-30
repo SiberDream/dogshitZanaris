@@ -21,6 +21,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
   const { createFremennikTrialsState } = require("../fremenniktrials/State.FremennikTrials");
   const { createTalkGuard, startTalk } = require("../fremenniktrials/Talk.FremennikTrials");
+  const attachName = require("../fremenniktrials/Name.FremennikTrials");
 
   const ctx = createFremennikTrialsState(api);
   const { NPC, T, STAGE_STARTED, STAGE_COMPLETE, VOTES_REQUIRED } = ctx;
@@ -212,6 +213,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
 
   const quest = registerQuest(api, {
     key: "fremennik_trials",
+    prestigeKeepAttributes: [attachName.NAME_ATTRIBUTE],
     name: "The Fremennik Trials",
     varpId: ctx.VARP,
     varpValue: ctx.nativeProgress,
@@ -242,7 +244,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
   require("../fremenniktrials/Seer.FremennikTrials")(api, ctx);
   require("../fremenniktrials/Warrior.FremennikTrials")(api, ctx);
   require("../fremenniktrials/PlayerHeads.FremennikTrials")(api, ctx);
-  require("../fremenniktrials/Name.FremennikTrials")(api, ctx);
+  attachName(api, ctx);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

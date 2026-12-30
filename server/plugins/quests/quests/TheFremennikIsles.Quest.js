@@ -2345,6 +2345,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       { skillId: Skill.WOODCUTTING.getIndex(), amount: 10000, label: "Woodcutting" },
     ],
     rewardItemId: HELM_OF_NEITIZNOT,
+    prestigeXpChoice: { count: 2, amount: 10000, skills: [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS] },
     rewardItemLabel: "Helm of Neitiznot",
     otherRewards: ["Two lots of 10,000 Combat experience (Attack, Strength, Defence or Hitpoints)"],
     buildJournal,

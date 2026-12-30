@@ -123,7 +123,7 @@ function completeAllQuests(api, player) {
     for (const quest of QuestRuntime.getRegisteredQuests()) {
       try {
         // prompts: false: no reward choice pop-ups (The Fremennik Isles' combat XP).
-        if (quest.complete(player, { scroll: false, announce: false, prompts: false })) completed++;
+        if (quest.complete(player, { scroll: false, announce: false, prompts: false, source: "admin" })) completed++;
         else alreadyComplete++;
       } catch (error) {
         errors.push(quest.name);
@@ -202,7 +202,7 @@ function questCommand({ player, parts }) {
   }
   const [quest] = matches;
   if (action === "complete") {
-    if (!quest.complete(player)) {
+    if (!quest.complete(player, { source: "admin" })) {
       // A quest that can't be completed yet (a miniquest whose parent quest isn't done) says so.
       player.sendMessage(quest.isComplete(player) ? `${quest.name} is already complete.` : `${quest.name} can't be completed yet.`);
     }
@@ -231,7 +231,7 @@ function adminQuestRequest(event) {
       event.error = "Choose a registered quest and Complete or Reset.";
       return;
     }
-    if (action === "complete") quest.complete(player);
+    if (action === "complete") quest.complete(player, { source: "admin" });
     else resetQuest(player, quest);
     event.message = describe(player, quest);
   }

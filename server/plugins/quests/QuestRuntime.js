@@ -1188,19 +1188,24 @@ function registerQuest(api, def) {
       player.setAttribute(QUEST_POINTS_ATTRIBUTE, points | 0);
       player.getPacketSender().sendConfig(QUEST_POINTS_VARP, points | 0);
 
-      if (def.onReward) {
-        // A reward's XP may level a skill: hold that level-up until the scroll below has been
-        // shown and closed, as live does, rather than opening a pop-up that the scroll wipes.
-        const scrollPending = options.scroll !== false;
-        if (scrollPending) preparingCompletionScrolls.add(player);
-        try {
-          def.onReward(player, quest, options);
-        } finally {
-          if (scrollPending) preparingCompletionScrolls.delete(player);
+      const reward = { player, quest, options, granted: false };
+      api.emitCustomEvent?.("quest:reward-started", reward);
+      try {
+        if (def.onReward) {
+          // Hold any reward level-up until the completion scroll has closed.
+          const scrollPending = options.scroll !== false;
+          if (scrollPending) preparingCompletionScrolls.add(player);
+          try {
+            def.onReward(player, quest, options);
+          } finally {
+            if (scrollPending) preparingCompletionScrolls.delete(player);
+          }
         }
+        if (def.rewardItemId !== undefined) giveReward(player, def.rewardItemId, 1);
+        reward.granted = true;
+      } finally {
+        api.emitCustomEvent?.("quest:reward-finished", reward);
       }
-      // A plain add would clamp at a capped stack; giveReward's forceAdd floors what does not fit.
-      if (def.rewardItemId !== undefined) giveReward(player, def.rewardItemId, 1);
       quest.announceCompletion(player, options);
       // `options` as passed in: listeners can tell a played completion from a quest pack's (scroll: false).
       api.emitCustomEvent?.("quest:completed", { player, key: def.key, quest, options });

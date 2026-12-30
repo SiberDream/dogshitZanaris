@@ -153,9 +153,25 @@ the final confirmation.
 The reset logs you out and starts the League X character at combat level 3 in Lumbridge,
 with the retained items in the backpack. Fresh League X characters receive the
 Tutorial Island kit in their backpack, with the tutorial's 25 coins in the bank.
-After prestige, the full kit goes directly to the bank. The reset clears previous
-progress and item storage, including the old bank. Preferences such as roof visibility, keybinds, and layout
-carry over. Other character profiles are unaffected.
+After prestige, the full kit goes directly to the bank. The reset clears current-run
+progress and item storage, including the old bank. Preferences such as roof visibility,
+keybinds, and layout carry over. Other character profiles are unaffected.
+
+Manual quest completions recorded since this feature was enabled carry over with their
+quest points. Area grants, starter grants and developer completions do not earn prestige
+rewards. Older saves have no reliable completion-source record.
+
+Return to a quest's original starter after prestiging and choose **Claim rewards**.
+The starter lists any missing start requirements. Once met, claim the recorded XP at
+the current run's rate and the quest items once per prestige. Leave room for the items
+in your inventory. If the quest has a supported XP choice, choose its skills before
+confirming the payout. Claiming leaves the completion and its quest points in place.
+Area restrictions still apply to access to the starter and quest destinations.
+
+The reward record covers fixed XP and the items delivered by the quest completion
+handler. Quests that give items earlier or hand out optional rewards through later
+dialogue need their own reward declaration. Fairytale II's lamp and the Fremennik Isles'
+combat XP choices have explicit support.
 
 The first eight prestiges unlock one permanent relic from tiers one through eight.
 Prestige 9 returns to tier one. These relics are active immediately when you log back

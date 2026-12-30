@@ -1337,6 +1337,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     questPoints: 2,
+    prestigeStartRequirements: (player) => ft1Complete(player) ? [] : ["Complete Fairytale I - Growing Pains"],
+    prestigeRewardItems: [{ id: ANTIQUE_LAMP_ITEM_ID, amount: 1 }],
     xpRewards: [
       { skillId: Skill.HERBLORE.getIndex(), amount: 3500, label: "Herblore" },
       { skillId: Skill.THIEVING.getIndex(), amount: 2500, label: "Thieving" },
