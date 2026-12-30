@@ -3,6 +3,7 @@
     "name": "League X",
     "profile": "league-x",
     "baseType": 4,
+    "startQuests": ["Desert Treasure II - The Fallen Empire"],
     "questAvailabilityEnum": -1,
     "retiredRelics": ["crystal-of-memories", "treasure-seeker-preview"],
     "relicReplacements": {
@@ -34,6 +35,7 @@
       "quests": { "21": ["Twilight's Promise", "Children of the Sun"] },
       "visitVarlamoreOnUnlock": true,
       "overrides": [
+        { "rect": [36, 147, 37, 147], "area": 4, "_comment": "Smoke Devil Dungeon and Thermy lair belong to Kandarin instead of the surface square fallback." },
         { "rect": [17, 53, 19, 53], "area": 21 },
         { "rect": [23, 87, 23, 87], "area": 21 }
       ],

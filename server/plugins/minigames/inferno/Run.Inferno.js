@@ -19,6 +19,7 @@ const DEFEATED_MESSAGE = "You have been defeated!";
 const ATTR_WAVE = "inferno:wave";
 /** ::infernowave outside a run: the wave the next run starts at (not saved). */
 const ATTR_START_WAVE = "inferno:start-wave";
+const ATTR_ASSISTED = "inferno:assisted";
 const ATTR_SUPPORTS = "inferno:supports";
 const ATTR_COMPLETIONS = "inferno:completions";
 // The ticks the run has run for, kept over a logout so a resumed run still prints its whole length
@@ -1164,6 +1165,8 @@ function finishRun(player, wavesCleared, won) {
   const { ItemIdentifiers: Items } = core;
   const session = sessionOf(player);
   sessions.delete(player);
+  const fullRun = !!session && player.getAttribute(ATTR_ASSISTED) !== true;
+  player.setAttribute(ATTR_ASSISTED, null);
   // A pending logout request goes with the run.
   if (session?.logoutRequested) player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
   player.setAttribute(ATTR_WAVE, null);
@@ -1190,6 +1193,7 @@ function finishRun(player, wavesCleared, won) {
     player.setAttribute(ATTR_COMPLETIONS, Number(player.getAttribute(ATTR_COMPLETIONS) ?? 0) + 1);
     CombatAchievements.finish(player, true, Number(player.getAttribute(ATTR_COMPLETIONS)), true);
     give(player, Items.INFERNAL_CAPE, 1);
+    api.emitCustomEvent("inferno:run-won", { player, fullRun });
     api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.INFERNAL_CAPE, amount: 1 });
     const completionTokkul = tokkulFor(player, COMPLETION_TOKKUL);
     give(player, Items.TOKKUL, completionTokkul);
@@ -1248,6 +1252,7 @@ function exitTile() {
 function enter(player) {
   const wave = Number(player.getAttribute(ATTR_START_WAVE) ?? 1);
   player.setAttribute(ATTR_START_WAVE, null);
+  player.setAttribute(ATTR_ASSISTED, wave !== 1);
   startRun(player, wave, null, FIRST_WAVE_AFTER_LANDING_TICKS);
   player.performAnimation(new core.Animation(LANDING_ANIM));
 }
@@ -1443,6 +1448,7 @@ function setNextWave({ player, parts }) {
     player.sendMessage(`Your next Inferno run starts at wave ${wave}.`);
     return;
   }
+  player.setAttribute(ATTR_ASSISTED, true);
   if (session.nextWaveAt !== -1) {
     session.wave = wave;
     player.setAttribute(ATTR_WAVE, wave);
@@ -1473,7 +1479,7 @@ function describeEncounters({ npcIds }) {
 }
 
 module.exports = {
-  ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_ELAPSED_TICKS, ATTR_PAUSED_AT_MS, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
+  ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_ASSISTED, ATTR_ELAPSED_TICKS, ATTR_PAUSED_AT_MS, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
   KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
   init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
   enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, skipWelcomeScreen, runLogout, holdLogout,

@@ -212,7 +212,10 @@ function credit(raid, player, inTime) {
   player.setAttribute(attribute, count);
   player.sendMessage(`Your completed Chambers of Xeric${raid.challenge ? " Challenge Mode" : ""} count is: <col=ff0000>${count}</col>.`);
   // For content that asks how the raid went (a league's timed raid tasks).
-  Shared.api().emitCustomEvent("cox:completed", { player, challenge: raid.challenge === true, solo: size === 1, ticks: raid.duration, inTime });
+  Shared.api().emitCustomEvent("cox:completed", {
+    player, challenge: raid.challenge === true, solo: size === 1, ticks: raid.duration, inTime,
+    deaths: raid.deaths.length, assisted: raid.devAssisted === true,
+  });
   Shared.api().emitCustomEvent("diary:task", { player, diary: "kourend", task: "complete-a-raid-in-the-chambers-of-xeric" });
 }
 

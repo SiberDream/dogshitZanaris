@@ -26,6 +26,7 @@ module.exports = {
     zuk.init(api, combat);
     entry.init(api);
     api.persistAttribute(run.ATTR_WAVE);
+    api.persistAttribute(run.ATTR_ASSISTED);
     api.persistAttribute(run.ATTR_SUPPORTS);
     api.persistAttribute(run.ATTR_COMPLETIONS);
     api.persistAttribute(entry.ATTR_SACRIFICED);

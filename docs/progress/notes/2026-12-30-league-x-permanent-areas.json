@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Area unlocks",
+  "note": "2026-12-30, branch feat/league-x-permanent-areas: League X awards one permanent area choice for each of ten regional capstones. Misthalin has no capstone. The Lumbridge Sage lists the requirements and redeems choices. Permanent areas, completed capstones and unspent choices carry through prestige. The regular task thresholds still apply to ordinary picks. The regional access audit corrected the Smoke Devil Dungeon's ownership to Kandarin. League X now auto-completes Desert Treasure II on login without rewards, following Jagex's League VI launch rules (https://secure.runescape.com/m=news/leagues-vi-demonic-pacts---launches-today?oldschool=1). In-game checks entered Lassar with Asgarnia and the Ghorrock postquest door with Fremennik while the Desert was locked. See server/docs/leagues.md for the access audit and server/tests/league-x-prestige.test.cjs for award, streak, saved-state and region coverage. In-game smoke verified the updated Sage list and that wearing a Fire cape no longer awards a choice. Full encounter clears were not repeated. Stock league interface acceptance remains in progress.",
+  "implementedIn": [
+    "server/plugins/modes/leagueareas/Permanent.LeagueAreaUnlocks.js",
+    "server/plugins/modes/data/league-x-area-capstones.json"
+  ]
+}

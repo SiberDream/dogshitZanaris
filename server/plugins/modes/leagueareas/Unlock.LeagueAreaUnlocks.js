@@ -13,7 +13,7 @@ const { rulesType } = require("../league/Common.LeagueMode");
 /** The varbits the client's scripts read: each slot's area, the last viewed, whether a pick is affordable. */
 function sendState(player, type) {
   const { varbits } = Common.data;
-  const list = Common.unlocked(player);
+  const list = Common.runAreas(player);
   const sender = player.getPacketSender();
   varbits.selection.forEach((varbit, slot) => sender.sendVarbit(varbit, list[slot] ?? 0));
   sender.sendVarbit(varbits.available, Common.available(type, player) ? 1 : 0);
@@ -30,7 +30,7 @@ function login(event) {
   // LeagueMode sends this event for every league, including those without area unlocks.
   const rules = Common.league(league);
   if (!rules) return;
-  if (Common.unlocked(player).length === 0) {
+  if (Common.runAreas(player).length === 0) {
     player.setAttribute(Common.AREAS_ATTRIBUTE, [...rules.defaults]);
     // The login payload went out before the defaults: its world map shades them.
     resendContent({ player });
@@ -198,7 +198,7 @@ function unlock(player, areaId) {
     return false;
   }
   const area = Common.area(areaId);
-  const list = [...Common.unlocked(player), area.id];
+  const list = [...Common.runAreas(player), area.id];
   const slot = list.length - 1;
   player.setAttribute(Common.AREAS_ATTRIBUTE, list);
   const lines = []; // a listener's chat lines for the second half
@@ -218,6 +218,18 @@ function unlock(player, areaId) {
   return true;
 }
 
+/** Opens a newly permanent area immediately, using the same grants and listeners as a regular pick. */
+function activatePermanent(player, type, areaId) {
+  const lines = [];
+  Common.api.emitCustomEvent("league:area-unlocked", {
+    player, league: rulesType(type), leagueType: type, area: areaId, lines,
+  });
+  completeAreaContent(player, type, areaId);
+  for (const line of lines) player.sendMessage(line);
+  completeAreaTasks(player, type, areaId);
+  sendState(player, type);
+}
+
 /**
  * Developer: every area the league offers, past its slots and tasks (`::areas all`, `::leagueunlock`),
  * with each area's content and `league:area-unlocked`, but none of the presentation. The slot
@@ -226,8 +238,9 @@ function unlock(player, areaId) {
 function unlockAll(player) {
   const type = Common.leagueOf(player);
   if (type === null) return [];
-  const list = Common.unlocked(player);
-  const added = Common.league(type).areas.filter((id) => !list.includes(id));
+  const list = Common.runAreas(player);
+  const accessible = Common.unlocked(player);
+  const added = Common.league(type).areas.filter((id) => !accessible.includes(id));
   for (const id of added) {
     list.push(id);
     player.setAttribute(Common.AREAS_ATTRIBUTE, [...list]);
@@ -305,4 +318,4 @@ module.exports = function attach(api) {
   api.onCustomEvent("league:area-at", answerAreaAt);
 };
 
-Object.assign(module.exports, { unlock, unlockAll, refusal, state, sendState });
+Object.assign(module.exports, { unlock, unlockAll, activatePermanent, refusal, state, sendState });

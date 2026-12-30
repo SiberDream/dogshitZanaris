@@ -12,6 +12,10 @@ const Collect = require("../plugins/modes/leaguerelics/Collect.LeagueRelics");
 const RelicInterface = require("../plugins/modes/leaguerelics/Interface.LeagueRelics");
 const Sage = require("../plugins/modes/leaguerelics/Sage.LeagueRelics");
 const Prestige = require("../plugins/modes/league/Prestige.LeagueMode");
+const Areas = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+const AreaUnlock = require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks");
+const Permanent = require("../plugins/modes/leagueareas/PermanentState.LeagueAreaUnlocks");
+const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
 const { ATTRIBUTE, GOALS } = require("../plugins/modes/league/PrestigeState.LeagueMode");
 const { Player, PlayerSave, GameConstants, Item, ItemIdentifiers: Items, Location, Skill } = core;
 const { validateSerializedSave } = require("../plugins/persistence/ValidateSave.SqlitePlayerPersistence");
@@ -46,6 +50,11 @@ before(async () => {
   require("../plugins/skills/runecrafting/Pouches.Runecrafting").attach(api);
   Sage(api);
   Prestige(api);
+  Areas.init(api);
+  AreaUnlock(api);
+  require("../plugins/modes/leagueareas/Permanent.LeagueAreaUnlocks")(api);
+  require("../plugins/modes/leaguetasks/Common.LeagueTasks").init(api);
+  require("../plugins/modes/leaguetasks/Complete.LeagueTasks")(api);
   api.persistAttribute("prestige-test:vault");
   api.persistAttribute("bank-pin:hash");
   api.persistAttribute("settings:values");
@@ -169,6 +178,9 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   p.getInventory().add(new Item(Items.COINS, 200000), false);
   p.getBank(0).add(new Item(Items.DRAGON_SCIMITAR, 2), false);
   p.getSkillManager().setMaxLevels(Skill.ATTACK, 80, false);
+  const permanent = { completed: [1, 2], unlocked: [21] };
+  p.setAttribute(Permanent.ATTRIBUTE, permanent);
+  p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 3]);
   p.setAttribute("prestige-test:vault", [{ id: Items.COINS, amount: 50 }]);
   p.setAttribute("bank-pin:hash", "preserved-test-pin");
   p.setAttribute("settings:values", { 7: 1 });
@@ -200,6 +212,8 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   assert.deepEqual(stored.attributes[ATTRIBUTE], { count: 1, relics: ["endless-harvest"] });
   assert.equal(stored.attributes["league:type"], 9);
   assert.equal(stored.attributes["league:tasks"], undefined);
+  assert.equal(stored.attributes[Areas.AREAS_ATTRIBUTE], undefined);
+  assert.deepEqual(stored.attributes[Permanent.ATTRIBUTE], permanent);
   assert.equal(stored.attributes["prestige-test:vault"], undefined);
   assert.equal(stored.attributes["bank-pin:hash"], "preserved-test-pin");
   assert.deepEqual(stored.attributes["settings:values"], { 7: 1 });
@@ -220,7 +234,11 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   api.emitCustomEvent("ground-items:take", oldRun);
   assert.equal(oldRun.allow, true);
   const { p: returned } = player();
-  returned.setAttribute(ATTRIBUTE, stored.attributes[ATTRIBUTE]);
+  stored.applyToPlayer(returned);
+  api.emitCustomEvent("league:login", { player: returned, league: 4, leagueType: 9 });
+  assert.deepEqual(Areas.unlocked(returned), [1, 2, 21]);
+  assert.deepEqual(Areas.nextSlot(9, returned), { slot: 2, tasks: 60 });
+  assert.equal(Permanent.choices(Permanent.state(returned)), 1);
   const newRun = { player: returned, groundItem, allow: true };
   api.emitCustomEvent("ground-items:take", newRun);
   assert.equal(newRun.allow, false, "a reconnect cannot take an old run's pile while the write settles");
@@ -368,4 +386,154 @@ test("a stock league character cannot access Prestige or inherit its XP bonus", 
   assert.equal(Relics.hasRelic(p, "endless-harvest"), false);
   commands.get("rate")({ player: p });
   assert.match(messages.at(-1), /available in League X/);
+});
+
+test("League X checks regional capstones and excludes developer-assisted and incomplete runs", () => {
+  const { p } = player();
+  const emit = (type, payload) => api.emitCustomEvent(type, { player: p, ...payload });
+  assert.deepEqual(Object.keys(Permanent.capstones).map(Number).sort((a, b) => a - b),
+    Areas.league(9).areas.filter(id => id !== 1).sort((a, b) => a - b));
+
+  p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2]);
+  for (const id of ["defeat-obor", "defeat-bryophyta", "equip-a-fire-cape"]) {
+    emit("league:task-completed", { league: 9, id });
+  }
+  emit("inferno:run-won", { fullRun: false });
+  assert.deepEqual(Permanent.state(p).completed, []);
+  emit("inferno:run-won", { fullRun: true });
+
+  for (const [region, task] of [[3, "Whispered"], [5, "Perfect Phosani's Nightmare"], [8, "Duke Sucellus Sleeper"]]) {
+    p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2]);
+    emit("combat-achievements:complete", { task });
+    p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, region]);
+    emit("combat-achievements:complete", { task, silent: true });
+    assert.ok(!Permanent.state(p).completed.includes(region));
+    emit("combat-achievements:complete", { task });
+    assert.ok(Permanent.state(p).completed.includes(region));
+  }
+
+  p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 6]);
+  const toa = { solo: true, deaths: 0, raidLevel: 500, assisted: false };
+  for (const bad of [{ solo: false }, { deaths: 1 }, { raidLevel: 499 }, { assisted: true }]) {
+    emit("toa:completed", { ...toa, ...bad });
+  }
+  assert.ok(!Permanent.state(p).completed.includes(6));
+  emit("toa:completed", toa);
+
+  p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 20]);
+  const cox = { solo: true, challenge: true, deaths: 0, inTime: true, assisted: false };
+  for (const bad of [{ solo: false }, { challenge: false }, { deaths: 1 }, { inTime: false }, { assisted: true }]) {
+    emit("cox:completed", { ...cox, ...bad });
+  }
+  assert.ok(!Permanent.state(p).completed.includes(20));
+  emit("cox:completed", cox);
+
+  p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 21]);
+  emit("echo-boss:credited", { boss: "amoxliatl" });
+  assert.ok(!Permanent.state(p).completed.includes(21));
+  emit("echo-boss:credited", { boss: "sol-heredit" });
+  emit("echo-boss:credited", { boss: "sol-heredit" });
+  assert.deepEqual(Permanent.state(p).completed, [2, 3, 5, 8, 6, 20, 21]);
+});
+
+test("only consecutive qualifying attempts count toward the three capstone streaks", () => {
+  const { p } = player();
+  const emit = (type, payload) => api.emitCustomEvent(type, { player: p, ...payload });
+  const gauntlet = { mode: "corrupted", perfect: true };
+  p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 7]);
+  for (let i = 0; i < 4; i++) emit("gauntlet:attempt-ended", gauntlet);
+  emit("gauntlet:attempt-ended", { ...gauntlet, perfect: false });
+  for (let i = 0; i < 4; i++) emit("gauntlet:attempt-ended", gauntlet);
+  emit("gauntlet:attempt-ended", { ...gauntlet, echo: true });
+  assert.deepEqual(Permanent.state(p).completed, []);
+  emit("gauntlet:attempt-ended", gauntlet);
+
+  for (const [region, boss] of [[4, "thermonuclear-smoke-devil"], [11, "king-black-dragon"]]) {
+    p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, region]);
+    const clean = { boss, avoidableDamage: false };
+    for (let i = 0; i < 9; i++) emit("echo-boss:credited", clean);
+    emit("echo-boss:credited", { boss, avoidableDamage: true });
+    for (let i = 0; i < 9; i++) emit("echo-boss:credited", clean);
+    emit("echo-boss:abandoned", { boss });
+    for (let i = 0; i < 9; i++) emit("echo-boss:credited", clean);
+    assert.ok(!Permanent.state(p).completed.includes(region));
+    emit("echo-boss:credited", clean);
+  }
+  assert.deepEqual(Permanent.state(p).completed, [7, 4, 11]);
+});
+
+test("the Sage spends permanent choices once without consuming a regular pick", () => {
+  const { p, messages, varbits } = player();
+  const { npc: npcId, spawn } = Relics.data.leagues[4].sage;
+  const npc = { getLocation: () => new Location(...spawn), isRegistered: () => true };
+  const dialogue = p.getDialogueManager();
+  const regular = [1, 2, 6, 8, 21];
+  p.setAttribute(Areas.AREAS_ATTRIBUTE, regular);
+  api.emitCustomEvent("inferno:run-won", { player: p, fullRun: true });
+  api.emitCustomEvent("echo-boss:credited", { player: p, boss: "sol-heredit" });
+  assert.equal(Permanent.choices(Permanent.state(p)), 2);
+
+  const openChoices = () => {
+    assert.equal(npcTalk.get("The Sage")({ player: p, npc, npcId }), true);
+    dialogue.handleOption(5);
+    while (dialogue.getCurrent() instanceof core.StatementDialogue) dialogue.advance();
+    dialogue.handleOption(3);
+  };
+
+  const destination = Areas.area(3);
+  assert.equal(Regions.isOpen(9, p, destination.teleport.x, destination.teleport.y), false);
+  openChoices();
+  assert.ok(dialogue.getCurrent().getOptions().includes(destination.name));
+  dialogue.handleOption(1);
+  p.setLocation(new Location(3300, 3300, 0));
+  dialogue.handleOption(1);
+  assert.equal(Permanent.choices(Permanent.state(p)), 2, "confirmation requires the Sage");
+  p.setLocation(new Location(...spawn));
+  openChoices();
+  dialogue.handleOption(1);
+  dialogue.handleOption(1);
+  dialogue.handleOption(1);
+  assert.equal(Permanent.choices(Permanent.state(p)), 1);
+  assert.deepEqual(Permanent.state(p).unlocked, [3]);
+  assert.equal(Regions.isOpen(9, p, destination.teleport.x, destination.teleport.y), true);
+  assert.deepEqual(Areas.runAreas(p), regular);
+  assert.equal(varbits.get(Areas.data.varbits.selection[2]), 6);
+  assert.match(messages.at(-1), /Asgarnia is permanently unlocked/);
+
+  openChoices();
+  const desertOption = dialogue.getCurrent().getOptions().indexOf(Areas.area(6).name) + 1;
+  assert.ok(desertOption > 0);
+  dialogue.handleOption(desertOption);
+  dialogue.handleOption(1);
+  assert.deepEqual(Permanent.state(p).unlocked, [3, 6]);
+  assert.deepEqual(Areas.runAreas(p), regular);
+  assert.equal(Permanent.choices(Permanent.state(p)), 0);
+});
+
+test("League X capstone entrances are inside the intended pick or starter areas", () => {
+  const { p } = player();
+  const entrances = [
+    [2, "Inferno", [[2496, 5115]]],
+    [3, "Whisperer", [[2922, 5827], [2656, 6393]]],
+    [4, "Echo Thermy", [[2404, 9415], [2379, 9452], [2360, 9452]]],
+    [5, "Phosani", [[3808, 9779]]],
+    [6, "Tombs of Amascut", [[3357, 2713], [3359, 9128]]],
+    [7, "Corrupted Gauntlet", [[3228, 6116], [3032, 6125]]],
+    [8, "Duke Sucellus", [[2926, 10354], [3039, 6433]]],
+    [11, "Echo KBD", [[3016, 3849], [3067, 10253]]],
+    [20, "Chambers of Xeric", [[1234, 3567]]],
+    [21, "Echo Sol", [[1795, 3106], [1799, 9506]]],
+  ];
+  const blocked = [];
+  for (const [id, name, tiles] of entrances) {
+    p.setAttribute(Areas.AREAS_ATTRIBUTE, [...Areas.league(9).defaults, id]);
+    for (const [x, y] of tiles) {
+      if (!Regions.isOpen(9, p, x, y)) blocked.push(`${name} entrance at ${x}, ${y} belongs to area ${Regions.areaAt(9, x, y)}`);
+    }
+  }
+  assert.deepEqual(blocked, []);
+  const hasGrantedQuest = (area, quest) => Areas.league(9).quests[area]?.some(name => name.startsWith(quest)) === true;
+  assert.ok(hasGrantedQuest(7, "Song of the Elves"));
+  assert.ok(hasGrantedQuest(6, "Desert Treasure II"));
+  for (const area of [1, 2, 3, 8]) assert.equal(hasGrantedQuest(area, "Desert Treasure II"), false);
 });

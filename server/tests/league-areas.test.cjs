@@ -387,6 +387,25 @@ test("Reloaded, Raging Echoes and League X restore saved unlocks through the rea
   }
 });
 
+test("League X grants Desert Treasure II on first login and relog without a Desert pick", () => {
+  const previous = worldLeague;
+  worldLeague = 9;
+  try {
+    const quest = "Desert Treasure II - The Fallen Empire";
+    const fresh = character("league-x-dt2", "league-x");
+    const restored = character("league-x-dt2", "league-x", { restore: PlayerSave.fromPlayer(fresh) });
+    for (const player of [fresh, restored]) {
+      assert.deepEqual(query("league:areas", { player }).unlocked, [MISTHALIN, KARAMJA]);
+      const starter = emitted.find(([name, event]) => name === "league:complete-quests" && event.player === player &&
+        event.quests.includes(quest))?.[1];
+      assert.deepEqual(starter?.quests, [quest]);
+      assert.equal(starter?.items, false);
+    }
+  } finally {
+    worldLeague = previous;
+  }
+});
+
 test("League X adds Varlamore as a regular pick and keeps Reloaded's thresholds and relics", () => {
   const previousLeague = worldLeague;
   worldLeague = 9;

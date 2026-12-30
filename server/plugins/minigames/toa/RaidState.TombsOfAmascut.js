@@ -810,6 +810,7 @@ class Raid {
     lobby.raid = this;
     for (const player of lobby.players) this.add(player);
     this.original = new Set(this.players.map((player) => player.getUsername()));
+    this.startingTeamSize = this.original.size;
     for (const player of this.players) recordStat(player, "attempts", this.settings.mode);
     raids.add(this);
   }
@@ -1629,6 +1630,10 @@ class Raid {
         : `${Shared.highlight("gre", `Your party beat the overall target time of ${this.timeLimitMinutes}:00!`)}</col>`);
     }
     CombatAchievements.raidCompleted(this, player, mode, player.getAttribute(ATTR_KILL_COUNTS));
+    Shared.api().emitCustomEvent("toa:completed", {
+      player, solo: this.startingTeamSize === 1, deaths: this.totalDeaths,
+      raidLevel: this.raidLevel, assisted: this.devAssisted === true,
+    });
   }
 
   /**

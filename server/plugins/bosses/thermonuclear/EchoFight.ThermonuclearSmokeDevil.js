@@ -25,6 +25,7 @@ const RANGED = "ranged";
 const MAGIC = "magic";
 
 let styles = null;
+const minimumDamage = new WeakMap();
 
 /** Hit styles for the PendingHits the fight builds (no attack of their own). */
 function styleMethod(style) {
@@ -278,6 +279,7 @@ class EchoFight {
         hit.multiplyRolls(multiplier);
       }
     }
+    minimumDamage.set(hit, 0);
     this.player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());
   }
 
@@ -325,6 +327,8 @@ class EchoFight {
     const hit = new PendingHit(this.boss, this.player, styleMethod(MAGIC), { delay: 0, rollAccuracy: false });
     hit.markProtectionBypassed();
     hit.setTotalDamage(damage);
+    // The long-range minimum is unavoidable even with the correct positioning.
+    minimumDamage.set(hit, ECHO.special.damage.min);
     this.player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());
   }
 
@@ -389,6 +393,13 @@ class EchoFight {
 }
 
 /** The Echo appears: its fight, run on its own tick task for the session. */
+function hitResolved({ attacker, target, hit }) {
+  const session = attacker?.__thermonuclearEchoSession;
+  const minimum = minimumDamage.get(hit);
+  if (session && target?.isPlayer?.() && target.getAsPlayer() === session.player &&
+      minimum !== undefined && hit.getTotalDamage() > minimum) session.avoidableDamage = true;
+}
+
 function begin(session, boss) {
   const fight = new EchoFight(session, boss);
   session.fight = fight;
@@ -410,4 +421,4 @@ function begin(session, boss) {
   return fight;
 }
 
-module.exports = { begin, EchoFight, specialDamage, specialFlightCycles, shotMultiplier, setStyles, distanceToFootprint };
+module.exports = { begin, hitResolved, EchoFight, specialDamage, specialFlightCycles, shotMultiplier, setStyles, distanceToFootprint };

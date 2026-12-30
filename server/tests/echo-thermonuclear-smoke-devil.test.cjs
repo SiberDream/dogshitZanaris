@@ -68,6 +68,7 @@ function setup({ hp = 1200, playerAt = [2376, 9452], prayer = null } = {}) {
       withRolls(this);
     }
     getHits() { return this.parts; }
+    getTotalDamage() { return this.total; }
     updateTotalDamage() { this.total = this.parts.reduce((a, p) => a + p.damage, 0); }
     setTotalDamage(d) { this.parts[0].damage = d; this.total = d; }
     markProtectionBypassed() { this.bypass = true; }
@@ -90,12 +91,13 @@ function setup({ hp = 1200, playerAt = [2376, 9452], prayer = null } = {}) {
       isActivated: (who, p) => (who.prayer === "magic" && p === core.PrayerHandler.PROTECT_FROM_MAGIC) || (who.prayer === "ranged" && p === core.PrayerHandler.PROTECT_FROM_MISSILES) },
   };
   Common.init({ core: fakeCore });
-  const session = { player, area };
+  const session = { player, area, avoidableDamage: false };
+  boss.__thermonuclearEchoSession = session;
   const fight = new EchoFight.EchoFight(session, boss);
   fight.random = () => 0.99; // no misses unless a test says so
   fight.start();
   const run = (until) => { while (tick < until) { tick++; fight.process(); } };
-  return { fight, boss, player, log, hits, run, at: (x, y) => { player.at = location(x, y); } };
+  return { fight, boss, player, session, log, hits, run, at: (x, y) => { player.at = location(x, y); } };
 }
 
 test("the gameval names in the data are in the cache", () => {
@@ -227,4 +229,21 @@ test("its death stops the fight: no shot in flight lands", () => {
   run(20);
   assert.equal(fight.stopped, true);
   assert.deepEqual(log.filter((e) => e[1] === "hit"), []);
+});
+
+test("capstone tracking counts resolved orb damage and only the avoidable part of the special", () => {
+  const { fight, boss, player, session, hits } = setup();
+  const target = { isPlayer: () => true, getAsPlayer: () => player };
+  const resolveLatest = () => EchoFight.hitResolved({ attacker: boss, target, hit: hits.at(-1)[1] });
+  fight.specialLands(ECHO.special.damage.min);
+  resolveLatest();
+  assert.equal(session.avoidableDamage, false);
+  fight.specialLands(ECHO.special.damage.min + 13);
+  resolveLatest();
+  assert.equal(session.avoidableDamage, true);
+
+  session.avoidableDamage = false;
+  fight.shotLands("magic");
+  resolveLatest();
+  assert.equal(session.avoidableDamage, true);
 });

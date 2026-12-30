@@ -22,6 +22,7 @@ function skipPuzzle({ player }) {
     return true;
   }
   if (!room.isStarted()) room.start();
+  raid.devAssisted = true;
   completeUntasked(raid, room);
   // Normal completion follows killing the enemies; a developer skip must remove them.
   for (const npc of [...room.npcs]) room.despawn(npc);
@@ -41,6 +42,7 @@ function skipBoss({ player }) {
     return true;
   }
   if (!room.isStarted()) room.start();
+  raid.devAssisted = true;
   if (room.key === "WARDENS_P1") {
     // The first encounter hands its state to the final phase instead of completing a room.
     room.toFinalPhase();
@@ -69,6 +71,7 @@ function skipToWardens({ player }) {
     player.sendMessage("Every path is already complete. The Wardens' entrance is open.");
     return true;
   }
+  raid.devAssisted = true;
   for (const path of Shared.PATHS) raid.completePath(path.key);
   raid.startTimer({ announce: false });
   const nexus = raid.buildRoom("MAIN_HALL");
@@ -135,6 +138,7 @@ function skipToReward({ player, parts }) {
     player.sendMessage(`Points 0-${maxPoints}, raid level 0-${MAX_RAID_LEVEL}.`);
     return true;
   }
+  raid.devAssisted = true;
   raid.forcedLoot = forced ?? null;
   for (const path of Shared.PATHS) raid.completePath(path.key);
   raid.startTimer({ announce: false });

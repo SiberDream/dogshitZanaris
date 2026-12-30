@@ -75,6 +75,12 @@ function fixedHitPoison(event) {
   if (fixedHitFrom && event.attacker === fixedHitFrom) event.handled = true;
 }
 
+function hitResolved({ attacker, target, hit }) {
+  if (!fixedHitFrom || attacker !== fixedHitFrom || !target.isPlayer() || hit.getTotalDamage() <= 0) return;
+  const session = attacker.__kbdEchoSession;
+  if (session?.player === target.getAsPlayer()) session.avoidableDamage = true;
+}
+
 function ground(session, id, tile) {
   session.player.getPacketSender().sendGraphic(new core.Graphic(id), new core.Location(tile.x, tile.y, 0));
 }
@@ -242,6 +248,7 @@ const BREATHS = { explosive, shock, ice, toxic, corrupt };
 
 /** The first thing the fight does: the Echo's state, and its tick. */
 function begin(session) {
+  session.avoidableDamage = false;
   session.enraged = false;
   session.shielded = false;
   session.risen = false;
@@ -373,6 +380,7 @@ function init(pluginApi, lent) {
   core = pluginApi.core;
   helpers = lent;
   api.onAttackSpeed(attackSpeed);
+  api.onCombatHitResolved(hitResolved);
   api.onCustomEvent("combat:npc-poison", fixedHitPoison);
   api.registerNpcCombatMethodProvider(BLACK_DRAGON_IDS, dragonMethod());
 }

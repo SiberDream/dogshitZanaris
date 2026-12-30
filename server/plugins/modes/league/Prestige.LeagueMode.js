@@ -2,6 +2,7 @@
 
 const Common = require("./Common.LeagueMode");
 const Prestige = require("./PrestigeState.LeagueMode");
+const PermanentAreas = require("../leagueareas/PermanentState.LeagueAreaUnlocks");
 const Relics = require("../leaguerelics/Common.LeagueRelics");
 const Tutorial = require("../../areas/tutorialisland/Common.TutorialIsland");
 const { starterBank } = require("./StarterKit.LeagueMode");
@@ -19,7 +20,8 @@ const PLAYER_PREFERENCES = new Set([
   "chat.filters", "client-layout-root", "client-layout317", "side-channels:tab", "teleports:favourites", "xp-drops:enabled",
 ]);
 
-function keepPreference(key) {
+function keepAcrossPrestige(key) {
+  if (key === PermanentAreas.ATTRIBUTE) return true;
   return PLAYER_PREFERENCES.has(key) || /^keybind_\d+$/.test(key) ||
     ["account-summary:", "bank-pin:", "bank-settings:", "settings:"].some(prefix => key.startsWith(prefix));
 }
@@ -95,10 +97,10 @@ function saveReset(player, items, current, relic) {
   const inventory = new Inventory(player).resetItems();
   items.forEach((item, slot) => inventory.setItem(slot, item.clone()));
   const banks = new Map([[0, starterBank(Common.api)]]);
-  const preferences = Object.fromEntries(Object.entries(original.attributes).filter(([key]) => keepPreference(key)));
+  const retained = Object.fromEntries(Object.entries(original.attributes).filter(([key]) => keepAcrossPrestige(key)));
   const next = current.count + 1;
   original.resetProgress(new Location(3222, 3218, 0), inventory.getCopiedItems(), banks, {
-    ...preferences,
+    ...retained,
     [Common.LEAGUE_TYPE_ATTRIBUTE]: Prestige.TYPE,
     [Prestige.ATTRIBUTE]: { count: next, relics: [...current.relics, relic.key] },
     [Tutorial.PROGRESS_ATTRIBUTE]: Tutorial.STEP.COMPLETED,
@@ -124,6 +126,10 @@ function atSage(player, npc) {
     !player.getPrivateArea() && npc.isRegistered() &&
     player.getLocation().getZ() === npc.getLocation().getZ() &&
     player.getLocation().isWithinDistance(npc.getLocation(), 3);
+}
+
+function canUseSage(player, npc) {
+  return atSage(player, npc) && !committing.has(player);
 }
 
 function retireDrops(player, previousPrestige) {
@@ -155,7 +161,7 @@ function closeWithMessage(player, message) {
 }
 
 function confirm(player, npc, expected, relic, fingerprint) {
-  if (!atSage(player, npc) || committing.has(player)) return;
+  if (!canUseSage(player, npc)) return;
   const refusal = player.logoutRefusal();
   if (refusal) return player.sendMessage(refusal);
   const current = Prestige.state(player, Prestige.TYPE);
@@ -219,7 +225,7 @@ function choose(player, npc, current) {
 }
 
 function open({ player, npc }) {
-  if (!atSage(player, npc) || committing.has(player)) return;
+  if (!canUseSage(player, npc)) return;
   const current = Prestige.state(player, Prestige.TYPE);
   if (player.getAttribute(Prestige.ATTRIBUTE) && current.count === 0) {
     return player.sendMessage("Your prestige record could not be read. Ask the server owner before resetting.");
@@ -289,4 +295,4 @@ module.exports = function attach(api) {
   api.registerCommand("rate", showRate, api.core.PlayerRights.NONE, "Show your effective League X XP rate");
 };
 
-Object.assign(module.exports, { requirements, options, inventoryFor });
+Object.assign(module.exports, { requirements, options, inventoryFor, canUseSage });

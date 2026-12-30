@@ -39,7 +39,8 @@ before(async () => {
   Echo.init({
     core,
     onAttackSpeed: (handler) => { handlers.attackSpeed = handler; },
-    onCustomEvent() {}, // The real plugin above registered it.
+    onCustomEvent() {}, // The real plugin above registered these hooks.
+    onCombatHitResolved() {},
     removeNpc: (npc) => { lent.removed.push(npc); api.removeNpc(npc); },
     registerNpcCombatMethodProvider: (ids, method) => handlers.providers.push({ ids, method }),
     spawnNpc: ({ id, x, y }) => { const npc = core.NPC.create(id, new core.Location(x, y, 0)); npc.setRegistered(true); return npc; },
@@ -105,6 +106,7 @@ test("explosive dragonfire hurts the player who stays on the tile and misses one
   Echo.start(stayer.session, stayer.npc, stayer.player);
   ticks(5);
   assert.equal(stayer.dealt.length, 1);
+  assert.equal(stayer.session.avoidableDamage, true);
   assert.ok(stayer.dealt[0] >= 12 && stayer.dealt[0] <= 18, "about 15");
   const mover = fight();
   mover.session.attack = "explosive";
@@ -112,6 +114,7 @@ test("explosive dragonfire hurts the player who stays on the tile and misses one
   mover.player.setLocation(new core.Location(2273, 4690, 0));
   ticks(5);
   assert.deepEqual(mover.dealt, [], "moved off the X before it landed");
+  assert.equal(mover.session.avoidableDamage, false);
 });
 
 test("the enrage reaches breaths already in the air (Wiki: mid-flight)", () => {

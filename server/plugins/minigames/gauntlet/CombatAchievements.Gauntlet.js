@@ -28,8 +28,13 @@ const TASKS = {
 };
 
 function completed({ run, player, reason }) {
-  if (reason !== "completed" || !run || !player) return;
+  if (!run || !player) return;
   const api = Shared.api();
+  const fight = run.hunllef;
+  const perfect = reason === "completed" && !!fight &&
+    fight.taken.offPrayer === 0 && fight.taken.avoidable === 0 && fight.wrongStyleHits === 0;
+  if (reason !== "entry-failed") api.emitCustomEvent("gauntlet:attempt-ended", { player, mode: run.mode, echo: run.echo, perfect });
+  if (reason !== "completed") return;
   const complete = (task) => api.emitCustomEvent("combat-achievements:complete", { player, task });
   const tasks = TASKS[run.mode];
   // An Echo run (Leagues) is a Corrupted Hunllef kill for Combat Achievements and League tasks (the
@@ -42,10 +47,9 @@ function completed({ run, player, reason }) {
   // Not an Echo run's: 38 recorded Echo kills (rsprox 227/910289-910661), in 1:46 to 3:44, all left an open
   // Corrupted Gauntlet Speed-Runner (under 6:05) undone.
   if (!run.echo) for (const [task, limit] of tasks.speed) if (seconds < limit) complete(task);
-  const fight = run.hunllef;
   if (fight) {
     if (fight.taken.offPrayer === 0) complete(tasks.noOffPrayer);
-    if (fight.taken.offPrayer === 0 && fight.taken.avoidable === 0 && fight.wrongStyleHits === 0) complete(tasks.perfect);
+    if (perfect) complete(tasks.perfect);
   }
   // The rest judge the preparation and kit, which an Echo run skips and supplies.
   if (run.echo) return;

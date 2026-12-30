@@ -7,6 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const Mode = require("../league/Common.LeagueMode");
+const Permanent = require("./PermanentState.LeagueAreaUnlocks");
 const variants = require("../data/league-variants.json");
 
 /** Unlocked areas: area ids in unlock order (slot 0 Misthalin, 1 Karamja, then the picks). */
@@ -155,10 +156,17 @@ function spotanim(type, id) {
   return spotanims.get(type)?.get(id) ?? -1;
 }
 
-/** The character's unlocked areas, in unlock order. */
-function unlocked(player) {
+/** The default areas and picks in the client's regular area slots. */
+function runAreas(player) {
   const value = player.getAttribute(AREAS_ATTRIBUTE);
   return Array.isArray(value) ? value.map(Number).filter((id) => areas.has(id)) : [];
+}
+
+/** Every accessible area, including permanent unlocks outside the regular slots. */
+function unlocked(player) {
+  const regular = runAreas(player);
+  const permanent = Permanent.state(player)?.unlocked ?? [];
+  return permanent.length ? [...new Set([...regular, ...permanent])] : regular;
 }
 
 /** Whether the league's starting areas include Varlamore (its characters are born there). */
@@ -217,10 +225,12 @@ function thresholdFor(type, slot) {
 
 /** The next pick: { slot, tasks } (the tasks it needs), or null when every slot is filled. */
 function nextSlot(type, player) {
-  const slot = unlocked(player).length;
+  const slot = runAreas(player).length;
   if (slot >= data.maxUnlocked) return null;
   const needed = thresholdFor(type, slot);
-  return needed === null ? null : { slot, tasks: needed };
+  if (needed === null) return null;
+  const accessible = unlocked(player);
+  return league(type).areas.some(id => !accessible.includes(id)) ? { slot, tasks: needed } : null;
 }
 
 /** Whether the next pick is affordable now. */
@@ -243,7 +253,7 @@ function uid(group, child) {
 }
 
 module.exports = {
-  init, leagueOf, league, leagueInfo, effectiveType, configuredAreaType, area, areaByName, spotanim, unlocked, startsInVarlamore, leagueLogin, sendVarlamoreVisited, starterHouse,
+  init, leagueOf, league, leagueInfo, effectiveType, configuredAreaType, area, areaByName, spotanim, runAreas, unlocked, startsInVarlamore, leagueLogin, sendVarlamoreVisited, starterHouse,
   tasks, thresholdFor, nextSlot, available,
   colourHex, message, uid, unpackCoord, AREAS_ATTRIBUTE, VISITED_ATTRIBUTE,
   get areas() { return areas; },

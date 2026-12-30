@@ -180,7 +180,7 @@ function talk({ player, npc, npcId }) {
   const manager = player.getDialogueManager();
   const prestige = LeagueMode.leagueTypeOf(player) === 9;
   const options = [config(Common.leagueOf(player)).messages.ask, "Talk.", RECLAIM];
-  if (prestige) options.push("League X prestige.");
+  if (prestige) options.push("League X prestige.", "Permanent areas.");
   let chosen = false;
   const menu = new OptionDialogue(0, { executeOption: (option) => {
     if (chosen || manager.getCurrent() !== menu) return;
@@ -190,6 +190,7 @@ function talk({ player, npc, npcId }) {
     // Pet insurance is free and the tutor hands lost pets back (the Sage transcripts, "Let's talk about pets").
     if (option === 3) return Common.api.emitCustomEvent("pets:reclaim-open", { player, npc });
     if (option === 4 && prestige) return Common.api.emitCustomEvent("league-x:prestige-open", { player, npc });
+    if (option === 5 && prestige) return Common.api.emitCustomEvent("league-x:permanent-areas-open", { player, npc });
     const { page } = config(Common.leagueOf(player));
     const variant = page ? { page, variant: "standard-dialogue" } : "standard-dialogue";
     Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant, handled: false });

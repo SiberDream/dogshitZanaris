@@ -238,7 +238,7 @@ function echoDeath({ npc }) {
   session.completed = true;
   Echo.clearPools(session);
   Echo.clearBrood(session);
-  api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: ECHO_BOSS, token: session.token, npcs: [npc], location: Projectile.centreOf(npc) });
+  api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: ECHO_BOSS, token: session.token, npcs: [npc], location: Projectile.centreOf(npc), avoidableDamage: session.avoidableDamage });
   Instance.scheduleRespawn(session.area, npc, () => beginEcho(session.player, session));
 }
 function echoLogout({ player }) {

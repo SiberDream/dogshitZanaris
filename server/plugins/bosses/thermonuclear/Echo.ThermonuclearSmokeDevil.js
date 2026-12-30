@@ -152,6 +152,7 @@ function spawnEcho(session) {
     if (!npc) throw new Error("Echo Thermonuclear spawn failed");
     session.npc = npc;
     session.completed = false;
+    session.avoidableDamage = false;
     npc.__skipDefaultRespawn = true;
     npc.__thermonuclearEchoSession = session;
     npc.setFlag(NPC.WALK_THROUGH_ENTITIES_FLAG, true);
@@ -177,7 +178,7 @@ function death({ npc }) {
   session.completed = true;
   // Its shots in flight go with it (recorded: none lands after the death).
   session.fight?.stop();
-  Common.api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: BOSS, token: session.token, npcs: [npc], location: Common.core.Projectile.centreOf(npc) });
+  Common.api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: BOSS, token: session.token, npcs: [npc], location: Common.core.Projectile.centreOf(npc), avoidableDamage: session.avoidableDamage });
   after(session, ECHO.respawnTicks, () => respawn(session));
 }
 
@@ -227,6 +228,7 @@ function attach(api) {
   api.persistAttribute(INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   PrayerPenetration.cutQueued(api, prays, Common.DATA.echo.overhead.protectedDamage);
   api.onNpcHitModify(hitModify);
+  api.onCombatHitResolved(EchoFight.hitResolved);
   api.onCustomEvent("echo-boss:start", start);
   api.onNpcDeath(death);
   api.onPlayerLogout(logout);

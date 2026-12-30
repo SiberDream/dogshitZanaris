@@ -20,6 +20,7 @@ module.exports = {
     api.onCustomEvent("league:login", Common.leagueLogin);
     api.onCustomEvent("construction:starter-house", Common.starterHouse);
     require("./leagueareas/Unlock.LeagueAreaUnlocks")(api);
+    require("./leagueareas/Permanent.LeagueAreaUnlocks")(api);
     require("./leagueareas/Interface.LeagueAreaUnlocks")(api);
     require("./leagueareas/Enforcement.LeagueAreaUnlocks")(api);
     require("./leagueareas/Commands.LeagueAreaUnlocks")(api);
