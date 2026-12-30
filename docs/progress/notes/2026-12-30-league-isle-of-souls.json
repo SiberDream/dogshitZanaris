@@ -1,0 +1,4 @@
+{
+  "item": "Leagues/Area unlocks",
+  "note": "2026-12-30, branch fix/league-isle-of-souls: Misthalin includes the east coast of the Isle of Souls, its dungeon and the Crumbling Tower basement. A League X player can walk across the eastern boundary with the default regions. Ownership follows the OSRS Wiki (https://oldschool.runescape.wiki/w/Isle_of_Souls), using cache terrain and existing loc-teleport destinations. The crossing passed on a fresh League X character using the agent MCP. Regression coverage in server/tests/league-areas.test.cjs checks the crossing, island destinations and nearby Zul-Andra ownership. Task statuses unchanged."
+}
