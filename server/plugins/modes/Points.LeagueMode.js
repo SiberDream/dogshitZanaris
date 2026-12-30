@@ -15,6 +15,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const retiredTaskIds = new Set(require("./data/league-task-list.json").retiredTaskIds);
 
 /** Completed tasks: task id -> the points it paid. */
 const TASKS_ATTRIBUTE = "league:tasks";
@@ -28,9 +29,19 @@ function leagueOf(player) {
   return query.league;
 }
 
+function activeTasks(tasks) {
+  if (!tasks || typeof tasks !== "object" || Array.isArray(tasks)) return {};
+  let active = tasks;
+  for (const id of retiredTaskIds) {
+    if (!Object.hasOwn(tasks, id)) continue;
+    if (active === tasks) active = { ...tasks };
+    delete active[id];
+  }
+  return active;
+}
+
 function tasksOf(player) {
-  const tasks = player.getAttribute(TASKS_ATTRIBUTE);
-  return tasks && typeof tasks === "object" && !Array.isArray(tasks) ? tasks : {};
+  return activeTasks(player.getAttribute(TASKS_ATTRIBUTE));
 }
 
 function sum(tasks) {
@@ -54,8 +65,9 @@ function award(request) {
   const id = String(request.id ?? "").trim();
   const points = Number(request.points);
   request.awarded = false;
+  request.retired = retiredTaskIds.has(id);
   const league = leagueOf(player);
-  if (league === null || !id || !Number.isInteger(points) || points < 0) return;
+  if (league === null || !id || request.retired || !Number.isInteger(points) || points < 0) return;
   const tasks = tasksOf(player);
   if (tasks[id] !== undefined) return;
   const previous = sum(tasks);
@@ -90,10 +102,9 @@ function query(request) {
 /** The same totals from a league character's save while it is offline (the main game's records read them). */
 function savedQuery(request) {
   if (!request) return;
-  const tasks = request.save?.attributes?.[TASKS_ATTRIBUTE];
-  const valid = tasks && typeof tasks === "object" && !Array.isArray(tasks) ? tasks : {};
-  request.points = sum(valid);
-  request.tasks = Object.keys(valid).length;
+  const tasks = activeTasks(request.save?.attributes?.[TASKS_ATTRIBUTE]);
+  request.points = sum(tasks);
+  request.tasks = Object.keys(tasks).length;
 }
 
 /** The completed task ids, for the task list's completion bits (LeagueTasks). */
@@ -105,7 +116,10 @@ function completedTasks(request) {
 
 /** The totals the client shows come from the saved tasks every login. */
 function login({ player }) {
-  sendPoints(player, tasksOf(player));
+  const saved = player.getAttribute(TASKS_ATTRIBUTE);
+  const tasks = activeTasks(saved);
+  if (saved && tasks !== saved) player.setAttribute(TASKS_ATTRIBUTE, tasks);
+  sendPoints(player, tasks);
 }
 
 module.exports = {

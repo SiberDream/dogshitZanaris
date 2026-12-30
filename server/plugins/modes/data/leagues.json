@@ -102,6 +102,7 @@
     "taskAwarded": { "text": "Awarded league task {id} ({points} points) to {name}.", "source": "ours" },
     "taskCompleted": { "text": "Completed league task {id} for {name}.", "source": "ours" },
     "taskRepeat": { "text": "{name} already has league task {id}.", "source": "ours" },
+    "taskRetired": { "text": "League task {id} has been retired.", "source": "ours" },
     "ironmanLocked": { "text": "As a league character, you are always an Ironman.", "source": "ours (Wiki: every league player is an Ironman)" }
   },
   "records": {

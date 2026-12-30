@@ -37,13 +37,14 @@ function init(pluginApi) {
   leagues = read("leagues.json").leagues;
   const catalog = read("league-tasks.json");
   const overlay = read("league-task-triggers.json");
+  const retiredTaskIds = new Set(data.retiredTaskIds);
   const capacity = data.completionVarps.reduce((slots, [first, last]) => slots + (last - first + 1) * 32, 0);
   data.tiers = catalog.tiers;
   places = catalog.places ?? {};
   for (const [type, league] of Object.entries(catalog.leagues)) {
     // A task's completion bit: its place in the list, which is the cache's own position for the
     // league the cache carries (`fromCache`; its list skips the rows not in that league).
-    const tasks = league.tasks.map((task, index) => {
+    const tasks = league.tasks.filter((task) => !retiredTaskIds.has(task.id)).map((task, index) => {
       const trigger = overlay[type]?.[task.id] ?? task.trigger ?? null;
       return { ...task, index: Number.isInteger(task.position) ? task.position : index, trigger };
     });

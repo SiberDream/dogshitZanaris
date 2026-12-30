@@ -55,7 +55,8 @@ function leagueTaskCommand({ player, parts }) {
   const name = parts.slice(3).join(" ").trim() || id;
   const award = { player, id, points, name, awarded: false };
   Common.api.emitCustomEvent("league:award-task", award);
-  player.sendMessage(Common.message(award.awarded ? "taskAwarded" : "taskRepeat", { id, points, name: player.getDisplayName() }));
+  const result = award.retired ? "taskRetired" : award.awarded ? "taskAwarded" : "taskRepeat";
+  player.sendMessage(Common.message(result, { id, points, name: player.getDisplayName() }));
   return true;
 }
 

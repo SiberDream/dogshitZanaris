@@ -1,0 +1,4 @@
+{
+  "item": "Leagues/Leagues V - Raging Echoes",
+  "note": "2026-12-30, branch fix/remove-perilous-moons-task: retired Complete Perilous Moons in Raging Echoes and League X. Existing completions and their awarded points are dropped on league login and excluded from offline totals. Verified by server/tests/league-tasks.test.cjs. Task statuses are unchanged. The remaining trigger, tier 1 passive and Echo encounter work is tracked in the existing task details."
+}

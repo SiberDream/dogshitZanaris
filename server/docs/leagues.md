@@ -62,14 +62,14 @@ of Darkness. Amoxliatl drops the reusable Varlamore echo orb at 1/40, with the
 40th kill guaranteed if dry. Echo Amoxliatl drops Infernal tecpatl at 1/30, with
 the 60th Echo kill guaranteed for the first copy.
 
-League X then appends 85 Raging Echoes objectives at positions 1995–2079 from
+League X then appends 84 Raging Echoes objectives at positions 1995–2078 from
 `plugins/modes/data/league-x-raging-echoes-task-ids.json`. They keep their
 Raging Echoes objectives and region requirements and award Reloaded tier points.
-The task for Perilous Moons can credit when Varlamore grants the quest or on
-login for characters who already have it. Viero's one-time redberry antelope
-delivery also catches up from saved dialogue progress. The Ancient Guthixian Temple uses
-Raging Echoes' sapphire lantern route and scroll access in League X so players
-can reach Tormented Demons without While Guthix Sleeps.
+The Complete Perilous Moons task is retired. Its completion and points are
+removed at login and excluded when reading offline totals. Viero's one-time
+redberry antelope delivery catches up from saved dialogue progress. The Ancient
+Guthixian Temple uses Raging Echoes' sapphire lantern route and scroll access in
+League X so players can reach Tormented Demons without While Guthix Sleeps.
 
 The browser client and RuneLite gateway read League X's extra completion words
 from varps 6398, 6400 and 6401. They cover positions 1984–2015, 2016–2047 and

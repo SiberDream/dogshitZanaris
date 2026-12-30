@@ -287,9 +287,10 @@ test("login sends the league's catalog as enum and DB row overrides, the complet
   worldLeague = 5;
   const echoes = character("echoes");
   worldLeague = 4;
-  assert.equal(dataset(echoes, "enumOverrides").find((row) => row.enumId === 5950).entries.length, 1589);
+  assert.equal(dataset(echoes, "enumOverrides").find((row) => row.enumId === 5950).entries.length, 1588);
   assert.deepEqual(dataset(echoes, "enumOverrides").find((row) => row.enumId === 2671).entries[1], [2, 30]);
   assert.equal(dataset(echoes, "dbRowOverrides")[0].rowId, 350000, "a league's rows have their own ids");
+  assert.ok(!dataset(echoes, "dbRowOverrides").some((row) => row.columns[0][0] === "Complete Perilous Moons"));
 });
 
 test("League X preserves its existing positions and appends distinct regional and General tasks at Reloaded rates", (t) => {
@@ -352,7 +353,7 @@ test("League X preserves its existing positions and appends distinct regional an
       ["equip-3-unique-echo-items", 1993, 80, false],
       ["equip-four-unique-echo-items", 1994, 200, false],
     ]);
-    assert.equal(rows.length, 2080);
+    assert.equal(rows.length, 2079);
     assert.doesNotThrow(() => encodeContentData("server", customLeague.sent.content.at(-1)));
     assert.equal(rows[1480].rowId, tasks.rowId(9, 1480));
     assert.equal(dataset(original, "dbRowOverrides").length, 1480);
@@ -452,7 +453,7 @@ test("League X appends the Raging Echoes tasks with their gates and restores all
   const ids = require("../plugins/modes/data/league-x-raging-echoes-task-ids.json").ids;
   const rows = common.catalog(9).tasks.slice(1995);
   const rates = new Map(common.catalog(4).tasks.map(task => [task.tier, task.points]));
-  assert.equal(ids.length, 85);
+  assert.equal(ids.length, 84);
   assert.deepEqual(rows.map(task => task.id), ids);
   for (const [offset, task] of rows.entries()) {
     const source = common.task(5, task.id);
@@ -489,18 +490,18 @@ test("League X appends the Raging Echoes tasks with their gates and restores all
   event("league:login", { league: 4, leagueType: 9 });
   completedQuests.add("Perilous Moons");
   event("quest:completed", { quest: { name: "Perilous Moons" } });
-  assertBit(2079, 0);
+  assertBit(2078, 0);
   assert.ok(!completed(player).includes("give-a-dwarf-redberry-antelope"));
   assert.ok(!completed(player).includes("complete-perilous-moons"));
 
   unlocked.push(21);
   event("league:area-unlocked", { league: 4, leagueType: 9, area: 21 });
-  assert.ok(completed(player).includes("complete-perilous-moons"), "catch up the quest on area unlock");
+  assert.ok(!completed(player).includes("complete-perilous-moons"), "area unlock cannot grant the retired task");
   assert.ok(completed(player).includes("give-a-dwarf-redberry-antelope"), "catch up a one-time delivery");
   event("colosseum:glory", { glory: 19999 });
-  assertBit(2079, 0);
+  assertBit(2078, 0);
   event("colosseum:glory", { glory: 20000 });
-  assertBit(2079, 1);
+  assertBit(2078, 1);
 
   for (const position of [1983, 1984, 2015, 2016]) {
     event("league:complete-task", { id: common.catalog(9).tasks[position].id });
@@ -520,8 +521,40 @@ test("League X appends the Raging Echoes tasks with their gates and restores all
   restored.setAttribute("league:type", 9);
   restored.setAttribute("league:tasks", player.getAttribute("league:tasks"));
   api.emitCustomEvent("league:login", { player: restored, league: 4, leagueType: 9 });
-  for (const position of [1983, 1984, 1995, 2015, 2016, 2047, 2048, 2079]) assertBit(position, 1, restored);
+  for (const position of [1983, 1984, 1995, 2015, 2016, 2047, 2048, 2078]) assertBit(position, 1, restored);
+  assertBit(2079, 0, restored);
   assert.equal(points(restored), points(player));
+});
+
+test("retired Perilous Moons completions are removed from both leagues and their saved totals", () => {
+  const common = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+  const retired = "complete-perilous-moons";
+  for (const [profile, leagueType] of [["league", 5], ["league-x", 9]]) {
+    assert.equal(common.task(leagueType, retired), null);
+    const player = character("returning-player", profile, { login: false });
+    const retained = { "defeat-a-goblin": 10 };
+    const saved = { ...retained, [retired]: 80 };
+    player.setAttribute("league:type", leagueType);
+    player.setAttribute("league:tasks", saved);
+    const offline = { save: { attributes: { "league:tasks": saved } } };
+    api.emitCustomEvent("league:saved-points", offline);
+    assert.equal(offline.points, 10);
+    assert.equal(offline.tasks, 1);
+    assert.equal(saved[retired], 80, "reading an offline save leaves it intact");
+
+    const league = leagueType === 9 ? 4 : leagueType;
+    api.emitCustomEvent("league:login", { player, league, leagueType });
+    assert.deepEqual(player.getAttribute("league:tasks"), retained);
+    assert.equal(player.sent.varbits.get(10046), 1);
+    assert.equal(player.sent.varps.get(2614), 10);
+    assert.equal(player.sent.varps.get(2615), 10);
+    const award = { player, id: retired, points: 80 };
+    api.emitCustomEvent("league:award-task", award);
+    assert.equal(award.awarded, false);
+    hooks["command:leaguetask"]({ player, parts: ["leaguetask", retired, "80"] });
+    assert.match(player.sent.messages.at(-1), /has been retired/);
+    assert.deepEqual(player.getAttribute("league:tasks"), retained);
+  }
 });
 
 test("Demonic Pacts, the cache's own league: no catalog overrides, and a task's bit is its cache position", () => {
