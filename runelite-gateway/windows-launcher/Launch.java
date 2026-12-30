@@ -1,5 +1,6 @@
 import io.netty.buffer.PooledByteBufAllocator;
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
@@ -13,8 +14,10 @@ import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.rsprox.proxy.ProxyService;
+import net.rsprox.proxy.target.ProxyTargetConfig;
 import net.rsprox.proxy.target.YamlProxyTargetConfig;
 import net.rsprox.proxy.util.NopSessionMonitor;
 
@@ -35,10 +38,15 @@ public final class Launch {
     private static void show() {
         JFrame frame = new JFrame("dogshitZanaris");
         JLabel status = new JLabel("  Starting League X…");
+        JButton launch = new JButton("Launch another client");
+        launch.setEnabled(false);
         JButton close = new JButton("Close");
         close.addActionListener(event -> System.exit(0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(launch);
+        buttons.add(close);
         frame.add(status, BorderLayout.CENTER);
-        frame.add(close, BorderLayout.SOUTH);
+        frame.add(buttons, BorderLayout.SOUTH);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setSize(390, 115);
         frame.setLocationRelativeTo(null);
@@ -54,10 +62,12 @@ public final class Launch {
                     .filter(entry -> entry.getName().equals(TARGET_NAME))
                     .findFirst().orElseThrow(() -> new IllegalStateException("League X target is missing."));
                 if (target.getBinaryFolder() != null) throw new IllegalStateException("Traffic recording must be disabled for League X.");
-                int port = proxy.allocatePort();
-                update(status, "Starting RuneLite…");
-                proxy.launchRuneLiteClient(NopSessionMonitor.INSTANCE, null, port, proxy.initializeHttpServer(port, target));
-                update(status, "Keep this window open while you play.");
+                launchClient(proxy, target, status);
+                SwingUtilities.invokeLater(() -> {
+                    status.setText("  Keep this window open while you play.");
+                    launch.addActionListener(event -> launchAnotherClient(frame, status, launch, proxy, target));
+                    launch.setEnabled(true);
+                });
             } catch (Exception failure) {
                 failure.printStackTrace();
                 SwingUtilities.invokeLater(() -> {
@@ -66,6 +76,30 @@ public final class Launch {
                 });
             }
         }, "league-x-launch").start();
+    }
+
+    private static void launchAnotherClient(JFrame frame, JLabel status, JButton launch, ProxyService proxy, ProxyTargetConfig target) {
+        launch.setEnabled(false);
+        new Thread(() -> {
+            try {
+                launchClient(proxy, target, status);
+            } catch (Exception failure) {
+                failure.printStackTrace();
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                    frame, failure.getMessage(), "Unable to launch another client", JOptionPane.ERROR_MESSAGE));
+            } finally {
+                SwingUtilities.invokeLater(() -> {
+                    status.setText("  Keep this window open while you play.");
+                    launch.setEnabled(true);
+                });
+            }
+        }, "league-x-launch").start();
+    }
+
+    private static void launchClient(ProxyService proxy, ProxyTargetConfig target, JLabel status) {
+        update(status, "Starting RuneLite…");
+        int port = proxy.allocatePort();
+        proxy.launchRuneLiteClient(NopSessionMonitor.INSTANCE, null, port, proxy.initializeHttpServer(port, target));
     }
 
     private static void update(JLabel status, String message) {
