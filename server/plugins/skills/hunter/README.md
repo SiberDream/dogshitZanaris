@@ -94,10 +94,10 @@ interpolation in `Context.probability`. Where the Wiki publishes no numbers, the
 - Lucky jars only give one clue-table roll; another plugin may answer `hunter:lucky-loot`.
 - Letvek and Stymphalak have no usable rev237 assets and are excluded. Aerial
   fishing uses king worms/fish offcuts because fish chunks and javelin heads are absent.
-- Box traps need Eagles' Peak from stage 6, when Nickolaus teaches them at the camp (the Wiki asks
-  for partial completion); quest plugins answer `quest:is-complete`, or the fallback reads
-  `quest.<key>.stage >= 2`. Tracking, box traps, Herbiboar and a full drift-net cycle have been
-  played through with the agent MCP; most other methods have not.
+- Box traps need Nickolaus's lesson in Eagles' Peak (stage 35). Trailblazer Reloaded, Raging Echoes
+  and League X waive the lesson from the start. Demonic Pacts grants Eagles' Peak on login.
+  Tracking, box traps, Herbiboar and a full drift-net cycle have been played through with the
+  agent MCP. Most other methods have not.
 
 ## Goat hunting
 

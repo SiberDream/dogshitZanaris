@@ -98,13 +98,11 @@ function useMaterials(def, player, commit) {
   return request.taken === 1;
 }
 
-// The Wiki asks for partial completion of Eagles' Peak: Nickolaus teaches box traps at the camp. The quest
-// answers "eagles-peak:box-traps" (unlocked once his lesson is over), so no stage number lives here.
-// ponytail: no captured refusal; the message is ours.
+// Eagles' Peak answers for Nickolaus's lesson. League rules can waive the lesson for box traps.
 function boxTrapsUnlocked(player) {
-  const request = { player, unlocked: false };
+  const request = { player, unlocked: false, waived: false };
   H.api.emitCustomEvent("eagles-peak:box-traps", request);
-  return request.unlocked === true;
+  return request.unlocked === true || request.waived === true;
 }
 
 function groundTileOccupied(player, kind, location) {

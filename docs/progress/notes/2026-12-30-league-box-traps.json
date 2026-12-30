@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-30, branch fix/league-box-traps. Trailblazer Reloaded, Raging Echoes and League X players can lay box traps from the start without the Eagles' Peak lesson, matching https://oldschool.runescape.wiki/w/Trailblazer_Reloaded_League and https://oldschool.runescape.wiki/w/Raging_Echoes_League. Demonic Pacts already grants the quest on login, as documented at https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Guide. Hunter level and placement rules still apply. Verified by server/tests/hunter-box-traps.test.cjs and a fresh League X character laying a trap at level 27 Hunter near Lumbridge (3218,3239). Task statuses unchanged."
+}
