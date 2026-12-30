@@ -27,6 +27,8 @@ class LeagueXRelicBuffsTest {
             assertEquals(id, init.entries[buff.getValue(1275)])
             assertEquals(sprite, buff[1278])
             assertEquals(name, buff[1279])
+            assertEquals(0, buff[1480], "The renderer must use this row's sprite instead of stock tier lookup")
+            assertEquals(0, buff[1482], "The tooltip must use this row's name instead of stock tier lookup")
         }
         for (layoutId in listOf(4214, 3899)) {
             val stock = EnumDefinition.decode(cache.file(2, EnumTypes.ENUM_GROUP, layoutId)!!).entries.values

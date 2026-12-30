@@ -17,6 +17,8 @@ internal object LeagueXRelicBuffs {
     private const val BUFF_INIT_ENUM = 4213
     private val BUFF_LAYOUT_ENUMS = listOf(4214, 3899)
     private val STOCK_RELIC_BUFFS = 5897..5904
+    private const val LOOK_UP_TIER_SPRITE = 1480
+    private const val LOOK_UP_TIER_TOOLTIP = 1482
     private const val DISPLAY_RELICS_HIDDEN = 12383
     private const val DISPLAY_RELICS_SETTINGS_VARP = 1734
 
@@ -32,7 +34,12 @@ internal object LeagueXRelicBuffs {
         val structs = catalog.mapIndexed { index, relic ->
             val name = relic.params.getValue(879) as String
             val sprite = (relic.params[884] ?: relic.params.getValue(881)) as Int
-            val params = template + mapOf(1275 to slots + index, 1278 to sprite, 1279 to name)
+            // The stock tier lookups only recognize the original buff slots. Custom rows supply
+            // their own sprite and tooltip, including when a tier has several active relics.
+            val params = template + mapOf(
+                1275 to slots + index, 1278 to sprite, 1279 to name,
+                LOOK_UP_TIER_SPRITE to 0, LOOK_UP_TIER_TOOLTIP to 0,
+            )
             FilePatch.added(CONFIG_ARCHIVE, StructTypes.STRUCT_GROUP, ids[index], StructTypes.encode(params))
         }
         return listOf(
