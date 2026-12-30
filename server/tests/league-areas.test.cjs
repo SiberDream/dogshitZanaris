@@ -158,8 +158,9 @@ test("a new league character starts with Misthalin and Karamja; a main character
   assert.equal(league.sent.varbits.get(LAST_VIEWED), 0);
   assert.equal(league.sent.varbits.get(AVAILABLE), 0, "no pick affordable yet");
   assert.deepEqual(thresholds(league), [0, 0, 60, 140, 300], "Wiki: Trailblazer Reloaded's unlocks at 60, 140 and 300 tasks");
-  const structs = league.sent.content.at(-1).find((entry) => entry.key === "structOverrides").rows.map((row) => row.structId);
-  assert.ok(structs.includes(4699) && structs.includes(5971), "one packet carries the relic catalog and the area thresholds");
+  const structs = new Map(league.sent.content.at(-1).find(entry => entry.key === "structOverrides").rows.map(row => [row.structId, row.params]));
+  assert.ok(structs.has(4699) && structs.has(5971), "one packet carries the relic catalog and the area thresholds");
+  assert.equal(structs.get(4699)[890], undefined, "stock Reloaded keeps its own quest list settings");
   assert.equal(areaAt(league.getLocation().getX(), league.getLocation().getY()), MISTHALIN, "a new character starts in Misthalin (this world's spawn is on the Wilderness ditch)");
   const areas = query("league:areas", { player: league });
   assert.deepEqual([areas.league, areas.unlocked, areas.next, areas.available], [4, [1, 2], { slot: 2, tasks: 60 }, false]);
@@ -432,6 +433,10 @@ test("League X adds Varlamore as a regular pick and keeps Reloaded's thresholds 
     const league = structs.find((row) => row.structId === 4699);
     assert.equal(league.params[858], "League X");
     assert.equal(league.params[870], 204000, "the client still uses Reloaded's relic tiers");
+    assert.equal(league.params[890], -1, "the native quest list skips Reloaded's obsolete availability enum");
+    const content = require("../plugins/modes/league/Content.LeagueMode");
+    const publicStructs = content.worldContent().datasets.find(dataset => dataset.key === "structOverrides").rows;
+    assert.equal(publicStructs.find(row => row.structId === 4699).params[890], -1, "the gateway receives the same override");
   } finally {
     worldLeague = previousLeague;
   }

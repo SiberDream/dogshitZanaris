@@ -20,6 +20,7 @@
  */
 const Common = require("./Common.LeagueMode");
 const LEAGUE_NAME_PARAM = 858;
+const LEAGUE_QUEST_AVAILABILITY_ENUM_PARAM = 890;
 
 /** The first virtual struct / enum id of a league's own rows; units add their own offsets. */
 function virtualIdBase(type) {
@@ -31,8 +32,12 @@ function rows(player, type) {
   const query = { player, league: rules, leagueType: type, base: virtualIdBase(rules), structs: [], enums: [], dbRows: [], lockedAreas: [] };
   Common.api.emitCustomEvent("league:content-rows", query);
   if (type !== rules) {
-    const { name, struct } = Common.league(type);
-    query.structs.push({ structId: struct, params: { [LEAGUE_NAME_PARAM]: name } });
+    const { name, struct, questAvailabilityEnum } = Common.league(type);
+    const params = { [LEAGUE_NAME_PARAM]: name };
+    // Script 4028 treats -1 as no season-specific list, then checks normal quest requirements.
+    // Reloaded's archived enum has an obsolete key type and makes every row unavailable in League X.
+    if (questAvailabilityEnum !== undefined) params[LEAGUE_QUEST_AVAILABILITY_ENUM_PARAM] = questAvailabilityEnum;
+    query.structs.push({ structId: struct, params });
   }
   return query;
 }

@@ -3,6 +3,7 @@
     "name": "League X",
     "profile": "league-x",
     "baseType": 4,
+    "questAvailabilityEnum": -1,
     "retiredRelics": ["crystal-of-memories", "treasure-seeker-preview"],
     "relicReplacements": {
       "crystal-of-memories": { "sourceType": 5, "key": "clue-compass" }
