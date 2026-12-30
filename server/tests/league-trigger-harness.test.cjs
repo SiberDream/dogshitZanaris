@@ -648,7 +648,11 @@ const NEEDS_FALLBACK = new Set([
   "5/equip-an-adamant-weapon:Adamant hasta",
   "5/equip-a-dragon-weapon:Dragon hasta",
   // Song of the Elves, which unlocking Tirannwn completes: worn by the real click in the test below.
+  "equip-a-two-handed-axe:Crystal felling axe",
+  "4/equip-a-two-handed-axe:Crystal felling axe",
+  "5/equip-a-two-handed-axe:Crystal felling axe",
   "5/equip-a-crystal-tool:Crystal axe",
+  "5/equip-a-crystal-tool:Crystal felling axe",
   "5/equip-a-crystal-tool:Crystal pickaxe",
 ]);
 
@@ -699,7 +703,7 @@ for (const league of LEAGUES) test(`harness: every plain equip task of ${league.
 for (const { type, name: leagueName } of [{ type: 5, name: "Raging Echoes" }, { type: 9, name: "League X" }]) {
   test(`harness: ${leagueName} can wear crystal tools after unlocking Tirannwn`, async (t) => {
     const Areas = require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks");
-    for (const name of ["Crystal axe", "Crystal pickaxe"]) {
+    for (const name of ["Crystal axe", "Crystal felling axe", "Crystal pickaxe"]) {
       const f = leagueCharacter(t, type);
       if (type === 9) f.player.setProfile("league-x");
       f.player.setAttribute("league:areas", []);
@@ -717,6 +721,7 @@ for (const { type, name: leagueName } of [{ type: 5, name: "Raging Echoes" }, { 
       await wearByClick(f, id);
       assert.ok(f.player.getEquipment().contains(id), `${name} is wearable after Song of the Elves: ${f.messages.slice(-12).join(" | ")}`);
       if (type === 5) assert.ok(completed(f).includes("equip-a-crystal-tool"), name);
+      if (name === "Crystal felling axe") assert.ok(completed(f).includes("equip-a-two-handed-axe"), leagueName);
     }
   });
 }

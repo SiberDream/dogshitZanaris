@@ -43,4 +43,14 @@ test("Impale: 25 drain, 10% more damage, no level boost, next attack one tick la
   assert.equal(spec.getCombatMethod().attackSpeed(p), 5, "the method's own speed is likewise one tick slower than usual");
   const target = new core.NPC(core.NpcIdentifiers.MAN, new core.Location(3222, 3218, 0));
   new PendingHit(p, target, spec.getCombatMethod());
+
+  p.setProfile("league-x");
+  p.setAttribute("league:type", 9);
+  p.setAttribute("league:relics", { 3: 2 }); // Brawler's Resolve, tier 4
+  const { MELEE } = core.CombatType;
+  assert.equal(PM.emitAttackSpeed(p, target, MELEE, traits.attackSpeedTicks), 2,
+    "Brawler's Resolve rounds Impale's five-tick delay down in League X");
+  p.setAttribute("league:relics", {});
+  assert.equal(PM.emitAttackSpeed(p, target, MELEE, traits.attackSpeedTicks), 5,
+    "without the relic, League X uses the full five-tick delay");
 });
