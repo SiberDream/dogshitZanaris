@@ -17,6 +17,7 @@
  */
 const Common = require("./Common.LeagueRelics");
 const Hotfoot = require("./Hotfoot.LeagueRelics");
+const Prestige = require("../league/PrestigeState.LeagueMode");
 
 let core;
 let effect;
@@ -62,7 +63,9 @@ const runs = Hotfoot.runWatch({
   xp: (player, level) => {
     if (Common.gridPerks(player)) return effect.runXpBase + Math.floor((level * 2) / 3);
     const [times, over] = effect.runXp[Common.leagueOf(player)];
-    return Math.floor((level * times) / over);
+    const baseXp = Math.floor((level * times) / over);
+    // League X prestige resets Agility to level 1, where the fraction rounds down to zero.
+    return Common.seasonOf(player) === Prestige.TYPE ? Math.max(1, baseXp) : baseXp;
   },
 });
 

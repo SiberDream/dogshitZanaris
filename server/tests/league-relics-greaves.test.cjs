@@ -22,7 +22,10 @@ before(async () => {
   const api = {
     core, onCustomEvent() {}, onPlayerLogin() {},
     emitCustomEvent: (name, payload) => {
-      if (name === "league:profile") payload.league = league;
+      if (name === "league:profile") {
+        payload.league = league;
+        payload.leagueType = payload.player.getProfile?.() === "league-x" ? 9 : league;
+      }
     },
   };
   require("../plugins/modes/leaguerelics/Common.LeagueRelics").init(api);
@@ -34,12 +37,12 @@ before(async () => {
 /** A Raging Echoes character, with Corner Cutter (its tier 2, first choice) unless `owns` is false. */
 function runner(owns = true, shod = true) {
   const player = {
-    gained: [], location: new Location(3200, 3200, 0), shod,
+    agility: 99, gained: [], location: new Location(3200, 3200, 0), shod,
     isPlayer: () => true, isRegistered: () => true,
     getAttribute: (key) => (key === "league:relics" && owns ? { 1: 1 } : {}),
     getLocation: () => player.location,
     getEquipment: () => ({ contains: (id) => player.shod && id === RELICS.effects.cornerCutter.greaves }),
-    getSkillManager: () => ({ getMaxLevel: () => 99, addExperiences: (skill, amount) => player.gained.push(amount) }),
+    getSkillManager: () => ({ getMaxLevel: () => player.agility, addExperiences: (skill, amount) => player.gained.push(amount) }),
   };
   return player;
 }
@@ -81,6 +84,26 @@ test("without Corner Cutter nothing watches", () => {
   const player = runner(false);
   CornerCutter.runs.watch(player);
   assert.equal(CornerCutter.runs.runners.has(player), false);
+});
+
+test("Trickster's greaves give Agility XP at level 1 after League X prestige", () => {
+  league = 4;
+  try {
+    const player = runner();
+    player.agility = 1;
+    player.getProfile = () => "league-x";
+    const attributes = {
+      "league:relics": { 0: 3 },
+      "league-x:prestige": { count: 1, relics: ["production-prodigy"] },
+    };
+    player.getAttribute = (key) => attributes[key];
+    CornerCutter.watch({ player });
+    run(player, 0);
+    for (let tick = 0; tick < 10; tick++) run(player, 2);
+    assert.deepEqual(player.gained, [1]);
+  } finally {
+    league = 5;
+  }
 });
 
 test("pyramid tops, Hallowed marks, Brimhaven vouchers and Prifddinas shards come doubled", () => {
