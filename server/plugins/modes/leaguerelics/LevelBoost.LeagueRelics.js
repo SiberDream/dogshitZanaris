@@ -1,28 +1,27 @@
 /**
- * A relic's permanent, visible boost to every non-combat skill (Abundance's +10, Skilling Prodigy's
- * +12): the current level rises by it, and the core's resting level (registerRestingLevelModifier)
+ * A relic's permanent, visible skill boost: the current level rises by it, and the core's
+ * resting level (registerRestingLevelModifier)
  * is base + the boost, so boost decay stops there and natural restoration climbs back to it. A
  * smaller boost (a stew, a potion) therefore does not stack on top of it. Every skill check reads
  * the current level, so nothing more is added in them. The boost already added is kept in the
  * attribute given; the relic's unlock, a login and a reset move the current levels by what changed
- * since. The effect names its `levelBoost` and the `combatSkills` it leaves out.
+ * since. The effect names its `levelBoost` and either the `skills` it boosts or the
+ * `combatSkills` it leaves out.
  */
 const Common = require("./Common.LeagueRelics");
 
-module.exports = function attachLevelBoost(api, effect, appliedAttribute) {
+module.exports = function attachLevelBoost(api, effect, appliedAttribute, eligible = () => true) {
   const { core } = api;
-  let combat = null;
-  const active = (player) => Common.effectActive(player, effect);
-  const nonCombat = (skill) => {
-    combat ??= new Set(effect.combatSkills.map((name) => core.Skill[name]));
-    return !combat.has(skill);
-  };
+  const included = effect.skills && new Set(effect.skills.map(name => core.Skill[name]));
+  const excluded = new Set((effect.combatSkills ?? []).map(name => core.Skill[name]));
+  const affectsSkill = skill => included ? included.has(skill) : !excluded.has(skill);
+  const active = player => eligible(player) && Common.effectActive(player, effect);
 
-  /** The level a non-combat skill rests at while the relic is active: base plus the boost. */
-  const restingLevel = (player, skill, level) => (nonCombat(skill) && active(player) ? level + effect.levelBoost : level);
+  /** The level a skill rests at while the relic is active: base plus the boost. */
+  const restingLevel = (player, skill, level) => (affectsSkill(skill) && active(player) ? level + effect.levelBoost : level);
 
   /**
-   * Each non-combat skill's current level moved by what the boost changed since it was last applied.
+   * Each affected skill's current level moved by what the boost changed since it was last applied.
    * A rise adds it; a fall takes it back only down to the new resting level (a drained level stays drained).
    */
   function applyBoost(player) {
@@ -34,7 +33,7 @@ module.exports = function attachLevelBoost(api, effect, appliedAttribute) {
     const delta = boost - applied;
     player.setAttribute(appliedAttribute, boost);
     for (const skill of core.Skill.values()) {
-      if (!nonCombat(skill)) continue;
+      if (!affectsSkill(skill)) continue;
       const current = skills.getCurrentLevel(skill);
       const next = delta > 0 ? current + delta : Math.max(current + delta, Math.min(current, skills.getMaxLevel(skill) + boost));
       if (next !== current) skills.setCurrentLevel(skill, Math.max(1, next), true);

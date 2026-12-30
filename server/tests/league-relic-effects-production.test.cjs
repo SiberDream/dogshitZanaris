@@ -16,6 +16,8 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { Skill } = require("../dist/game/model/Skill");
 const { Location } = require("../dist/game/model/Location");
+const { PacketSender } = require("../dist/net/packet/PacketSender");
+const { encodeSkillsDelta } = require("../dist/net/protocol/ClientProtocol");
 
 let core;
 const hooks = {};
@@ -46,6 +48,7 @@ before(async () => {
   const api = new Proxy({
     core,
     persistAttribute() {},
+    registerRestingLevelModifier: (modifier) => core.SkillManager.registerRestingLevelModifier(modifier),
     getPluginConfig: (key, fallback) => (key === "league:type" ? 4 : fallback),
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
@@ -97,7 +100,7 @@ function character(name, profile, picks = {}, leagueType = 4) {
   const sender = new Proxy({}, { get: () => () => sender });
   player.getPacketSender = () => sender;
   player.sendMessage = () => {};
-  if (profile === "league") {
+  if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
     player.setAttribute("league:relics", picks);
   }
@@ -136,10 +139,14 @@ const FORAGER = { 1: 2 };
 test("Production Prodigy: +12 in its five skills, its activities all at once, a 25% extra product banked with XP", () => {
   const who = cases(PRODIGY);
   for (const skill of [Skill.CRAFTING, Skill.SMITHING, Skill.HERBLORE, Skill.FLETCHING, Skill.COOKING]) {
-    assert.equal(boost(who.relic, skill), 12, skill.getName());
+    assert.equal(who.relic.getSkillManager().getCurrentLevel(skill), 13, skill.getName());
+    assert.equal(who.relic.getSkillManager().getRestingLevel(skill), 13, skill.getName());
+    assert.equal(who.relic.getSkillManager().getMaxLevel(skill), 1, skill.getName());
+    assert.equal(boost(who.relic, skill), 0, "requirements already see the visible boost");
     for (const player of others(who)) assert.equal(boost(player, skill), 0, `${player.getUsername()} ${skill.getName()}`);
   }
   assert.equal(boost(who.relic, Skill.MINING), 0, "not another skill");
+  assert.equal(who.relic.getSkillManager().getCurrentLevel(Skill.MINING), 1);
 
   assert.equal(actions(who.relic, Skill.SMITHING, "smelt"), 28);
   assert.equal(actions(who.relic, Skill.FLETCHING, "logs"), 28);
@@ -179,6 +186,37 @@ test("Production Prodigy: +12 in its five skills, its activities all at once, a 
     emit("skills:produced", { player, skill: Skill.SMITHING, itemId: I.IRON_BAR, amount: 1, xp: 12.5 });
     assert.equal(banked(player, I.IRON_BAR), 0, `${player.getUsername()} gets none`);
   }
+});
+
+test("League X sends boosted Smithing to the anvil with a permanent Production Prodigy pick", () => {
+  const player = character("prestige-prodigy", "league-x", {}, 9);
+  const packets = [];
+  player.getSession = () => ({ sendClientPacket: packet => packets.push(packet) });
+  const sender = new PacketSender(player);
+  // Use the fixture's stub for unrelated packets and the real stat encoder for skill changes.
+  const stub = player.getPacketSender();
+  player.getPacketSender = () => new Proxy(stub, {
+    get(target, key) { return key === "sendSkill" ? sender.sendSkill.bind(sender) : target[key]; },
+  });
+
+  player.setAttribute("league-x:prestige", { count: 1, relics: ["production-prodigy"] });
+  emit("league:login", { player, league: 4, leagueType: 9 });
+  const skills = player.getSkillManager();
+  const expected = encodeSkillsDelta([{ id: Skill.SMITHING.getClientId(), xp: 0, baseLevel: 1,
+    virtualLevel: 1, boost: 12, currentLevel: 13 }], skills.getTotalLevel(), skills.getCombatLevel());
+  assert.ok(packets.some(packet => packet.equals(expected)), "native skill packet shows 13/1 Smithing");
+
+  const anvil = require("../plugins/skills/smithing/Data.Smithing");
+  anvil.load(core);
+  const helmet = anvil.productsFor(I.BRONZE_BAR).find(product => product.itemId === I.BRONZE_FULL_HELM);
+  assert.ok(helmet.level > 1 && helmet.level <= skills.getCurrentLevel(Skill.SMITHING));
+  assert.equal(boost(player, Skill.SMITHING), 0, "no second boost on the server requirement");
+  emit("league:login", { player, league: 4, leagueType: 9 });
+  emit("league:relics-reset", { player, league: 4 });
+  assert.equal(skills.getCurrentLevel(Skill.SMITHING), 13, "relogin and resetting regular picks preserve the permanent boost");
+  player.setAttribute("league-x:prestige", null);
+  emit("league:relics-reset", { player, league: 4 });
+  assert.equal(skills.getCurrentLevel(Skill.SMITHING), 1);
 });
 
 test("Production Prodigy: no extra product and no XP for one the bank's stack can't hold", () => {

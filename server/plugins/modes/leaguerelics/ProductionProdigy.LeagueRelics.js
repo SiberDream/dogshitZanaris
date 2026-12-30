@@ -1,11 +1,14 @@
 /**
  * Production Prodigy (https://oldschool.runescape.wiki/w/Production_Prodigy_(Trailblazer_Reloaded_League)),
  * Trailblazer Reloaded's tier 1 relic: Crafting, Smithing, Herblore, Fletching and Cooking are
- * boosted by 12 (invisible here: it counts wherever those skills check their level), the Wiki's
+ * visibly boosted by 12, the Wiki's
  * listed activities make everything at once with full XP, and each product has a 25% chance of
  * another, sent to the bank with its XP.
  */
 const Common = require("./Common.LeagueRelics");
+const attachLevelBoost = require("./LevelBoost.LeagueRelics");
+
+const APPLIED_ATTRIBUTE = "league:production-prodigy-boost-applied";
 
 let core;
 let effect;
@@ -20,8 +23,13 @@ function boosted(skill) {
   return skills.has(skill);
 }
 
-function levelBoost(request) {
-  if (boosted(request.skill) && active(request.player)) request.boost += effect.levelBoost;
+function usesVisibleBoost(player) {
+  return Common.leagueOf(player) === effect.league;
+}
+
+function gridMasterLevelBoost(request) {
+  // Grid Master grants the same perk independently of League Mode's login and reset hooks.
+  if (boosted(request.skill) && !usesVisibleBoost(request.player) && active(request.player)) request.boost += effect.levelBoost;
 }
 
 function allAtOnce(request) {
@@ -40,7 +48,8 @@ function extraProduct({ player, skill, itemId, amount, xp }) {
 module.exports = function attach(api) {
   core = api.core;
   effect = Common.data.effects.productionProdigy;
-  api.onCustomEvent("skills:level-boost", levelBoost);
+  attachLevelBoost(api, effect, APPLIED_ATTRIBUTE, usesVisibleBoost);
+  api.onCustomEvent("skills:level-boost", gridMasterLevelBoost);
   api.onCustomEvent("skills:actions-per-cycle", allAtOnce);
   api.onCustomEvent("skills:produced", extraProduct);
 };

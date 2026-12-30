@@ -260,7 +260,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `thieving:roll` | Thieving locks, doors, chests, safes, the blackjack, Pyramid Plunder | `{ player, success }` after the roll; content may force it |
 | `agility:roll`, `agility:lap-reward`, `agility:mark`, `agility:mark-chance`, `agility:mark-taken` | Agility | `{ player, objectId, success }` after the obstacle roll; `{ player, course, count, xp }` before a lap is recorded; `{ player, location, items }` as a mark spawns; `{ player, course, chance }` before a lap's mark roll (after the overlevel cut); `{ player, course, completesLap, items }` as a course's own mark is picked up (with room for it): `completesLap` finishes a lap of that course, `items` go to the inventory (the floor when full) |
 | `agility:course-item` | Agility, as an obstacle's own find is handed over (Prifddinas's portal shard) | `{ player, course, itemId, amount }`: `amount` may change; what the inventory can't take goes to the floor |
-| `skills:level-boost` | Crafting, Smithing, Herblore, Fletching and Cooking, where they check their own level | `{ player, skill, boost }`: an invisible boost |
+| `skills:level-boost` | Crafting, Smithing, Herblore, Fletching and Cooking, where they check their own level | `{ player, skill, boost }`: Grid Master's invisible Production Prodigy boost |
 | `skills:actions-per-cycle` | every make-X loop of those five skills (smithing sessions, fletching, mixing, cleaning, the crafting loops, pottery, cooking) | `{ player, skill, kind, recipe?, actions }`: how many items one cycle makes; `kind` names the loop (`smelt`, `smith`, `cannonballs`, the fletching group, `mix`, `clean`, `gems`, `leather`, ...) |
 | `skills:action-scheduled` | SkillActions and repeating Crafting sessions | `{ player, skill, ticks }` reports the final wait after content, tools and world speed. Golden God holds automatic alchemy through this wait. |
 | `skills:action-interval` | Mining, Woodcutting, Cooking (fires, ranges), Firemaking, BoneAltars, Fletching, Smithing sessions, Crafting loops and pottery, Farming (rake, harvest), core alchemy, Superheat Item, jewellery enchanting, Transmute's casts, Wintertodt (roots chopped and fletched, a brazier lit), Tempoross (harpooning) (`SkillActions.actionInterval`) | `{ player, skill, kind, ticks }`: the ticks to the loop's next roll, item, offering or cast; a listener may lower `ticks` (never under 1); a tool's saving (a fletching knife's tick) comes off after the answer, so the two stack; `kind` names the loop (`mine`, `chop`, `cook`, `light`, `tend`, `offer`, the fletching group, a smithing session's type, a crafting kind, `rake`, `harvest`, `alchemy`, `superheat`, `enchant`, `transmute`, `roots` (Woodcutting and Fletching at Wintertodt), `brazier`, `tempoross`) |
@@ -1321,9 +1321,9 @@ Animal Wrangler's Hunter and cooking ones) do not. Wielded, they have the dragon
 ### The production relics
 
 - **Production Prodigy** (Trailblazer Reloaded tier 1): Crafting, Smithing, Herblore, Fletching
-  and Cooking boosted by 12 (`skills:level-boost`; invisible, wherever those skills check their
-  own level, Superheat Item included, so requirements and success charts both see it: the Wiki
-  does not say which; the Blast Furnace's own Smithing check is not boosted), the
+  and Cooking have a visible +12 boost in Trailblazer Reloaded and League X. The skill tab and
+  production interfaces use the boosted current levels. XP and base levels are unchanged,
+  including for Blast Furnace's level-60 fee exemption. The relic also covers the
   Wiki's activities all at once with full XP (`skills:actions-per-cycle`: smelting, smithing,
   cannonballs; fletching logs (shafts, shields and unstrung bows), stringing, bolt tips (the
   group also cuts kebbit and antler bolts and wolfbone arrowtips: batched too, ours); cleaning herbs
