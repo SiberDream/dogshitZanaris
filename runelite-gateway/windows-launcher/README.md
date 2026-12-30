@@ -4,6 +4,8 @@ Run `dogshitZanaris-Setup.exe`. Choose whether to add a desktop shortcut. Setup 
 
 The ZIP installer is an alternative to the single EXE. Extract the entire outer ZIP, then run `Setup.exe` with `launcher.zip` beside it. Leave the inner ZIP packed.
 
+To play on multiple accounts, click **Launch another client** in the launcher and sign in to a different account in the new RuneLite window. Keep the launcher open until you have closed all RuneLite windows.
+
 The installer includes Java and RSProx. RuneLite is obtained on first play through RSProx's existing launcher. The installer payload contains no game cache or gamepack, and the client uses the server's existing cache service. Sign in with your dogshitZanaris credentials.
 
 The League X target disables RSProx session recordings. The proxy keeps a warning and error log with 1 MB rollover and up to three compressed backups. RuneLite still stores its normal cache and client files under `profile`.

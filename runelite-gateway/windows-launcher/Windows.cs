@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 
 internal static class WindowsLauncher
@@ -57,8 +58,25 @@ internal static class WindowsLauncher
             };
             // Applies to RSProx and to the RuneLite process it launches.
             info.EnvironmentVariables["JAVA_TOOL_OPTIONS"] = "-Duser.home=\"" + profile + "\"";
-            using (var process = Process.Start(info))
-                process.WaitForExit();
+            bool firstInstance;
+            using (var instance = new Mutex(true, @"Local\dogshitZanaris.Launcher", out firstInstance))
+            {
+                if (firstInstance)
+                {
+                    try
+                    {
+                        using (var process = Process.Start(info))
+                            process.WaitForExit();
+                    }
+                    finally
+                    {
+                        instance.ReleaseMutex();
+                    }
+                }
+            }
+            if (!firstInstance)
+                MessageBox.Show("Click Launch another client in the open launcher window.",
+                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
 #endif
             return 0;
         }
