@@ -98,8 +98,9 @@ function processed(player, skill, itemId) {
     api.emitCustomEvent("cooking:cooked", cooked);
     return cooked.cookedId ? { itemId: cooked.cookedId, skill: core.Skill.COOKING, xp: cooked.xp } : null;
   }
-  // In Trailblazer (2020) tin ore becomes the bronze bar (Wiki), which the recipe lists copper first for.
-  const ore = itemId === core.ItemIdentifiers.TIN_ORE && effect.tinBronzeLeagues.includes(Common.effectLeague(player)) ? core.ItemIdentifiers.COPPER_ORE : itemId;
+  // Use the season so League X gets bronze from tin independently of Trailblazer Reloaded.
+  const ore = itemId === core.ItemIdentifiers.TIN_ORE && effect.tinBronzeLeagues.includes(Common.seasonOf(player))
+    ? core.ItemIdentifiers.COPPER_ORE : itemId;
   const bar = { oreId: ore, outputId: smeltBars.get(ore) ?? null, barId: null, xp: null };
   api.emitCustomEvent("smithing:bar-for-ore", bar);
   return bar.barId ? { itemId: bar.barId, skill: core.Skill.SMITHING, xp: bar.xp } : null;

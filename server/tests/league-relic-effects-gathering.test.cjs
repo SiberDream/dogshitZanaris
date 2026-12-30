@@ -100,7 +100,7 @@ function character(name, profile, picks = {}, leagueType = 4) {
   const sender = new Proxy({}, { get: () => () => sender });
   player.getPacketSender = () => sender;
   player.messages = []; player.sendMessage = (text) => { player.messages.push(text); };
-  if (profile === "league") {
+  if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
     player.setAttribute("league:relics", picks);
   }
@@ -956,9 +956,9 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
   assert.equal(catches(Fishing.TOOLS.NET), 1, "and it cooks there");
 });
 
-test("Infernal Gathering: tin ore becomes the bronze bar in Trailblazer (2020) only (Wiki, Infernal Gathering (Trailblazer League 2020))", () => {
+test("Infernal Gathering: tin becomes bronze in Trailblazer (2020) and League X", () => {
   const tin = (league) => {
-    const player = character(`ig-tin-${league}`, "league", { 4: league === 2 ? 2 : 3 }, league);
+    const player = character(`ig-tin-${league}`, league === 9 ? "league-x" : "league", { 4: league === 2 ? 2 : 3 }, league);
     player.getInventory().adds(TRAILBLAZER.pickaxe, 1);
     return player;
   };
@@ -969,7 +969,15 @@ test("Infernal Gathering: tin ore becomes the bronze bar in Trailblazer (2020) o
   assert.ok(xp(old, Skill.SMITHING) > smithing, "and pays the bronze bar's Smithing XP");
   assert.equal(gather(old, I.COPPER_ORE, 1, Skill.MINING, 17).itemId, I.BRONZE_BAR, "copper still does");
   const reloaded = tin(4);
-  assert.equal(gather(reloaded, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.TIN_ORE, "league 4: the page says only that ores are smelted if applicable: tin stays");
+  assert.equal(gather(reloaded, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.TIN_ORE, "league 4 keeps tin ore");
+
+  const leagueX = tin(9);
+  const leagueXXp = xp(leagueX, Skill.SMITHING);
+  assert.equal(gather(leagueX, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.BRONZE_BAR);
+  assert.equal(leagueX.getInventory().getAmount(I.BRONZE_BAR), 1);
+  assert.ok(xp(leagueX, Skill.SMITHING) > leagueXXp);
+  itemActions.get("Trailblazer pickaxe").Toggle({ player: leagueX });
+  assert.equal(gather(leagueX, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.TIN_ORE, "tin stays raw with smelting toggled off");
 });
 
 test("Infernal Gathering (Trailblazer League 2020): the same tools burn, smelt and cook; the relic grants them at a bank", () => {

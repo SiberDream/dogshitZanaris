@@ -3656,8 +3656,8 @@ tell them as the Echo harpoon does (rsprox 227/910440 and 227/910486), and the E
 in rsprox 234/3275 (tick 5802); no recording shows the Echo pickaxe on a Smelt task (ours). The infernal axe's
 `league:log-burnt` carries `source: "infernal"`, which Hot On The Trail skips: the Wiki gives scroll boxes to logs burned when
 Firemaking and by Slash & Burn (ours for the axe). The only listener of `items:made` is the task counter, and the only other
-listener of `league:log-burnt` is that fragment. In Trailblazer
-(2020) tin ore becomes the bronze bar (the relic page), which no later league's page says (`tinBronzeLeagues`).
+listener of `league:log-burnt` is that fragment. The Trailblazer pickaxe smelts tin
+directly into bronze in Trailblazer (2020) and League X (`tinBronzeLeagues`).
 
 - "Create 100 Jugs of Blessed Sunfire Wine" (leagues 5 and 6) counts each jug of sunfire wine as it is made, and
   not its blessing: the varbit `league_task_create_jugs_of_blessed_sunfire_wine` goes up on the tick of each jug
