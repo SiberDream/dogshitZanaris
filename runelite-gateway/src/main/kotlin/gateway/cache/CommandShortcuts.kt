@@ -11,6 +11,7 @@ internal object CommandShortcuts {
     private const val CONTROL = 82
     private const val SHIFT = 81
     private const val ALT = 86
+    private const val H = 53
     private const val SLASH = 73
     private const val T = 36
     private const val SEMICOLON = 57
@@ -18,7 +19,6 @@ internal object CommandShortcuts {
     private val roots = listOf(548, 161, 164)
 
     fun patches(cache: Cache, commands: Boolean, teleports: Boolean, bestiary: Boolean = false): List<FilePatch> {
-        if (!commands && !teleports) return emptyList()
         return roots.mapNotNull { root ->
             val next = cache.table(3).groups[root]?.files?.maxOrNull()?.plus(1) ?: return@mapNotNull null
             val component = if (bestiary && BestiaryMinimapPins.layer(cache, root) != null) next + 1 else next
@@ -48,6 +48,9 @@ internal object CommandShortcuts {
             push(CONTROL); op(KEYHELD); push(1); branch(IF_ICMPNE, "done")
             push(SHIFT); op(KEYHELD); push(1); branch(IF_ICMPEQ, "done")
             push(ALT); op(KEYHELD); push(1); branch(IF_ICMPEQ, "done")
+            op(ILOAD, 0); push(H); branch(IF_ICMPNE, "commands")
+            push("home"); op(DOCHEAT); op(RETURN)
+            label("commands")
             op(ILOAD, 0); push(SLASH); branch(IF_ICMPNE, "teleports")
             op(ILOAD, 1); push(1); branch(IF_ICMPNE, "done")
             push("commands"); op(DOCHEAT); op(RETURN)

@@ -67,6 +67,15 @@ class ServedCacheTest {
         val scripts = CommandShortcuts.scripts()
         assertTrue(scripts.all { enabled.container(it.archive, it.group) != null })
         val keyScript = scripts.single { it.name == "tsps_command_shortcut_key" }
+        val homeKey = ByteBuffer.allocate(31)
+            .putShort(Op.ILOAD.id.toShort()).putInt(0)
+            .putShort(Op.ICONST.id.toShort()).putInt(53) // H
+            .putShort(Op.IF_ICMPNE.id.toShort()).putInt(3)
+            .putShort(Op.SCONST.id.toShort()).put("home".toByteArray()).put(0)
+            .putShort(Op.DOCHEAT.id.toShort()).put(0)
+            .putShort(Op.RETURN.id.toShort()).put(0)
+            .array()
+        assertTrue(keyScript.data.asList().windowed(homeKey.size).contains(homeKey.asList()))
         val teleportsKeys = ByteBuffer.allocate(36)
             .putShort(Op.ILOAD.id.toShort()).putInt(0)
             .putShort(Op.ICONST.id.toShort()).putInt(36) // T
@@ -77,8 +86,9 @@ class ServedCacheTest {
             .array()
         assertTrue(keyScript.data.asList().windowed(teleportsKeys.size).contains(teleportsKeys.asList()))
         teleports = ""
-        val disabled = served.refresh()
-        assertTrue(scripts.all { disabled.container(it.archive, it.group) == plain.container(it.archive, it.group) })
+        val homeOnly = served.refresh()
+        assertTrue(scripts.all { homeOnly.container(it.archive, it.group) != null })
+        assertNull(homeOnly.container(3, 30007), "the Teleports window was removed")
     }
 
     @Test
@@ -144,7 +154,9 @@ class ServedCacheTest {
 
     @Test
     fun `tsps unreachable, without LeagueMode or on a plain world serves every world's patches`() {
-        val base = ClientCache(cache, additions = listOf(NativeInterface.actionsScript()))
+        val base = ClientCache(cache,
+            ClientCachePatches.ALL + CommandShortcuts.patches(cache, commands = false, teleports = false),
+            listOf(NativeInterface.actionsScript()) + CommandShortcuts.scripts())
         for (body in listOf(null, "", """{"league":null,"datasets":[]}""")) {
             val served = ServedCache(cache) { body }
             assertArrayEquals(base.masterIndex(), served.refresh().masterIndex(), "for $body")

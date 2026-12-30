@@ -30,10 +30,11 @@ class ServedCache(
     customItems: () -> String? = { "" },
     private val source: () -> String?,
 ) {
-    private val baseAdditions = additions + NativeInterface.actionsScript()
+    private val baseAdditions = additions + NativeInterface.actionsScript() + CommandShortcuts.scripts()
 
     @Volatile
-    var current: ClientCache = ClientCache(cache, additions = baseAdditions)
+    var current: ClientCache = ClientCache(cache,
+        ClientCachePatches.ALL + CommandShortcuts.patches(cache, commands = false, teleports = false), baseAdditions)
         private set
 
     /** The archived definitions [current] is served with. */
@@ -109,12 +110,11 @@ class ServedCache(
             val tooltipScripts = if (layouts.values.any { it.tooltipComponent != null }) NativeTooltip.scripts() else emptyList()
             val bestiary = NativeInterface.BESTIARY_MAP in layouts
             val shortcutPatches = CommandShortcuts.patches(cache, commands.value.isNotEmpty(), 30007 in layouts, bestiary)
-            val shortcutScripts = if (shortcutPatches.isEmpty()) emptyList() else CommandShortcuts.scripts()
             val pinPatches = if (bestiary) BestiaryMinimapPins.patches(cache) + BestiaryMapPins.patch() else emptyList()
             val pinGroups = if (bestiary) BestiaryMapPins.groups() + BestiaryMinimapPins.groups() else emptyList()
             current = ClientCache(cache,
                 ClientCachePatches.ALL + league.value.patches + installed.patches + items.value.patches + shortcutPatches + pinPatches,
-                baseAdditions + installed.models + commands.value + layoutGroups + tooltipScripts + shortcutScripts + pinGroups)
+                baseAdditions + installed.models + commands.value + layoutGroups + tooltipScripts + pinGroups)
             definitions = installed
             customObjs = items.value.objs
             commandsAvailable = commands.value.isNotEmpty()
