@@ -2337,6 +2337,7 @@
   },
   "6": {
     "drink-a-strength-potion": {"kind": "drink", "items": ["Strength potion", "Moonlight potion"], "count": 1},
+    "pickpocket-a-knight-of-varlamore-20-times": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [13114, 13115, 13116, 13117, 13118, 13119]}, "count": 20},
     "create-100-jugs-of-blessed-sunfire-wine": {"kind": "produce", "items": ["Jug of sunfire wine"], "count": 100},
     "catch-50-moonlight-antelopes": {"kind": "hunt", "npcs": ["Moonlight antelope"], "count": 50},
     "catch-25-sunlight-antelopes": {"kind": "hunt", "npcs": ["Sunlight antelope"], "count": 25},

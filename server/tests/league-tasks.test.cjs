@@ -864,6 +864,36 @@ function npcId(name) {
 }
 const emit = (name, payload) => { for (const handler of custom[name] ?? []) handler(payload); };
 
+for (const [type, profile, name, reward] of [[6, "league", "Demonic Pacts", 30], [9, "league-x", "League X", 40]]) {
+  test(`${name}: only successful Varlamore knight pickpockets count toward the 20-pickpocket task`, (t) => {
+    const previous = worldLeague;
+    const savedAreas = custom["league:areas"];
+    worldLeague = type;
+    t.after(() => {
+      worldLeague = previous;
+      if (savedAreas) custom["league:areas"] = savedAreas;
+      else delete custom["league:areas"];
+    });
+    custom["league:areas"] = [(query) => Object.assign(query, { league: type === 9 ? 4 : type, leagueType: type, areas: [21], unlocked: [21] })];
+    const player = character("varlamore-knight", profile);
+    const ids = core.NpcIdentifiers;
+    const task = "pickpocket-a-knight-of-varlamore-20-times";
+    const progress = () => player.getAttribute("league:task-progress")?.[task] ?? 0;
+    const pick = (npcId, event = "thieving:success") => emit(event, { player, method: "pickpocket", target: "knight", npcId });
+
+    for (let i = 0; i < 20; i++) pick(ids.KNIGHT_OF_ARDOUGNE);
+    pick(ids.KNIGHT_OF_VARLAMORE_25, "thieving:failure");
+    assert.equal(progress(), 0);
+    assert.ok(!completed(player).includes(task));
+    for (let i = 0; i < 19; i++) pick(ids.KNIGHT_OF_VARLAMORE_25);
+    pick(ids.KNIGHT_OF_ARDOUGNE_2);
+    assert.equal(progress(), 19);
+    assert.ok(!completed(player).includes(task));
+    pick(ids.KNIGHT_OF_VARLAMORE_30);
+    assert.equal(player.getAttribute("league:tasks")[task], reward);
+  });
+}
+
 test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, gathered, hunted, stolen and casket kinds", () => {
   worldLeague = 6;
   const doer = character("doer");

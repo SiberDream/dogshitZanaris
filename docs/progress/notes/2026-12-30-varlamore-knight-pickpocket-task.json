@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Demonic Pacts",
+  "note": "2026-12-30, branch fix/varlamore-knight-pickpocket-task. Demonic Pacts and League X award the Varlamore knight task on the twentieth successful pickpocket of a Knight of Varlamore. The server checks the six NPC IDs with Pickpocket in the revision 243 cache. Ardougne knights and failed pickpockets give no progress. Verified by server/tests/league-tasks.test.cjs and a headless League X run with successful pickpockets of both knights. Task statuses stay as recorded. Missed picks were never recorded as task progress.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-task-triggers.json",
+    "server/tests/league-tasks.test.cjs"
+  ]
+}
