@@ -2,6 +2,7 @@
 
 const Common = require("./Common.LeagueMode");
 const Prestige = require("./PrestigeState.LeagueMode");
+const QuestRewards = require("./QuestRewards.LeagueMode");
 const PermanentAreas = require("../leagueareas/PermanentState.LeagueAreaUnlocks");
 const Relics = require("../leaguerelics/Common.LeagueRelics");
 const Tutorial = require("../../areas/tutorialisland/Common.TutorialIsland");
@@ -101,6 +102,7 @@ function saveReset(player, items, current, relic) {
   const next = current.count + 1;
   original.resetProgress(new Location(3222, 3218, 0), inventory.getCopiedItems(), banks, {
     ...retained,
+    ...QuestRewards.acrossPrestige(player, original.attributes),
     [Common.LEAGUE_TYPE_ATTRIBUTE]: Prestige.TYPE,
     [Prestige.ATTRIBUTE]: { count: next, relics: [...current.relics, relic.key] },
     [Tutorial.PROGRESS_ATTRIBUTE]: Tutorial.STEP.COMPLETED,
@@ -207,9 +209,13 @@ function review(player, npc, current, relic) {
   for (let start = 0; start < lines.length; start += 4) {
     chain.add(new Common.core.StatementDialogue(start / 4, lines.slice(start, start + 4).join("<br>")));
   }
-  chain.add(new Common.core.StatementDialogue(Math.ceil(lines.length / 4),
+  if (QuestRewards.hasUntrackedCompletions(player)) {
+    chain.add(new Common.core.StatementDialogue(chain.getDialogues().size,
+      "Some of your completed quests have no manual completion record. Their completion will reset with this prestige."));
+  }
+  chain.add(new Common.core.StatementDialogue(chain.getDialogues().size,
     `Prestige ${next} permanently unlocks ${relic.name} and adds +1x XP.<br>` +
-    `Keep ${lines.length} backpack slots. All other items, bank contents and League X progress will be reset.`));
+    `Keep ${lines.length} backpack slots and your recorded manual quest completions. Other items and current-run progress reset.`));
   menu(player, `Reset your League X character for Prestige ${next}?`, ["Cancel.", "Prestige and reset my character."], index => {
     if (index === 1) confirm(player, npc, current.count, relic, kept.fingerprint);
   }, chain);

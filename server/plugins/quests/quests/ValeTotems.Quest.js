@@ -582,6 +582,7 @@ module.exports = function registerValeTotemsQuest(api) {
     varpValue: stage => stage >= STAGE_COMPLETE ? COMPLETE_VARBIT_VALUE : stage,
     questPoints: 0,
     scrollItemId: SACRAMENTS_OF_ENT_FOLK,
+    prestigeRewardItems: [{ id: SACRAMENTS_OF_ENT_FOLK, amount: 1 }],
     otherRewards: ["Access to the Vale Totems minigame"],
     buildJournal,
   });

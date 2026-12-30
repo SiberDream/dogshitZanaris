@@ -13,8 +13,9 @@
  * Ours: in 1001646 Brundt said "Raktin" while the journal read "Raklak" on the same tick, so
  * live seems to roll the spoken suffix again. We say the saved name both times.
  */
+const NAME_ATTRIBUTE = "quest.fremennik_trials.name";
+
 module.exports = function attachFremennikTrialsName(api, ctx) {
-  const NAME_ATTRIBUTE = "quest.fremennik_trials.name";
   const PLACEHOLDER = "[Fremennik name]";
   const PREFIXES = ["Bal", "Bar", "Dal", "Dar", "Den", "Dok", "Jar", "Jik", "Lar", "Rak", "Ral", "Ril", "Sig", "Tal", "Thor", "Ton"];
   const SUFFIXES = ["dar", "dor", "dur", "kal", "kar", "kir", "kur", "lah", "lak", "lim", "lor", "rak", "tin", "ton", "tor", "vald"];
@@ -88,3 +89,4 @@ module.exports = function attachFremennikTrialsName(api, ctx) {
   api.onCustomEvent("quest:completed", nameAfterScroll);
   api.onNpcDialogueCondition(answerSameName);
 };
+module.exports.NAME_ATTRIBUTE = NAME_ATTRIBUTE;

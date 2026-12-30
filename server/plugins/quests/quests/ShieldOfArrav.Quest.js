@@ -1314,6 +1314,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   }
 
   quest = registerQuest(api, {
+    prestigeKeepAttributes: [GANG_ATTRIBUTE],
     key: "shield_of_arrav",
     name: "Shield of Arrav",
     varpId: VARP_SHIELD_OF_ARRAV,

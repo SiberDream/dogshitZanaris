@@ -33,6 +33,7 @@ module.exports = {
   },
   members: true,
   register(api) {
+    require("./league/QuestRewards.LeagueMode")(api);
     require("./Base.LeagueMode").register(api);
     require("./Points.LeagueMode").register(api);
     require("./Relics.LeagueMode").register(api);

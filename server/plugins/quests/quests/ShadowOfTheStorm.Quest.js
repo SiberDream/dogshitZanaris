@@ -3568,6 +3568,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     rewardOrder: ["other", "item"],
     scrollItemId: DEMONIC_SIGIL_ITEM_ID, // ours t2782: the scroll's model is the sigil
     rewardItemLabel: "Darklight",
+    prestigeRewardItems: [{ id: DARKLIGHT_ITEM_ID, amount: 1 }],
     buildJournal,
     onReward: grantReward,
   });
