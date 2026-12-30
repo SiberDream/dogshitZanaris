@@ -928,6 +928,7 @@ test('Casting a utility spell cannot immediately select its newly opened choice 
  const connection=new net.ClientConnection(stubChannel());
  connection.resolveSpellName=()=> 'Astral Contact';
  connection.player={getAttribute(){},getInterfaceId:()=>-1,getStatus:()=>PlayerStatus.NONE,getCombat:idleCombat,
+  getPacketSender:()=>({getOpenSubInterfaces:()=>[]}),
   getQuickPrayers:()=>({handleWidgetAction:()=>false}),getDialogueManager:()=>({isActive:()=>active,getCurrent:()=>active?{}:null,handleOption:()=>selected++})};
  try {
   SpellTeleports.handleSelf=()=>false;LunarSpells.handleSelf=()=>{active=true;return true;};
@@ -948,7 +949,7 @@ test('a side tab stone or health orb click leaves the open dialogue; only its ow
  const connection=new net.ClientConnection(stubChannel());
  connection.resolveSpellName=()=>null;connection.emitSpellCast=()=>false;
  connection.player={getAttribute(){},getInterfaceId:()=>-1,getStatus:()=>PlayerStatus.NONE,getCombat:idleCombat,getTeleportSerial:()=>0,
-  getPacketSender:()=>({isChatboxInterface:group=>group===chatbox}),
+  getPacketSender:()=>({getOpenSubInterfaces:()=>[],isChatboxInterface:group=>group===chatbox}),
   getQuickPrayers:()=>({handleWidgetAction:()=>false}),getDialogueManager:()=>({isActive:()=>true,getCurrent:()=>current,handleOption:option=>picked.push(option)})};
  try {
   for(const [owner,key] of stubbed)owner[key]=()=>false;
