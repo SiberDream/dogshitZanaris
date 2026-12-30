@@ -57,11 +57,13 @@ const intoTheCave = async (t, inventory, equipment = []) => {
   const bot = await scenario(t, { at: SWAMP_HOLE, inventory, equipment });
   bot.player.setAttribute("lumbridge-swamp-caves:roped", true); // the rope is tied
   bot.player.getPacketSender().sendVarbit(279, 1);
-  const { result } = await bot.run(async (sdk) => {
+  // Allow a cold route search to finish even when its planning slices take more stepped ticks.
+  const run = await bot.run(async (sdk) => {
     const walked = await sdk.client.actions.walkTo(CAVE.x, CAVE.y, 2, { timeoutTicks: 60 });
     return { walked, at: sdk.client.read.getPlayer(), warning: sdk.client.queries.getWarning() };
-  }, { maxTicks: 200 });
-  return result;
+  }, { maxTicks: 1000 });
+  assert.equal(run.status, "finished", run.why);
+  return run.result;
 };
 
 test("walkTo does not go into the dark swamp caves without a light", async (t) => {
