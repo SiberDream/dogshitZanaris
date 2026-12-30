@@ -48,6 +48,30 @@ const sender = (f) => f.player.getPacketSender();
 const pick = (f) => send(f, widget(MAP, 17, { slot: -1, opId: 1 }));
 const logs = (f) => f.player.getInventory().getAmount(LOG);
 const MAIN = (161 << 16) | 16, FADE = (161 << 16) | 1, CHAT = (162 << 16) | 568;
+test("League X balloon travel checks Kandarin before using a Castle Wars fare", async (t) => {
+  const balloon = require("../plugins/world/balloontransport/Common.BalloonTransport");
+  const castleWars = balloon.data.stations.find((station) => station.key === "castle");
+  const [button] = [...balloon.ids.buttons].find(([, station]) => station === castleWars);
+  for (const open of [false, true]) {
+    const f = passenger(t), player = f.player;
+    player.setProfile("league-x");
+    player.setAttribute("league:type", 9);
+    player.setAttribute("league:areas", open ? [1, 2, 3, 4] : [1, 2, 3]);
+    balloon.openRoute(player, castleWars);
+    const fare = balloon.ids.objs[castleWars.log];
+    player.getInventory().adds(fare, 1);
+    const from = player.getLocation().clone();
+    await flyOption(f);
+    await send(f, widget(MAP, button, { slot: -1, opId: 1 }));
+    h.ticks(f, 10);
+    assert.equal(player.getInventory().getAmount(fare), open ? 0 : 1);
+    assert.ok(player.getLocation().equals(open ? balloon.tile(castleWars.land) : from));
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(Travel.flying(player), false);
+    if (!open) assert.ok(f.messages.some(({ text }) => text.includes("haven't unlocked that area")));
+  }
+});
+
 const replacements = {
   bank(f, s) {
     f.player.getBank(0).open();

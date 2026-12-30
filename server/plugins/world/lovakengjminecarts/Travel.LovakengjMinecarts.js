@@ -205,6 +205,10 @@ function ride(player, from, to, owner = {}) {
     }
     return false;
   }
+  const destination = Common.toLocation(to.arrive);
+  const entry = { player, destination, allow: true };
+  Common.api.emitCustomEvent("league:check-destination", entry);
+  if (!entry.allow) return false;
   if (!Common.freeRides(player)) {
     const inventory = player.getInventory();
     if (inventory.getAmount(COINS) < Common.data.fare) {
@@ -242,7 +246,7 @@ function ride(player, from, to, owner = {}) {
     }
     land() {
       releaseMovement();
-      at = Common.toLocation(to.arrive);
+      at = destination;
       player.moveTo(at);
       serial = player.getTeleportSerial?.();
     }

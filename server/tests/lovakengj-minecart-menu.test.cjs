@@ -180,6 +180,23 @@ test("Travel respects the first action in a turn and preserves a queued first st
   }
 });
 
+test("a pending League X minecart selection clears the menu if Kourend is locked at departure", async t => {
+  const f = traveller(t, false, start), player = f.player;
+  player.setProfile("league-x");
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [1, 2, 20]);
+  const from = player.getLocation().clone();
+  await open(f, cart);
+  player.setAttribute("league:areas", [1, 2]);
+  await select(f, pick(0));
+  h.ticks(f, 7);
+  assert.equal(player.getInventory().getAmount(COINS), 40);
+  assert.ok(player.getLocation().equals(from));
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(player.getPacketSender().getVarbit(BUSY), 0);
+  assert.ok(f.messages.some(({ text }) => text.includes("haven't unlocked that area")));
+});
+
 test("only the accepted selection pays, using the current fare and inventory", async t => {
   for (const mode of ["paid", "lost", "completed", "reset"]) {
     const f = traveller(t, mode === "reset", start), p = f.player, inv = p.getInventory();

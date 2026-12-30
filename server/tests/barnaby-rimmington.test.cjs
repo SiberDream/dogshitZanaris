@@ -59,6 +59,22 @@ test("the third tick puts the passenger on deck, then Cross reaches the dock", a
   }
 });
 
+test("League X checks Asgarnia before charging for Barnaby's Rimmington crossing", async (t) => {
+  for (const open of [false, true]) {
+    const f = passenger(t, BRIMHAVEN), player = f.player;
+    player.setProfile("league-x");
+    player.setAttribute("league:type", 9);
+    player.setAttribute("league:areas", open ? [1, 2, 3] : [1, 2]);
+    const from = where(f);
+    await send(f, f.option);
+    h.ticks(f, 10);
+    assert.deepEqual(where(f), open ? DECK : from);
+    assert.equal(coins(f), open ? 70 : 100);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    if (!open) assert.ok(f.messages.some(({ text }) => text.includes("haven't unlocked that area")));
+  }
+});
+
 test("walk up from two, three or five tiles, mid-walk or over a box, and pay once", async (t) => {
   for (const mode of [2, 3, 5, "walking", "box", "double"]) {
     const f = passenger(t, ARDOUGNE, typeof mode === "number" ? mode : 1);

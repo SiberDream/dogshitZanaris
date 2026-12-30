@@ -331,6 +331,9 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
     const after = refusal();
     if (after) return say(player, npcId, after);
     if (occupiedOverlay(player)) return;
+    const entry = { player, destination: Common.tile(to.land), allow: true };
+    Common.api.emitCustomEvent("league:check-destination", entry);
+    if (!entry.allow) return;
     const started = controls ? Controls.takeOff(player, to, cost, source) : fly(player, to, cost, arrived, source);
     if (!started && !flying(player)) say(player, npcId, refusal() ?? fill(messages.needLog, { type: to.logName ?? "normal" }));
   }));
