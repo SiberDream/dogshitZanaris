@@ -219,6 +219,7 @@
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "5": 12, "7": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
       "passives": {
+        "boxTrapLessonWaived": { "fromTier": 0 },
         "_soulWarsSpendCap": "Wiki Trailblazer_Reloaded_League (6 December 2023): at most 1,000 Soul Wars points can be used at one time.",
         "soulWarsSpendCap": { "fromTier": 0, "max": 1000 },
         "_slayerMasters": "Wiki Trailblazer_Reloaded_League/Guide/Slayer: every master awards 15 points, weighs a task the same (the table's weights; its Iron, Steel and Mithril Dragons rows, 3, 3 and 5, are the one Metal Dragons task here, at 3; unlisted tasks only when a master has nothing listed) and takes level 5 combat; Cows, Goblins, Minotaurs and Zombies are given 'only while under level 50 combat' (belowCombat); task targets killed in the Wilderness may drop Larran's key.",
@@ -258,6 +259,7 @@
       "_startingLevels": "Wiki Raging_Echoes_League: level 3 Herblore and level 5 Runecraft.",
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5 },
       "passives": {
+        "boxTrapLessonWaived": { "fromTier": 0 },
         "nightmarePointPrice": { "fromTier": 0, "coins": 1 },
         "minigamesOff": { "_wiki": "Raging Echoes and Demonic Pacts guides: Nightmare Zone, Last Man Standing and Bounty Hunter are disabled (Bounty Hunter: each league's Guide/Magic page, and Raging Echoes League/Areas/Wilderness).", "minigames": ["nightmare-zone", "last-man-standing", "bounty-hunter"] },
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },

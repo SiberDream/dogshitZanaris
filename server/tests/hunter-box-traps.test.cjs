@@ -18,7 +18,19 @@ before(async () => {
   core = PluginManager.getCoreApi();
   H.data = require('../plugins/skills/hunter/Data.Hunter').build(core);
   // Eagles' Peak answers whether box traps are unlocked (its ferret lesson, native stage 35); here, from the stage.
+  const handlers = new Map();
+  const leagueApi = new Proxy({
+    core,
+    getPluginConfig: (_key, fallback) => fallback,
+    onCustomEvent: (name, handler) => handlers.set(name, handler),
+    emitCustomEvent(name, request) {
+      handlers.get(name)?.(request);
+    },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  require('../plugins/modes/league/Common.LeagueMode').init(leagueApi);
+  require('../plugins/modes/league/Passives.LeagueMode')(leagueApi);
   H.api = { emitCustomEvent(name, request) {
+    leagueApi.emitCustomEvent(name, request);
     if (name === 'eagles-peak:box-traps') request.unlocked = Number(request.player.getAttribute('quest.eagles_peak.stage')) >= 35;
   } };
   // Isolate placement physics and the world's NPC/sound fan-out; actor, inventory, timers and trap logic are real.
@@ -64,6 +76,36 @@ function layTrap(p, kind, item) {
   p.setLocation(trap.location.clone().add(0, -1));
   return trap;
 }
+
+test('Trailblazer Reloaded, Raging Echoes and League X can lay box traps before unlocking an area or choosing a relic', t => {
+  for (const [profile, type] of [['league', 4], ['league', 5], ['league-x', 9]]) {
+    const { p } = actor(t, 27);
+    p.setProfile(profile);
+    p.setAttribute('league:type', type);
+    p.setAttribute('quest.eagles_peak.stage', 0);
+    p.setLocation(new core.Location(3200 + type, 3200, 0));
+    layTrap(p, 'box', core.ItemIdentifiers.BOX_TRAP);
+    assert.equal(p.getAttribute('quest.eagles_peak.stage'), 0);
+  }
+});
+
+test('the box trap waiver preserves the Hunter level requirement and the main-game lesson', t => {
+  for (const [profile, level, refusal] of [
+    ['league-x', 26, /27 Hunter/],
+    ['main', 27, /learn how to use box traps from Nickolaus/],
+  ]) {
+    const { p, messages } = actor(t, level);
+    p.setProfile(profile);
+    p.setAttribute('league:type', 9);
+    p.setAttribute('quest.eagles_peak.stage', 0);
+    p.getInventory().adds(core.ItemIdentifiers.BOX_TRAP, 1);
+    Traps.activate({ player: p, itemId: core.ItemIdentifiers.BOX_TRAP });
+    tick(); tick();
+    assert.match(messages.at(-1), refusal);
+    assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.BOX_TRAP), 1);
+  }
+  assert.equal(H.traps.size, 0);
+});
 
 test('box traps can stand on walkable scenery and still reject an occupied or blocked tile', t => {
   const { p } = actor(t);
