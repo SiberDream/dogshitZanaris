@@ -221,6 +221,39 @@ class InterfacesRootTest {
     }
 
     @Test
+    fun `League X relic window searches destinations and sends the matching row id`() {
+        val group = 30027
+        val script = """
+            const { attach } = require('./server/plugins/modes/leaguerelics/TeleportWindow.LeagueRelics');
+            attach({
+                registerCustomInterface: layout => console.log(JSON.stringify(layout)),
+                onInterfaceActionButton() {}, onCustomEvent() {}, onPlayerLogout() {}
+            });
+        """.trimIndent()
+        val process = ProcessBuilder("node", "-e", script).redirectErrorStream(true).start()
+        val body = process.inputStream.bufferedReader().use { it.readText() }
+        assertEquals(0, process.waitFor(), body)
+        val layout = checkNotNull(NativeInterface.read(group, body))
+        val list = checkNotNull(layout.list)
+        val requests = mutableListOf<ByteArray>()
+        val windows = NativeWindows({ sent += it }, { requests += it }, { null })
+        windows.open(layout, MAIN_MODAL)
+        windows.text(group, checkNotNull(layout.search).data.single(), """[
+            {"id":1,"header":true,"name":"Fairy rings"},
+            {"id":2,"name":"AIQ - Mudskipper Point"},
+            {"id":3,"name":"BIP - Mort Myre"}
+        ]""")
+        assertTrue(windows.input("tsps-native-window:30027:q:mudskipper:"))
+        windows.flush()
+        val rows = sent.filterIsInstance<RunClientScript>()
+        assertTrue(rows.none { it.values.contains("BIP - Mort Myre") })
+        val row = rows.single { it.values.contains("AIQ - Mudskipper Point") }
+        val action = row.values.filterIsInstance<String>().first { it.startsWith("tsps-native-window:") }
+        assertTrue(windows.input(action + "1"))
+        assertTrue(requests.single().contentEquals(gateway.tsps.TspsClientPacket.ifButtonX(group shl 16 or list.label, 2, -1, 1)))
+    }
+
+    @Test
     fun `Bestiary keeps every valid map pin and highlights the point selected in the navigator`() {
         val group = NativeInterface.BESTIARY_MAP
         val layout = checkNotNull(NativeInterface.read(group, """{"groupId":$group,"widgets":[{"fileId":0,"type":0,"parentUid":-1}]}"""))

@@ -9,8 +9,10 @@
  */
 const Common = require("./Common.LeagueRelics");
 const Teleports = require("./Teleports.LeagueRelics");
+const Window = require("./TeleportWindow.LeagueRelics");
 
 const KEY = "clue-compass";
+const ITEM_KEYS = ["CLUE_COMPASS", "CLUE_COMPASS_2"];
 const TIERS = ["beginner", "easy", "medium", "hard", "elite", "master"];
 
 let core;
@@ -25,17 +27,36 @@ function falo() {
   return spawn ? { label: "Falo the Bard", location: new core.Location(spawn.x, spawn.y, spawn.level ?? 0) } : null;
 }
 
-function stashes(player) {
+function stashGroups() {
   const units = Teleports.ask("treasure-trails:stashes");
   const byTier = TIERS.map((tier) => [tier, units.filter((unit) => unit.tier === tier)]).filter(([, list]) => list.length > 0);
-  const entries = byTier.map(([tier, list]) => [`${tier[0].toUpperCase()}${tier.slice(1)} STASH units`, () => {
-    const destinations = list.map((unit, index) => ({
+  return byTier.map(([tier, list]) => [`${tier[0].toUpperCase()}${tier.slice(1)} STASH units`, list.map((unit, index) => ({
       label: Common.message("stashUnit", { tier, number: index + 1, x: unit.location.x, y: unit.location.y }),
       location: new core.Location(unit.location.x, unit.location.y, unit.location.z ?? 0),
-    }));
-    Teleports.destinations(player, KEY, Common.message("stashTitle"), destinations);
-  }]);
+      clue: unit.clue,
+  }))]);
+}
+
+function stashes(player) {
+  const groups = stashGroups();
   const bard = falo();
+  if (Window.enabled(player)) {
+    const shortcuts = [{ label: "Current clue step", choose: () => currentStep(player) }];
+    if (player.getAttribute(Teleports.lastAttribute(KEY))) {
+      shortcuts.push({ label: "Last destination", choose: () => Teleports.goLast(player, KEY) });
+    }
+    if (bard) shortcuts.push({ ...bard, choose: () => Teleports.go(player, KEY, bard) });
+    const destinations = groups.map(([tier, entries]) => [tier, entries.map(entry => {
+      const clue = entry.clue?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      const firstSentence = clue?.split(/[.!?](?:\s|$)/, 1)[0];
+      const label = firstSentence?.length > 56 ? `${firstSentence.slice(0, 53)}...` : firstSentence;
+      return { ...entry, label: label || entry.label, terms: `${entry.label} ${clue ?? ""}`, choose: () => Teleports.go(player, KEY, entry) };
+    })]);
+    Window.open(player, "Clue Compass", [[null, shortcuts], ...destinations], active, ITEM_KEYS);
+    return;
+  }
+  const entries = groups.map(([tier, destinations]) => [tier,
+    () => Teleports.destinations(player, KEY, Common.message("stashTitle"), destinations)]);
   if (bard) entries.push([bard.label, () => Teleports.go(player, KEY, bard)]);
   Teleports.menu(player, Common.message("clueCompassTitle"), entries);
 }

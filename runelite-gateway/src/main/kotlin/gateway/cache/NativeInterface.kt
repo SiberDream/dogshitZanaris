@@ -62,6 +62,7 @@ class NativeInterface private constructor(
         val SUPPORTED = setOf(
             30003, 30007, 30008, 30009, 30011, 30015, 30020, // Presets, Teleports, Max hits, shops, duel, summary, grouping
             30021, 30022, 30023, BESTIARY_MAP, 30025, 30026, 30127, 30224, // Examine, admin, Bestiary, navigator, staff tools, bots, pumpkin map
+            30027, // League X relic teleports
         )
 
         fun read(group: Int, body: String): NativeInterface? {

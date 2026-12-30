@@ -743,7 +743,7 @@ function tripAllowed(player, ring, from, relic) {
 /** AJQ's warning answered Yes: the player may have moved, or stopped qualifying, while it was open. */
 function proceedIntoDark(player, ring, configured, granted) {
   const relic = heldRelic(granted);
-  if (!stillAtRing(player, configured) || (!relic && !canUse(player))) {
+  if (!stillAtRing(player, configured) || (!relic && (granted || !canUse(player)))) {
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     return;
   }
@@ -762,7 +762,10 @@ function confirmDial(player) {
   const granted = relicDials.get(player) ?? null;
   relicDials.delete(player);
   const relic = heldRelic(granted);
-  if (!relic && !canUse(player)) return;
+  if (!relic && (granted || !canUse(player))) {
+    closeDials(player);
+    return;
+  }
   const ring = resolveRing(player, rings.get(codeFromDials(player)), from);
   if (!ring?.destination) {
     pluginApi.emitCustomEvent("fairy-rings:invalid", { player, code: codeFromDials(player) });
@@ -782,6 +785,23 @@ function confirmDial(player) {
   }
   // The open dials count as busy for the teleport checks, so they close first.
   closeDials(player, true);
+  startDialTrip(player, ring, configured, granted);
+}
+
+/** A relic can select a code directly. Its trip uses the same checks and log as Confirm. */
+function relicTravel({ player, code, relic }) {
+  if (!heldRelic(relic)) return;
+  const ring = resolveRing(player, rings.get(code));
+  if (!ring?.destination) {
+    player.sendMessage("The fairy ring combination is not a valid destination.");
+    return;
+  }
+  startDialTrip(player, ring, null, relic);
+}
+
+function startDialTrip(player, ring, configured, granted) {
+  const from = configured?.tile;
+  const relic = heldRelic(granted);
   if (!tripAllowed(player, ring, from, relic)) return;
   const sender = player.getPacketSender();
   relic?.chosen?.({ ...ring, destination: checkedTile(ring) });
@@ -1015,6 +1035,7 @@ module.exports = {
     api.onCustomEvent("interface:closed", interfaceClosed);
     api.onPlayerDeath?.(playerDied);
     api.onCustomEvent("fairy-rings:configure", openDial);
+    api.onCustomEvent("fairy-rings:relic-travel", relicTravel);
     api.onCustomEvent("fairy-rings:zanaris", zanaris);
     api.onCustomEvent("fairy-rings:last-destination", lastDestination);
     api.onCustomEvent("fairy-rings:destinations", destinationsEvent);

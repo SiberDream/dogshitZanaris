@@ -19,8 +19,10 @@
  */
 const Common = require("./Common.LeagueRelics");
 const Teleports = require("./Teleports.LeagueRelics");
+const Window = require("./TeleportWindow.LeagueRelics");
 
 const KEY = "fairy-mushroom";
+const ITEM_KEYS = ["FAIRY_MUSHROOM", "FAIRY_MUSHROOM_2"];
 /** Spirit trees keep their own Wilderness rule (Wiki: "except spirit tree locations"). */
 const SPIRIT_TREE_WILDERNESS_LEVEL = 20;
 
@@ -48,21 +50,26 @@ function remember(player, label, location, wildernessLevel) {
 }
 
 /** The fairy ring dials, as a ring opens them, under the relic's rules. */
+function ringGrant(player) {
+  return {
+    active: () => active(player) && (!Window.enabled(player) || Window.owns(player, ITEM_KEYS)),
+    wildernessLevel: Teleports.ANY_WILDERNESS_LEVEL,
+    refuse: (destination) => (Teleports.areaOpen(player, destination) ? null : Common.message("areaLocked")),
+    chosen: (ring) => remember(player, ring.code, ring.destination, Teleports.ANY_WILDERNESS_LEVEL),
+  };
+}
+
 function rings(player) {
-  Common.api.emitCustomEvent("fairy-rings:configure", {
-    player,
-    location: null,
-    relic: {
-      active: () => active(player),
-      wildernessLevel: Teleports.ANY_WILDERNESS_LEVEL,
-      refuse: (destination) => (Teleports.areaOpen(player, destination) ? null : Common.message("areaLocked")),
-      chosen: (ring) => remember(player, ring.code, ring.destination, Teleports.ANY_WILDERNESS_LEVEL),
-    },
-  });
+  Common.api.emitCustomEvent("fairy-rings:configure", { player, location: null, relic: ringGrant(player) });
 }
 
 /** `spirit-trees:arrived` as the mushroom lands at a tree: live credits the Western Provinces task for it (234/3275 ticks 10113-10114). */
 const arrivedAt = (player, tree) => () => Common.api.emitCustomEvent("spirit-trees:arrived", { player, tree });
+
+function travelToTree(player, name, location) {
+  Teleports.go(player, KEY, { label: name, location, wildernessLevel: SPIRIT_TREE_WILDERNESS_LEVEL },
+    { cast: mushroomCast(), onArrival: arrivedAt(player, name) });
+}
 
 /** The spirit trees' own menu; a pick teleports with the mushroom's cast. */
 function trees(player) {
@@ -74,9 +81,7 @@ function trees(player) {
           player.sendMessage(Common.message("spiritTreeUnavailable"));
           return;
         }
-        const location = new Common.core.Location(to[0], to[1], to[2] ?? 0);
-        Teleports.go(player, KEY, { label: name, location, wildernessLevel: SPIRIT_TREE_WILDERNESS_LEVEL },
-          { cast: mushroomCast(), onArrival: arrivedAt(player, name) });
+        travelToTree(player, name, new Common.core.Location(to[0], to[1], to[2] ?? 0));
       },
     },
   });
@@ -134,6 +139,54 @@ function teleport(player) {
   ]);
 }
 
+function ringEntries(player) {
+  const entries = Teleports.ask("fairy-rings:destinations").map(({ code, name, location }) => ({
+    code, label: `${code} - ${name}`, location,
+  }));
+  if (!entries.some(({ code }) => code === HOUSE_CODE)) {
+    entries.push({ code: HOUSE_CODE, label: "DIQ - Player-owned house" });
+  }
+  return entries.sort((a, b) => a.code.localeCompare(b.code)).map(entry => ({
+    ...entry, choose: () => Common.api.emitCustomEvent("fairy-rings:relic-travel", {
+      player, code: entry.code, relic: ringGrant(player),
+    }),
+  }));
+}
+
+function treeEntries(player) {
+  return Teleports.ask("spirit-trees:destinations", { player }).map(({ name, location }) => ({
+    label: name, location,
+    choose: () => {
+      const tree = Teleports.ask("spirit-trees:destinations", { player }).find(entry => entry.name === name);
+      if (!tree) return player.sendMessage(Common.message("spiritTreeUnavailable"));
+      travelToTree(player, name, tree.location);
+    },
+  }));
+}
+
+const CATEGORIES = [
+  ["Fairy rings", ringEntries],
+  ["Spirit trees", treeEntries],
+  ["Tool leprechauns", player => leprechaunList().map(entry => ({
+    ...entry, choose: () => Teleports.go(player, KEY, entry, { cast: mushroomCast() }),
+  }))],
+];
+
+function picker(player, category) {
+  const shortcuts = [];
+  if (player.getAttribute(Teleports.lastAttribute(KEY))) {
+    shortcuts.push({ label: "Last destination", choose: () => last(player) });
+  }
+  if (!category || category === "Fairy rings") shortcuts.push({ label: "Open fairy ring dials", choose: () => rings(player) });
+  const groups = CATEGORIES.filter(([name]) => !category || name === category).map(([name, entries]) => [name, entries(player)]);
+  Window.open(player, category ?? Common.message("fairyMushroomTitle"), [[null, shortcuts], ...groups], active, ITEM_KEYS);
+}
+
+function menu(player, legacy, category) {
+  if (Window.enabled(player)) picker(player, category);
+  else legacy(player);
+}
+
 /** An option's handler for the relic's owner; anyone else's click goes on to the game's own (false). */
 function only(fn) {
   return (event) => {
@@ -162,11 +215,11 @@ module.exports = function attach(api) {
   api.persistAttribute(Teleports.lastAttribute(KEY), null);
   Teleports.attachMenu(api);
   api.onItemAction(effect.toolName, {
-    Teleport: only(teleport),
+    Teleport: only(player => menu(player, teleport)),
     "Last-destination": only(last),
-    "Fairy-Ring": only(rings),
-    "Spirit-tree": only(trees),
-    "Tool-leprechauns": only(tools),
+    "Fairy-Ring": only(player => menu(player, rings, "Fairy rings")),
+    "Spirit-tree": only(player => menu(player, trees, "Spirit trees")),
+    "Tool-leprechauns": only(player => menu(player, tools, "Tool leprechauns")),
   });
   api.onCustomEvent("league:relic-unlocked", unlocked);
   api.onCustomEvent("league:login", restorePermanentTravel);

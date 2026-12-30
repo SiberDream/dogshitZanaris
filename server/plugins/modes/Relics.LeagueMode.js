@@ -57,6 +57,7 @@ module.exports = {
     require("./leaguerelics/TreasureArbiter.LeagueRelics")(api);
     require("./leaguerelics/Bloodthirsty.LeagueRelics")(api);
     require("./leaguerelics/SlayerMaster.LeagueRelics")(api);
+    require("./leaguerelics/TeleportWindow.LeagueRelics").attach(api);
     require("./leaguerelics/FairysFlight.LeagueRelics")(api);
     require("./leaguerelics/EternalJeweller.LeagueRelics")(api);
     require("./leaguerelics/UnnaturalSelection.LeagueRelics")(api);

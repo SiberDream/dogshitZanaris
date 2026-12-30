@@ -24,6 +24,7 @@ let core;
 const hooks = {};
 const custom = {};
 const itemActions = new Map();
+const interfaces = new Map();
 const realRandom = Math.random;
 let I;
 let prompts = [];
@@ -56,6 +57,7 @@ before(async () => {
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     getAreaManager: () => ({ inMulti: () => false }),
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
+    registerCustomInterface: (definition) => interfaces.set(definition.groupId, definition),
     registerMagicAttackAccuracyModifier() {},
     registerMagicDamageBonusModifier() {},
     registerMeleeAttackAccuracyModifier() {},
@@ -123,7 +125,16 @@ function character(name, profile, picks = {}, leagueType = 4) {
   player.setLocation(new Location(3200, 3200, 0));
   player.setRegistered(true);
   player.setNeedsPlacement(false);
-  const sender = new Proxy({}, { get: () => () => sender });
+  player.widgetText = new Map();
+  const sender = new Proxy({
+    sendString(text, uid) { player.widgetText.set(uid, text); return sender; },
+    sendInterfaceRemoval() {
+      const interfaceId = player.getInterfaceId();
+      player.setInterfaceId(-1);
+      for (const handler of custom["interface:closed"] ?? []) handler({ player, interfaceId });
+      return sender;
+    },
+  }, { get: (target, key) => target[key] ?? (() => sender) });
   player.getPacketSender = () => sender;
   player.getSession = () => ({ sendClientPacket: () => true });
   player.messages = [];
@@ -153,6 +164,19 @@ function click(itemName, option, player) {
   const event = { player, item: null, slot: 0, option, handled: false };
   itemActions.get(itemName)[option](event);
   return event;
+}
+
+function teleportRows(player) {
+  const layout = interfaces.get(player.getInterfaceId());
+  assert.equal(layout?.list?.clickable, true);
+  const base = layout.groupId << 16;
+  const rows = JSON.parse(player.widgetText.get(base | layout.search.dataComponent));
+  const pick = (label, opId = 1) => {
+    const row = rows.find(entry => entry.name === label);
+    assert.ok(row, `a window row for ${label}`);
+    hooks[`button:${base | layout.list.labelStart}`]({ player, slot: row.id, opId });
+  };
+  return { rows, pick };
 }
 
 /** Picks a menu option by its label (exact, or the start of it), following "More..." pages. */
@@ -450,6 +474,7 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
 
 test("League X's Clue Compass travels to Falo only after his region is unlocked", (t) => {
   const player = character("x-compass", "league-x", { 1: "clue-compass" }, 9);
+  player.getInventory().add(new Item(I.CLUE_COMPASS, 1), false);
   const area = (query) => { if (query.player === player) query.area = 3; };
   let unlocked = [];
   const areas = (query) => { if (query.player === player) query.unlocked = unlocked; };
@@ -461,13 +486,55 @@ test("League X's Clue Compass travels to Falo only after his region is unlocked"
   });
 
   click("Clue compass", "Teleport", player);
-  choose("Falo the Bard");
+  const locked = teleportRows(player);
+  assert.ok(locked.rows.some(row => row.header && row.name === "Hard STASH units"));
+  assert.ok(locked.rows.find(row => row.name === "Falo the Bard").detail.includes("locked area"));
+  locked.pick("Falo the Bard");
   assert.equal(teleports.length, 0);
   unlocked = [3];
   click("Clue compass", "Teleport", player);
-  choose("Falo the Bard");
+  teleportRows(player).pick("Falo the Bard");
   assert.deepEqual(at(teleports.at(-1)), [2689, 3550, 0]);
   click("Clue compass", "Last-destination", player);
+  assert.equal(teleports.length, 2);
+});
+
+test("League X's Fairy mushroom lists ring codes and uses the ring's exact landing and last destination", () => {
+  const player = character("x-fairy", "league-x", FAIRYS_FLIGHT_TR, 9);
+  player.getInventory().add(new Item(I.FAIRY_MUSHROOM, 1), false);
+  click("Fairy mushroom", "Teleport", player);
+  const picker = teleportRows(player);
+  assert.ok(picker.rows.some(row => row.header && row.name === "Tool leprechauns"));
+  const aiq = picker.rows.find(row => row.name.startsWith("AIQ -"));
+  picker.pick(aiq.name);
+  const ring = player.getAttribute("league:last-destination:fairy-mushroom");
+  assert.equal(ring?.label, "AIQ");
+  assert.equal(ring.exact, true);
+  for (let tick = 0; tick < 10; tick++) core.TaskManager.process();
+  assert.deepEqual(at({ location: player.getLocation() }), [ring.x, ring.y, ring.z]);
+});
+
+test("League X's pendant uses spellbook and jewellery limits and refuses stale item actions", () => {
+  const player = character("x-pendant", "league-x", GLOBETROTTER, 9);
+  const pendant = new Item(I.GLOBETROTTER_PENDANT, 1);
+  player.getInventory().add(pendant, false);
+  let limit;
+  core.TeleportHandler.checkReqs = (_player, _location, level) => { limit = level; return true; };
+  click("Globetrotter pendant", "Nexus", player);
+  const spells = teleportRows(player);
+  assert.ok(spells.rows.some(row => row.name === "Ancient" && row.header));
+  spells.pick("Varrock Teleport", 2);
+  assert.equal(teleports.length, 0);
+  spells.pick("Varrock Teleport");
+  assert.equal(limit, 20);
+  assert.deepEqual(at(teleports.at(-1)), [3213, 3424, 0]);
+  click("Globetrotter pendant", "Jewellery", player);
+  teleportRows(player).pick("Edgeville");
+  assert.equal(limit, 30);
+  click("Globetrotter pendant", "Jewellery", player);
+  const jewellery = teleportRows(player);
+  player.getInventory().delete(pendant.getId(), 1);
+  jewellery.pick("Castle Wars");
   assert.equal(teleports.length, 2);
 });
 

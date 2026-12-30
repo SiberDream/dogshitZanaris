@@ -317,10 +317,10 @@ module.exports = function attachStash(pluginApi) {
   api.onBeforeObjectInteraction(interact);
   api.onObjectInteraction("S.T.A.S.H chart", { View: viewChart });
   api.onPlayerLogin(restore);
-  // "treasure-trails:stashes" { list }: every STASH unit, built or not, as { tier, location } (a league relic's clue compass).
+  // "treasure-trails:stashes" { list }: every STASH unit, built or not, with its clue text.
   api.onCustomEvent("treasure-trails:stashes", (request) => {
     if (!Array.isArray(request?.list)) return;
-    for (const unit of stashes().values()) request.list.push({ tier: unit.tier.name, location: unit.location });
+    for (const unit of stashes().values()) request.list.push({ tier: unit.tier.name, location: unit.location, clue: unit.step.text });
   });
 };
 

@@ -8,8 +8,10 @@
  */
 const Common = require("./Common.LeagueRelics");
 const Teleports = require("./Teleports.LeagueRelics");
+const Window = require("./TeleportWindow.LeagueRelics");
 
 const KEY = "globetrotter-pendant";
+const ITEM_KEYS = ["GLOBETROTTER_PENDANT", "GLOBETROTTER_PENDANT_2"];
 const WILDERNESS_LEVEL = 20;
 const BOOKS = [["SpellTeleports", null], ["LunarSpells", "Lunar"], ["ArceuusSpells", "Arceuus"]];
 
@@ -64,6 +66,13 @@ function spellBooks(player) {
 
 function nexus(player) {
   const books = spellBooks(player);
+  if (Window.enabled(player)) {
+    const groups = [...books].map(([book, spells]) => [book, spells.map(spell => ({
+      ...spell, choose: () => Teleports.go(player, KEY, spell, { wildernessLevel: WILDERNESS_LEVEL, onArrival: spell.onArrival }),
+    }))]);
+    pendantWindow(player, "Globetrotter Nexus", groups);
+    return;
+  }
   Teleports.menu(player, Common.message("nexusTitle"), [...books].map(([book, spells]) => [book, () => {
     Teleports.menu(player, Common.message("nexusTitle"), spells.map((spell) => [spell.label, () => Teleports.go(player, KEY, spell, { wildernessLevel: WILDERNESS_LEVEL, onArrival: spell.onArrival })]));
   }]));
@@ -71,7 +80,20 @@ function nexus(player) {
 
 function jewellery(player) {
   const list = Teleports.ask("construction:jewellery-box-destinations", { player });
+  if (Window.enabled(player)) {
+    const entries = list.map(destination => ({
+      ...destination, choose: () => Teleports.go(player, KEY, destination, { wildernessLevel: WILDERNESS_LEVEL }),
+    }));
+    pendantWindow(player, "Globetrotter Jewellery", [[null, entries]]);
+    return;
+  }
   Teleports.destinations(player, KEY, Common.message("jewelleryTitle"), list, { wildernessLevel: WILDERNESS_LEVEL });
+}
+
+function pendantWindow(player, title, groups) {
+  const last = player.getAttribute(Teleports.lastAttribute(KEY));
+  const shortcuts = last ? [{ label: "Last destination", choose: () => Teleports.goLast(player, KEY) }] : [];
+  Window.open(player, title, [[null, shortcuts], ...groups], active, ITEM_KEYS);
 }
 
 /** An option's handler for the relic's owner; anyone else's click goes on to the game's own (false). */

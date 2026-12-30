@@ -74,12 +74,18 @@ League hooks, `league` is the rules type (4 for League X) and `leagueType` is th
 season identity (9 for League X). The client uses the stock rules type for the
 cache's interfaces and receives the custom name as a content override.
 
-League X offers Fairy's Flight and Globetrotter at Tier 2, and Banker's Note and
+League X offers Fairy's Flight, Globetrotter and Clue Compass at Tier 2, and Banker's Note and
 Fire Sale at Tier 3. Login clears a retired Tier 2 Crystal of Memories or
 Tier 3 Treasure Seeker pick so the player can choose again. Other picks and
 granted items carry over. The Crystal of Memories is the Tier 3 passive and
 requires a Tier 3 pick to use. Claiming Tier 3 gives a crystal if the player
 doesn't already have one. Tier 5 still offers Treasure Seeker.
+
+In League X, **Teleport** on the Fairy mushroom or Clue compass opens a searchable
+window. The mushroom lists fairy rings by code, spirit trees and tool leprechauns.
+The compass lists STASH units by clue tier and includes the current clue step and Falo.
+The Globetrotter pendant's **Nexus** and **Jewellery** each open a searchable list.
+Select a destination to travel. Region and Wilderness checks still apply.
 
 (every league the cache names in enum 2670: 1 Twisted, 2 Trailblazer, 3 Shattered Relics, 4
 Trailblazer Reloaded, 5 Raging Echoes, 6 Demonic Pacts, the league this cache carries and the
