@@ -467,7 +467,7 @@ test("League X adds Varlamore as a regular pick and keeps Reloaded's thresholds 
     assert.deepEqual(areas.league(6).defaults, [varlamore]);
     for (let tick = 0; tick < 14; tick++) core.TaskManager.process();
     assert.deepEqual(emitted.filter(([name, event]) => name === "league:complete-quests" && event.player === player).at(-1)[1].quests,
-      ["Twilight's Promise", "Children of the Sun"]);
+      ["Perilous Moons", "Twilight's Promise", "Children of the Sun"]);
     const structs = player.sent.content.at(-1).find((dataset) => dataset.key === "structOverrides").rows;
     const league = structs.find((row) => row.structId === 4699);
     assert.equal(league.params[858], "League X");

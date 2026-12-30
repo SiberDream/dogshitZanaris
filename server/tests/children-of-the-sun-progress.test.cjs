@@ -109,6 +109,8 @@ test("unlocking Varlamore in League X makes Primio immediately usable from Varro
   h.ticks(f, 15);
   assert.equal(h.quest().isComplete(player), true);
   assert.equal(h.quest("twilights_promise").isComplete(player), true);
+  assert.equal(h.quest("perilous_moons").isComplete(player), true);
+  assert.equal(bit(f, core.CacheDefinitions.getVarbitId("pmoon_eyatlalli_vis")), 1);
   assert.equal(bit(f, core.CacheDefinitions.getVarbitId("quetzal_fortis")), 2, "Renu's Fortis Travel option unlocks in the same tick");
   assert.deepEqual(primio.getCurrentDefinition(player)?.getActions().filter(Boolean), ["Travel"]);
   player.getPacketSender().sendInterfaceRemoval();
@@ -116,6 +118,23 @@ test("unlocking Varlamore in League X makes Primio immediately usable from Varro
   h.ticks(f, 10);
   const here = player.getLocation();
   assert.deepEqual([here.getX(), here.getY(), here.getZ()], FORTIS_LANDING);
+});
+
+test("League X grants Perilous Moons on login if Varlamore was already unlocked", (t) => {
+  const f = h.actor(t, { at: VARROCK_QUETZAL, done: ["children_of_the_sun", "twilights_promise"] });
+  const { player } = f;
+  player.setProfile("league-x");
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [1, 2, 21]);
+  player.setAttribute("league:area-content", [1, 2, 21]);
+  t.mock.method(player.getPacketSender(), "sendContentData", () => {});
+
+  const quest = h.quest("perilous_moons");
+  assert.equal(quest.isComplete(player), false);
+  h.PM.emitCustomEvent("league:login", { player, league: 4, leagueType: 9 });
+  h.ticks(f, 15);
+  assert.equal(quest.isComplete(player), true);
+  assert.equal(bit(f, core.CacheDefinitions.getVarbitId("pmoon_eyatlalli_vis")), 1);
 });
 
 test("login repairs completed saves that are missing the Varrock quetzal state", (t) => {

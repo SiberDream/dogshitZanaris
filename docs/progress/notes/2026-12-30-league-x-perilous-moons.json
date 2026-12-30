@@ -1,0 +1,5 @@
+{
+  "item": "Leagues/Area unlocks",
+  "note": "2026-12-30, branch fix/league-varrock-quetzal: League X completes Perilous Moons when the player unlocks Varlamore, with the usual League auto-completion reward rules. Players who already unlocked the region receive the quest at their next login. The grant is a League X design choice. Verified by server/tests/league-areas.test.cjs and server/tests/children-of-the-sun-progress.test.cjs, including immediate post-quest Eyatlalli visibility and existing saves. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/modes/data/league-variants.json", "server/tests/children-of-the-sun-progress.test.cjs"]
+}
