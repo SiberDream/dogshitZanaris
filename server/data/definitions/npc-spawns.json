@@ -22530,7 +22530,7 @@
   {"level":1,"name":"Guard","x":3205,"y":3494,"id":11917},
   {"level":1,"name":"Guard","x":3205,"y":3498,"id":11917},
   {"level":1,"name":"Ambassador Ferrnook","x":3209,"y":3474,"id":2557},
-  {"level":1,"name":"Elsie","x":3255,"y":3488,"id":2900},
+  {"level":1,"name":"Elsie","x":3255,"y":3488,"id":2900,"wanderRadius":0},
   {"level":2,"name":"Guard","x":3203,"y":3479,"id":11917},
   {"level":2,"name":"Guard","x":3204,"y":3477,"id":11917},
   {"level":2,"name":"Captain Rovin","x":3204,"y":3496,"id":5085,"wanderRadius":1},
