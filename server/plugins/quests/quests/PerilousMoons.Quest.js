@@ -1929,7 +1929,11 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (quest.isComplete(player)) return;
     player.setAttribute(STAGE_SCHEMA_ATTRIBUTE, STAGE_SCHEMA_VERSION);
     if (stageOf(player) < STAGE_FINISHED) quest.setStage(player, STAGE_FINISHED);
-    if (!quest.complete(player)) return;
+    quest.complete(player);
+  }
+
+  function handleCompleted({ player, key }) {
+    if (key !== quest.key) return;
     syncNpcs(player);
     syncSiblingVarbits(player); // the shrine's post-quest Eyatlalli appears now, not at the next login
   }
@@ -2990,6 +2994,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
+  api.onCustomEvent("quest:completed", handleCompleted);
   api.onItemAction(handleItemAction);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnItem(handleItemOnItem);

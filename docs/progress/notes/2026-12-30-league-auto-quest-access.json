@@ -1,0 +1,5 @@
+{
+  "item": "Leagues/Leagues IV - Trailblazer Reloaded",
+  "note": "2026-12-30, branch fix/league-varrock-quetzal. Audited the area and starter quest lists, corrected names for Black Knights' Fortress and Desert Treasure II, and verified that players can start The Fremennik Isles and sail with Mord immediately after The Fremennik Trials is granted by the League X Fremennik pick. The Isles quest retains its own start requirements, as documented at https://oldschool.runescape.wiki/w/The_Fremennik_Isles and https://oldschool.runescape.wiki/w/Trailblazer_Reloaded_League/Areas/Fremennik_Province. Logins recheck configured area quests for older characters. Another Cook's Quest remains outside the supported Recipe for Disaster rescue grants. Task statuses unchanged.",
+  "implementedIn": ["server/tests/league-shattered-quests.test.cjs", "server/tests/fremennik-ferry-talks.test.cjs"]
+}

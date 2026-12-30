@@ -82,6 +82,10 @@ function unlockOnLogin({ player }) {
   if (Object.keys(values).length > 0) Common.setVarbits(player, values);
 }
 
+function unlockOnQuestCompletion({ player, key }) {
+  if (key === TWILIGHTS_PROMISE && !Common.renuUnlocked(player)) unlock({ player });
+}
+
 function openMap({ player }) {
   openedOn.set(player, tileOf(player));
   Common.openMenu(player, MENU);
@@ -213,6 +217,7 @@ function mapClosed({ player, interfaceId }) {
 
 function attach(api) {
   api.onPlayerLogin(unlockOnLogin);
+  api.onCustomEvent("quest:completed", unlockOnQuestCompletion);
   api.onNpcInteraction("Renu", { Travel: travel, "Last-destination": travelToLastDestination, Pet: pet });
   api.onInterfaceActionClick(chooseSite);
   api.onCustomEvent("interface:closed", mapClosed);

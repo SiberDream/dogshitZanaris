@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-30, branch fix/league-varrock-quetzal. Renu's Travel option and starting sites now unlock when Twilight's Promise is auto-completed during an area pick. Verified in the League X area-unlock regression in server/tests/children-of-the-sun-progress.test.cjs. Quest and transport rewards are documented at https://oldschool.runescape.wiki/w/Twilight%27s_Promise. Task statuses unchanged."
+}

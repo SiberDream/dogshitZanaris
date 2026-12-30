@@ -88,13 +88,19 @@ function completeAreaContent(player, type, areaId) {
     }
   }
   const given = contentGiven(player);
-  if (given.includes(areaId)) return;
-  player.setAttribute(CONTENT_ATTRIBUTE, [...given, areaId]);
-  // Silent: live shows no "Congratulations" line or popup for them, at the start (237/01098-01100) or on an unlock (237/01107,
-  // Morytania), only the tier-unlock line the points reach.
-  for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task, silent: true, unlockMessages: true });
-  const quests = rules?.quests?.[areaId];
-  if (Array.isArray(quests) && quests.length) Common.api.emitCustomEvent("league:complete-quests", quiet ? { player, quests, items: false, announce: false } : { player, quests });
+  if (!given.includes(areaId)) {
+    player.setAttribute(CONTENT_ATTRIBUTE, [...given, areaId]);
+    // Live shows only the tier-unlock line the points reach (237/01098-01100 and 237/01107).
+    for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task, silent: true, unlockMessages: true });
+  }
+  const configuredQuests = rules.quests?.[areaId] ?? [];
+  // A saved area may predate a corrected quest entry. Rescue grants and achievements stay one-time.
+  const quests = given.includes(areaId) ? configuredQuests.filter((name) => {
+    const request = { player, name, complete: null };
+    Common.api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === false;
+  }) : configuredQuests;
+  if (quests.length) Common.api.emitCustomEvent("league:complete-quests", quiet ? { player, quests, items: false, announce: false } : { player, quests });
 }
 
 /** An unlock changes what the world map shades: the league's content is sent again. */

@@ -129,6 +129,32 @@ test("asked before The Fremennik Isles, Mord refuses as his option does", async 
   }
 });
 
+test("a League X Fremennik pick opens the Trials routes and lets Mord start The Fremennik Isles in the same session", async (t) => {
+  const f = visit(t, MORD_RELLEKKA, { done: [] });
+  const { player } = f;
+  player.setProfile("league-x");
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [1, 2]);
+  player.setAttribute("league:tasks", Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`task-${i}`, 10])));
+  // The gateway's league map payload is outside this test's quest and ferry interactions.
+  t.mock.method(player.getPacketSender(), "sendContentData", () => {});
+
+  assert.equal(require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks").unlock(player, 8), true);
+  h.ticks(f, 15);
+  assert.equal(h.quest(TRIALS).isComplete(player), true);
+  assert.equal(h.quest(ISLES).isStarted(player), false);
+  player.getPacketSender().sendInterfaceRemoval();
+  const skills = player.getSkillManager();
+  for (const [skill, level] of [[h.core.Skill.AGILITY, 40], [h.core.Skill.CONSTRUCTION, 20]]) {
+    skills.setMaxLevels(skill, level);
+    skills.setCurrentLevel(skill, level, false);
+  }
+  const said = await h.converse(f, () => h.talk(f, f.npc), ["Yes.", MORD_RELLEKKA.ask]);
+  assert.ok(said.some(line => line.includes("Start The Fremennik Isles quest?")));
+  assert.equal(h.quest(ISLES).isStarted(player), true);
+  assert.deepEqual(land(f, MORD_RELLEKKA.to).at, MORD_RELLEKKA.to);
+});
+
 test("after The Fremennik Trials the Sailor offers the trip at both ends (rsprox 227/910365 t2246)", async (t) => {
   for (const dock of [SAILOR_RELLEKKA, SAILOR_MISCELLANIA]) {
     const lines = await sameAsRightClick(t, dock, {});
