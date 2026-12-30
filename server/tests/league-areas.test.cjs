@@ -1474,6 +1474,18 @@ test("Misthalin's northeast Lumbridge path and Chasm do not inherit the Desert s
   assert.equal(denied.allow, false, "Demonic Pacts still excludes Misthalin");
 });
 
+test("League X checks the Al Kharid gate's destination against the player's region picks", () => {
+  const player = character("toll-border", "league-x", { login: false });
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [MISTHALIN, KARAMJA]);
+  const check = (destination, actor = player) => query("league:check-destination", { player: actor, destination, allow: true }).allow;
+  assert.equal(check(at(3268, 3227)), false, "the Desert side of the gate is locked");
+  assert.equal(check(at(3267, 3227)), true, "the Misthalin side is open");
+  assert.equal(check(at(3268, 3227), character("main-toll", "main", { login: false })), true);
+  player.setAttribute("league:areas", [MISTHALIN, KARAMJA, DESERT]);
+  assert.equal(check(at(3268, 3227)), true, "the same tile opens once the Desert is picked");
+});
+
 // Wiki Dorgesh-Kaan South Dungeon and Molanisk: leagueRegion Misthalin. The dungeon's ten molanisks hang all over its square.
 test("the Dorgesh-Kaan South Dungeon is Misthalin's, as the city above it", () => {
   const { walls } = require("../plugins/skills/data/molanisks.json");

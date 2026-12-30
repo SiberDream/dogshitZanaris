@@ -91,7 +91,8 @@ function teleportCast(event) {
   Common.api.emitCustomEvent("league:complete-task", { player, id: "cast-paddewwa-teleport" });
 }
 
-function canTeleport(event) {
+/** Teleports and scripted crossings check the same boundary before starting. */
+function checkDestination(event) {
   const { player, destination } = event;
   if (!destination) return;
   const type = Common.leagueOf(player);
@@ -162,7 +163,8 @@ function officeExit(query) {
 module.exports = function attach(api) {
   api.onPlayerMapSquareChange(mapSquareChanged);
   api.onPlayerLocationChange(locationChanged);
-  api.onCanTeleport(canTeleport);
+  api.onCanTeleport(checkDestination);
+  api.onCustomEvent("league:check-destination", checkDestination);
   api.onCustomEvent("spell:teleport-cast", teleportCast);
   api.onPlayerDeath(died);
   api.onCustomEvent("player:respawn", respawn);

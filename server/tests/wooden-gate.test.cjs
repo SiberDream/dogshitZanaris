@@ -1255,7 +1255,7 @@ function loadAlKharidGatePlugin(startTranscript) {
   }
 }
 
-function buildAlKharidHarness() {
+function buildAlKharidHarness(checkDestination = () => {}) {
   const dialogues = [];
   const submitted = [];
   const handlers = { custom: new Map(), object: new Map(), conditions: [] };
@@ -1271,6 +1271,10 @@ function buildAlKharidHarness() {
       },
     }),
     onCustomEvent: (name, handler) => handlers.custom.set(name, handler),
+    emitCustomEvent: (name, event) => {
+      if (name === 'league:check-destination') checkDestination(event);
+      else PluginManager.emitCustomEvent(name, event);
+    },
     onObjectInteraction: (name, actions) => handlers.object.set(name, actions),
     onNpcDialogueCondition: (handler) => handlers.conditions.push(handler),
   });
@@ -1585,6 +1589,47 @@ test('clicking Pay-toll pays directly and refuses when the backpack is short', (
     assert.equal(poor.packets.length, sent, 'the gate does not open');
     assert.deepEqual(poor.steps, []);
     assert.deepEqual(poor.messages, ["You don't have enough coins."]);
+  } finally {
+    h.restore();
+  }
+});
+
+test('the Al Kharid gate refuses a locked destination before charging coins or taking movement control', (t) => {
+  const crossed = [];
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, { player }) => {
+    if (name === 'al-kharid-gate:crossed') crossed.push(player);
+  });
+  const h = buildAlKharidHarness(event => {
+    if (event.destination.getX() === 3268) {
+      event.allow = false;
+      event.player.sendMessage("You haven't unlocked that area yet.");
+    }
+  });
+  try {
+    const object = gateLeaf(AL_KHARID_LEAF_SOUTH, 3227);
+    const locked = alKharidPlayer(10, 3267, 3227);
+    const pay = h.handlers.object.get('Gate')['Pay-toll(10gp)'];
+    const open = () => h.handlers.custom.get('door:toggle')({ player: locked, object, objectId: object.getId() });
+    pay({ player: locked, object });
+    assert.equal(locked.getCoins(), 10);
+    open();
+    assert.deepEqual(h.dialogues, [], 'the guard does not offer passage into a locked area');
+    locked.setAttribute('alkharid-gate:leaf', '3268,3227,0');
+    h.handlers.custom.get('npc-dialogue:action')({ player: locked, npcId: NpcIdentifiers.BORDER_GUARD, stepId: 'hyXjU_' });
+    assert.equal(locked.getCoins(), 10, 'a pending dialogue cannot charge the toll');
+    locked.setAttribute('quest.prince_ali_rescue.stage', 110);
+    open();
+    assert.equal(locked.getAttribute('agility.obstacle'), undefined);
+    assert.deepEqual(locked.messages, Array(4).fill("You haven't unlocked that area yet."));
+    assert.deepEqual(h.submitted, []);
+    assert.deepEqual(locked.packets, []);
+    assert.deepEqual(locked.steps, []);
+    assert.deepEqual(crossed, [], 'no league task credit');
+
+    const exiting = alKharidPlayer(10, 3268, 3227);
+    pay({ player: exiting, object });
+    assert.deepEqual(exiting.steps, [[3267, 3227]], 'the destination controls the check in either direction');
+    assert.deepEqual(crossed, [exiting]);
   } finally {
     h.restore();
   }

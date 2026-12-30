@@ -83,6 +83,7 @@ function rememberedGate(player) {
 }
 
 function startGuardDialogue(player, object) {
+  if (!destinationOpen(player, crossingTile(player, gateTile(object)))) return;
   rememberGate(player, object);
   const variant = questStage(player) >= QUEST_FREE_PASS_STAGE ? VARIANT_AFTER_QUEST : VARIANT_BEFORE_QUEST;
   const guardId = player.getLocation().getX() < object.getLocation().getX()
@@ -126,35 +127,17 @@ function gateTile(object) {
 }
 
 function payToll({ player, object }) {
-  if (!canCross(player, gateTile(object))) return;
-  if (!tryPay(player)) {
-    player.sendMessage("You don't have enough coins.");
-    return;
-  }
-  player.sendMessage("You pay the guard.");
-  crossGate(player, gateTile(object), { fromClick: true });
+  crossGate(player, gateTile(object), { fromClick: true, toll: true });
 }
 
 function handleDialogueAction(event) {
   if (!BORDER_GUARD_IDS.has(event.npcId)) return;
-  if (event.stepId === PAY_AND_CROSS_STEP) {
-    const gate = rememberedGate(event.player);
-    if (!gate || !canCross(event.player, gate)) return;
-    if (!tryPay(event.player)) return;
-    event.player.setAttribute(GATE_ATTRIBUTE, null);
-    event.handled = true;
-    event.end = false;
-    crossGate(event.player, gate);
-    return;
-  }
-  if (event.stepId === FREE_CROSS_STEP) {
-    const gate = rememberedGate(event.player);
-    if (!gate || !atGate(event.player.getLocation(), gate)) return;
-    event.player.setAttribute(GATE_ATTRIBUTE, null);
-    event.handled = true;
-    event.end = false;
-    crossGate(event.player, gate);
-  }
+  if (event.stepId !== PAY_AND_CROSS_STEP && event.stepId !== FREE_CROSS_STEP) return;
+  const gate = rememberedGate(event.player);
+  if (!crossGate(event.player, gate, { toll: event.stepId === PAY_AND_CROSS_STEP })) return;
+  event.player.setAttribute(GATE_ATTRIBUTE, null);
+  event.handled = true;
+  event.end = false;
 }
 
 /** The two closed leaves around the clicked tile, resolved from the map, low y first. */
@@ -247,10 +230,16 @@ function atGate(location, gate) {
     && Math.abs(location.getY() - gate.y) <= 1;
 }
 
-/** True when crossGate would open the gate for this player right now (so a toll is only taken if it will). */
-function canCross(player, gate) {
-  if (!gate || ObstacleRunner.isBusy(player)) return false;
-  return atGate(player.getLocation(), gate) && gateLeaves(gate).length === 2;
+function crossingTile(player, gate) {
+  const from = player.getLocation();
+  // The gate line is the west edge of the leaf tile. Keep the player's row.
+  return new core.Location(from.getX() < gate.x ? gate.x : gate.x - 1, from.getY(), from.getZ());
+}
+
+function destinationOpen(player, destination) {
+  const entry = { player, destination, allow: true };
+  api.emitCustomEvent("league:check-destination", entry);
+  return entry.allow;
 }
 
 /**
@@ -260,12 +249,16 @@ function canCross(player, gate) {
  * The runner blocks teleports and finishes the walk on logout. The gate shuts
  * two ticks after it opened, whether or not the crossing finished.
  */
-function crossGate(player, gate, { fromClick = false } = {}) {
-  if (!canCross(player, gate)) return;
-  const from = player.getLocation();
-  // The gate line is the leaf tile's west edge: one tile past it is the leaf
-  // tile going east, the tile west of it going west. Keep the player's row.
-  const destinationX = from.getX() < gate.x ? gate.x : gate.x - 1;
+function crossGate(player, gate, { fromClick = false, toll = false } = {}) {
+  if (!gate || ObstacleRunner.isBusy(player) || !atGate(player.getLocation(), gate) || gateLeaves(gate).length !== 2) return false;
+  const destination = crossingTile(player, gate);
+  // A rejected step would send the player back to the same tile and leave the walk locked.
+  if (!destinationOpen(player, destination)) return false;
+  if (toll && !tryPay(player)) {
+    if (fromClick) player.sendMessage("You don't have enough coins.");
+    return false;
+  }
+  if (toll && fromClick) player.sendMessage("You pay the guard.");
   openGate(gate);
   closeGateLater(gate);
   // `al-kharid-gate:crossed` { player }: the gate opened for the player (the league's "Go through the Al Kharid gate").
@@ -273,10 +266,11 @@ function crossGate(player, gate, { fromClick = false } = {}) {
   // A click steps through on the tick the gate opens, as live does. A crossing
   // started from a dialogue packet waits a tick: stepping on submit there shows
   // on the client as a two-tile jump.
-  const walk = { walk: [[destinationX, from.getY()]] };
+  const walk = { walk: [[destination.getX(), destination.getY()]] };
   ObstacleRunner.run({ player }, fromClick
     ? [{ sound: GATE_SOUND }, walk]
     : [{ sound: GATE_SOUND }, { wait: 1 }, walk]);
+  return true;
 }
 
 module.exports = {
