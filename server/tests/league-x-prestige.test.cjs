@@ -43,6 +43,7 @@ before(async () => {
   League.init(api);
   Relics.init(api);
   require("../plugins/modes/league/Account.LeagueMode")(api);
+  require("../plugins/modes/league/Tutorial.LeagueMode")(api);
   require("../plugins/modes/Points.LeagueMode").register(api);
   require("../plugins/modes/echobosses/Progress.EchoBosses").attach(api);
   Unlock(api);
@@ -233,9 +234,16 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   const oldRun = { player: p, groundItem, allow: true };
   api.emitCustomEvent("ground-items:take", oldRun);
   assert.equal(oldRun.allow, true);
-  const { p: returned } = player();
+  const { p: returned, messages, varbits, varps } = player();
   stored.applyToPlayer(returned);
-  api.emitCustomEvent("league:login", { player: returned, league: 4, leagueType: 9 });
+  const login = { player: returned, league: 4, leagueType: 9 };
+  api.emitCustomEvent("league:login", login);
+  assert.deepEqual(returned.getAttribute("league:tasks"), { "complete-the-leagues-tutorial": 10 });
+  api.emitCustomEvent("league:login", login);
+  const points = require("../plugins/modes/data/leagues.json");
+  assert.equal(varbits.get(points.varbits.totalTasks), 1);
+  assert.equal(varps.get(points.varps.pointsCompleted), 10);
+  assert.equal(messages.filter(message => message.includes("Complete the Leagues Tutorial")).length, 1);
   assert.deepEqual(Areas.unlocked(returned), [1, 2, 21]);
   assert.deepEqual(Areas.nextSlot(9, returned), { slot: 2, tasks: 60 });
   assert.equal(Permanent.choices(Permanent.state(returned)), 1);

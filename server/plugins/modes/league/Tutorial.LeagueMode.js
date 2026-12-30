@@ -12,6 +12,7 @@
  *   api.emitCustomEvent("league:tutorial-stage", { player })  -> { stage, complete }
  */
 const Common = require("./Common.LeagueMode");
+const Prestige = require("./PrestigeState.LeagueMode");
 const data = require("../data/league-tutorial.json");
 const { FLAG_OP1 } = require("../../interface/widgetGroup");
 
@@ -507,7 +508,11 @@ function openWhenReady(player) {
 function login({ player }) {
   const flow = flowOf(Common.leagueOf(player));
   const stage = activeStage(player);
-  if (stage === null) return;
+  if (stage === null) {
+    // Prestige clears the task list and skips the tutorial in the new run.
+    if (Prestige.state(player, Common.leagueTypeOf(player)).count > 0) award(player, data.tasks.complete);
+    return;
+  }
   if (stage === 0) initialPresentation.set(player, { mounts: [], inFlight: 0, uncaptured: false, overlap: false, orbsHidden: true, skipped: false });
   player.getPacketSender().sendVarbit(data.varbits.orbsDisabled, 1);
   player.setAttribute(STAGE_ATTRIBUTE, resumeStage(flow, stage));
