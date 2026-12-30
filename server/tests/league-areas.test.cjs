@@ -628,6 +628,35 @@ function lockedWorldSpawn(t) {
   t.after(() => spawn.setX(shipped[0]).setY(shipped[1]));
 }
 
+test("League X's default Misthalin unlock opens the whole Isle of Souls", (t) => {
+  const previousLeague = worldLeague;
+  worldLeague = 9;
+  t.after(() => { worldLeague = previousLeague; });
+  const player = character("isle-of-souls", "league-x");
+  assert.deepEqual(player.getAttribute("league:areas"), [MISTHALIN, KARAMJA]);
+
+  const west = at(2303, 2950), east = at(2304, 2950);
+  player.moveTo(east);
+  hooks.onPlayerMapSquareChange({ player, previous: west, location: east });
+  assert.ok(player.getLocation().equals(east), "the step onto the island's eastern shore is allowed");
+
+  for (const [x, y, name] of [
+    [2212, 2859, "Soul Wars lobby"],
+    [2310, 2919, "dungeon entrance"],
+    [2267, 2976, "northern fairy ring"],
+    [2132, 2994, "Crumbling Tower"],
+    [2167, 9308, "Isle of Souls Dungeon"],
+    [1940, 9451, "Crumbling Tower basement"],
+  ]) {
+    assert.equal(areaAt(x, y, { league: 9 }), MISTHALIN, name);
+    const teleport = { player, destination: at(x, y), allow: null };
+    hooks.onCanTeleport(teleport);
+    assert.equal(teleport.allow, null, name);
+  }
+
+  assert.equal(areaAt(2197, 3056, { league: 9 }), TIRANNWN, "Zul-Andra across the sea");
+});
+
 test("a locked area refuses a walk, a teleport and a respawn; open ground and a main character are untouched", (t) => {
   lockedWorldSpawn(t);
   const league = character("walker");
