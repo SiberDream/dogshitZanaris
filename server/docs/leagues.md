@@ -2347,6 +2347,21 @@ slot can be filled, a pick is permanent, and the unlocks live in `league:areas` 
 unlock order). An area the league does not offer (Varlamore on a Trailblazer Reloaded world) stays
 locked for good.
 
+### Quest access after an area pick
+
+Area quest grants publish their unlocks when the quests complete. This includes Primio and
+Renu in Varlamore, the fairy-ring access varbits from Fairytale II, and Eyatlalli at the
+Perilous Moons shrine. Characters who already had an area receive any missing configured
+quest grants at their next login.
+
+In League X and Trailblazer Reloaded, the Fremennik pick completes The Fremennik Trials.
+Talk to Mord Gunnars at Rellekka's northern docks to start The Fremennik Isles and take
+the ferry to Jatizso in the same session. Starting the quest requires 40 Agility and
+20 Construction. Returning from Jatizso after the king's first errand opens the route to
+Neitiznot. Raging Echoes and Demonic Pacts already grant The Fremennik Isles with the area.
+See [Mord Gunnars](https://oldschool.runescape.wiki/w/Mord_Gunnars) and the
+[Fremennik Isles quest guide](https://oldschool.runescape.wiki/w/The_Fremennik_Isles).
+
 **Demonic Pacts** (Wiki Demonic_Pacts_League/Areas, recordings 237/01098, 01102, 01104, 01107,
 01149) starts in Varlamore alone; Misthalin is never open, while Zanaris and the Abyssal Area are
 open from everywhere (overrides with `area: null`). Its first unlock, at 80 tasks, must be Karamja

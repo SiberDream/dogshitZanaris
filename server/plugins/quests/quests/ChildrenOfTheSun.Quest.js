@@ -9,10 +9,10 @@
  *   14 the bandits arrested, 16 escorted to the palace roof, 18 in the
  *   bandit cell, 20 left the cell, 22 Itzla departs, 24 complete.
  * On completion varbit 9645 ("vmq1_questcomplete_type") is set to 2 and varbit
- * 9652 ("vmq2_first_travel", varp 4076, bits 9-11) is set to 1, matching the
- * live-game transition recorded for this quest. A later first trip (2 and above)
- * is left alone. Varbit 9646 ("vmq1_met_alina") is set on the first Alina/Noah
- * conversation.
+ * 9652 ("vmq2_first_travel", varp 4076, bits 9-11) is set to 1 for a first-time
+ * visitor, matching the recorded transition. Players who have already visited
+ * Varlamore can use Travel if they have no first-trip progress. Varbit 9646
+ * ("vmq1_met_alina") is set on the first Alina/Noah conversation.
  *
  * The ten 2-bit guard varbits 9633-9644 ("vmq1_guard_1..10") pick each post's
  * transform, as live sends them (RSProx 1637): 3 a plain guard (stage 10), 1 Mark
@@ -910,8 +910,12 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     if (metAlina(player)) sender.sendVarbit(MET_ALINA_VARBIT, 1);
     if (quest.isComplete(player)) {
       sender.sendVarbit(QUESTCOMPLETE_TYPE_VARBIT, 2);
-      // 0 is "not set". Primio uses 2+ once the first trip has been offered.
-      if (Number(sender.getVarbit(FIRST_TRAVEL_VARBIT)) === 0) sender.sendVarbit(FIRST_TRAVEL_VARBIT, 1);
+      const firstTravel = sender.getVarbit(FIRST_TRAVEL_VARBIT);
+      if (firstTravel < 2 && sender.getVarbit(VARLAMORE_VISITED_VARBIT) > 0) {
+        sender.sendVarbit(FIRST_TRAVEL_VARBIT, 4);
+      } else if (firstTravel === 0) {
+        sender.sendVarbit(FIRST_TRAVEL_VARBIT, 1);
+      }
     }
   }
 
@@ -1789,7 +1793,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         if (!quest.isComplete(player)) {
           player.getPacketSender().sendVarbit(QUESTCOMPLETE_TYPE_VARBIT, 2);
           quest.complete(player);
-          syncGuardVarbits(player);
         }
         return;
       default:
@@ -1869,6 +1872,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function handleStageChanged(event) {
     if (event.key !== "children_of_the_sun" || !event.player) return;
     markSchema(event.player);
+  }
+
+  function handleCompleted({ player, key }) {
+    if (key === quest.key) syncGuardVarbits(player);
   }
 
   /** A save from the cell: the tiles its scene has the player on, up to the leaving fade, or the old instance tile. Nowhere else. */
@@ -2035,6 +2042,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", handleDialogueMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
+  api.onCustomEvent("quest:completed", handleCompleted);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   holdSceneClicks(api, (player) => lockedScenes.has(player), leaveScene);

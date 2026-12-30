@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-30, branch fix/league-varrock-quetzal. Auto-completing Fairytale II now publishes the fairy-ring permission and use flags during the grant itself. Verified by server/tests/league-shattered-quests.test.cjs. Fairy-ring access from the quest is documented at https://oldschool.runescape.wiki/w/Fairytale_II_-_Cure_a_Queen. Task statuses unchanged."
+}

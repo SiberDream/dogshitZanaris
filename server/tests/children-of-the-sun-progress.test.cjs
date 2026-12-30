@@ -8,12 +8,13 @@ require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
 const SQUARE = [3224, 3426, 0], ROOF = [3203, 3474, 2];
+const VARROCK_QUETZAL = [3277, 3412, 0], FORTIS_LANDING = [1700, 3141, 0];
 const STAGE = 9632, MET_ALINA = 9646, GUARDS = [9633, 9634, 9635, 9636, 9637, 9640, 9641, 9642, 9643, 9644];
 let core, N;
 
 before(async () => {
   h.key = "children_of_the_sun";
-  await h.setup([SQUARE, ROOF], { definitions: true });
+  await h.setup([SQUARE, ROOF, VARROCK_QUETZAL, FORTIS_LANDING], { definitions: true });
   ({ core } = h);
   N = core.NpcIdentifiers;
 });
@@ -90,4 +91,65 @@ test("Itzla is gone, and the stage 22, three ticks into the fade as he departs (
   assert.equal(f.tick - from, 3);
   assert.equal(bit(f, STAGE), 22);
   assert.equal(itzla(), false);
+});
+
+test("unlocking Varlamore in League X makes Primio immediately usable from Varrock", async (t) => {
+  const f = h.actor(t, { at: VARROCK_QUETZAL, done: [] });
+  const { player } = f;
+  player.setProfile("league-x");
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [1, 2]);
+  player.setAttribute("league:tasks", Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`task-${i}`, 10])));
+  // The headless harness has no content-data gateway for the league's unrelated world-map refresh.
+  t.mock.method(player.getPacketSender(), "sendContentData", () => {});
+  const primio = h.spawn(f, 13371, [3277, 3411, 0]);
+  assert.equal(primio.getCurrentDefinition(player), undefined);
+
+  assert.equal(require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks").unlock(player, 21), true);
+  h.ticks(f, 15);
+  assert.equal(h.quest().isComplete(player), true);
+  assert.equal(h.quest("twilights_promise").isComplete(player), true);
+  assert.equal(h.quest("perilous_moons").isComplete(player), true);
+  assert.equal(bit(f, core.CacheDefinitions.getVarbitId("pmoon_eyatlalli_vis")), 1);
+  assert.equal(bit(f, core.CacheDefinitions.getVarbitId("quetzal_fortis")), 2, "Renu's Fortis Travel option unlocks in the same tick");
+  assert.deepEqual(primio.getCurrentDefinition(player)?.getActions().filter(Boolean), ["Travel"]);
+  player.getPacketSender().sendInterfaceRemoval();
+  await h.dispatch(f, { type: "npc_option", index: primio.getIndex(), clickType: 1 });
+  h.ticks(f, 10);
+  const here = player.getLocation();
+  assert.deepEqual([here.getX(), here.getY(), here.getZ()], FORTIS_LANDING);
+});
+
+test("League X grants Perilous Moons on login if Varlamore was already unlocked", (t) => {
+  const f = h.actor(t, { at: VARROCK_QUETZAL, done: ["children_of_the_sun", "twilights_promise"] });
+  const { player } = f;
+  player.setProfile("league-x");
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [1, 2, 21]);
+  player.setAttribute("league:area-content", [1, 2, 21]);
+  t.mock.method(player.getPacketSender(), "sendContentData", () => {});
+
+  const quest = h.quest("perilous_moons");
+  assert.equal(quest.isComplete(player), false);
+  h.PM.emitCustomEvent("league:login", { player, league: 4, leagueType: 9 });
+  h.ticks(f, 15);
+  assert.equal(quest.isComplete(player), true);
+  assert.equal(bit(f, core.CacheDefinitions.getVarbitId("pmoon_eyatlalli_vis")), 1);
+});
+
+test("login repairs completed saves that are missing the Varrock quetzal state", (t) => {
+  const f = h.actor(t, { at: VARROCK_QUETZAL, done: [], stage: 24 });
+  const { player } = f;
+  const sender = player.getPacketSender();
+  const travel = core.CacheDefinitions.getVarbitId("vmq2_first_travel");
+  const visited = core.CacheDefinitions.getVarbitId("varlamore_visited");
+  const login = () => h.PM.emitPlayerLogin({ player, username: player.getUsername() });
+  login();
+  assert.equal(bit(f, travel), 1, "a first-time visitor can talk to Regulus");
+  sender.sendVarbit(visited, 1);
+  f.connection.sendPlayerBootstrap();
+  assert.equal(bit(f, travel), 4, "a previous visitor can use Travel");
+  sender.sendVarbit(travel, 3);
+  f.connection.sendPlayerBootstrap();
+  assert.equal(bit(f, travel), 3, "an unfinished welcome keeps its progress");
 });

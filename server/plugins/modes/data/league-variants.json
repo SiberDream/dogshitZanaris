@@ -32,7 +32,7 @@
     "areaOverrides": {
       "add": [21],
       "spotanimPrefixes": { "21": "league_5_area_unlock_emote_spotanim_" },
-      "quests": { "21": ["Twilight's Promise", "Children of the Sun"] },
+      "quests": { "21": ["Perilous Moons", "Twilight's Promise", "Children of the Sun"] },
       "visitVarlamoreOnUnlock": true,
       "overrides": [
         { "rect": [36, 147, 37, 147], "area": 4, "_comment": "Smoke Devil Dungeon and Thermy lair belong to Kandarin instead of the surface square fallback." },

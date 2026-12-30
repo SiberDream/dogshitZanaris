@@ -766,8 +766,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     announcePending(player);
     if (quest.getStage(player) >= STAGE_QUEEN_AWAKE && !quest.isComplete(player)) {
       quest.complete(player);
-      syncProgress(player);
     }
+  }
+
+  function handleCompleted({ player, key }) {
+    if (key === quest.key) syncProgress(player);
   }
 
   /** The lamp box's held-back jingle, chat line and scroll, once; true when they were shown now. */
@@ -859,8 +862,9 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       if (quest.getStage(player) >= STAGE_QUEEN_AWAKE && !quest.isComplete(player)) {
         player.setAttribute(ANNOUNCE_PENDING_ATTRIBUTE, 1);
         quest.complete(player, { scroll: false, announce: false });
+      } else {
+        syncProgress(player);
       }
-      syncProgress(player);
     }
   }
 
@@ -1357,6 +1361,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("quest:completed", handleCompleted);
   api.onCustomEvent("npc-dialogue:action", handleActionEvent);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", talks.noteLine);

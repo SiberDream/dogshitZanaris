@@ -55,6 +55,26 @@ test("every pack's quests are registered quests, but Recipe for Disaster's subqu
   assert.equal(QuestRuntime.questNamed("Dragon Slayer II")?.name, "Dragon Slayer II", "Myths' main quest");
 });
 
+test("every area quest name resolves apart from Recipe for Disaster's subquests", () => {
+  const { leagues } = require("../plugins/modes/data/league-areas.json");
+  const variants = require("../plugins/modes/data/league-variants.json");
+  const rules = [...Object.values(leagues), ...Object.values(variants).map(variant => variant.areaOverrides)];
+  const names = [...new Set(rules.flatMap(rule => Object.values(rule?.quests ?? {}).flat()))];
+  const unresolved = names.filter(name => !QuestRuntime.questNamed(name) && !name.startsWith("Recipe for Disaster/"));
+  assert.deepEqual(unresolved, []);
+});
+
+test("automatic quest completion publishes fairy-ring access and the Perilous Moons shrine NPC immediately", () => {
+  const player = fresh("quest-unlocks");
+  const sender = player.getPacketSender();
+  assert.equal(sender.getVarbit(2328), 0);
+  assert.equal(sender.getVarbit(16624), 0);
+  Unlocks._test.completeNamedQuests({ player, quests: ["Fairytale II - Cure a Queen", "Perilous Moons"], announce: false });
+  assert.equal(sender.getVarbit(2328), 1, "fairyring_use");
+  assert.equal(sender.getVarbit(2329), 2, "fairyring_permission");
+  assert.equal(sender.getVarbit(16624), 1, "post-quest Eyatlalli with Scoreboard");
+});
+
 test("completing every pack hands out the final rewards but no experience item, prompt or scroll", () => {
   const player = new Player(null);
   player.setUsername("every-pack");

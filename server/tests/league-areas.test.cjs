@@ -229,6 +229,26 @@ test("a Trailblazer Reloaded character whose area content predates the diary tas
   assert.equal(tasks().length, first.length, "not again");
 });
 
+test("an already granted region retries only the registered quests still incomplete", (t) => {
+  const old = character("old-area-quest", "league", { login: false });
+  old.setAttribute("league:areas", [MISTHALIN, KARAMJA]);
+  old.setAttribute("league:area-content", [MISTHALIN, KARAMJA]);
+  const original = custom["quest:is-complete"];
+  let complete = false;
+  custom["quest:is-complete"] = (original ?? []).concat((request) => {
+    if (request.player === old && request.name === "Jungle Potion") request.complete = complete;
+  });
+  t.after(() => { custom["quest:is-complete"] = original; });
+  const login = () => hooks.onPlayerLogin({ player: old, username: "old-area-quest", isNewAccount: false, profile: "league" });
+  const grants = () => emitted.filter(([name, request]) => name === "league:complete-quests" && request.player === old)
+    .map(([, request]) => request.quests);
+  login();
+  assert.deepEqual(grants(), [["Jungle Potion"]]);
+  complete = true;
+  login();
+  assert.deepEqual(grants(), [["Jungle Potion"]]);
+});
+
 test("a Demonic Pacts character whose diary tasks were already done is not re-sent them, so the Fremennik kings and tiara survive", (t) => {
   const fremennik = require("../plugins/achievements/diaries/FremennikDiary.AchievementDiaries");
   const rows = require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["8"];
@@ -447,7 +467,7 @@ test("League X adds Varlamore as a regular pick and keeps Reloaded's thresholds 
     assert.deepEqual(areas.league(6).defaults, [varlamore]);
     for (let tick = 0; tick < 14; tick++) core.TaskManager.process();
     assert.deepEqual(emitted.filter(([name, event]) => name === "league:complete-quests" && event.player === player).at(-1)[1].quests,
-      ["Twilight's Promise", "Children of the Sun"]);
+      ["Perilous Moons", "Twilight's Promise", "Children of the Sun"]);
     const structs = player.sent.content.at(-1).find((dataset) => dataset.key === "structOverrides").rows;
     const league = structs.find((row) => row.structId === 4699);
     assert.equal(league.params[858], "League X");

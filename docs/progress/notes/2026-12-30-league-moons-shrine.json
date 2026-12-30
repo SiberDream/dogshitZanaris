@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Perilous Moons",
+  "note": "2026-12-30, branch fix/league-varrock-quetzal. Auto-completing Perilous Moons now makes the shrine's post-quest Eyatlalli with Scoreboard visible immediately. Verified by server/tests/league-shattered-quests.test.cjs. The NPC's post-quest role is documented at https://oldschool.runescape.wiki/w/Eyatlalli. Task statuses unchanged."
+}

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-30, branch fix/league-varrock-quetzal. Completing Children of the Sun now activates the Varrock quetzal route when Varlamore is unlocked through Leagues. First-time visitors can speak to Regulus, and characters whose unlock already counts as a visit can use Primio's Travel option. Login repairs missing travel state on existing completed saves and preserves first-trip progress. The Wiki documents the auto-completion (https://oldschool.runescape.wiki/w/Raging_Echoes_League/Areas/Varlamore) and the route unlocked on completion (https://oldschool.runescape.wiki/w/Primio). The League X visit rule comes from its existing area configuration. All four task statuses remain done. Exact live Leagues packet timing for this unlock remains unverified.",
+  "implementedIn": ["server/tests/children-of-the-sun-progress.test.cjs"]
+}
