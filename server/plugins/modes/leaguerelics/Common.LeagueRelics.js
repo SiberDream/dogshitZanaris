@@ -412,13 +412,17 @@ function hasStackableSecondary(recipe) {
  * A production relic's answer to `skills:actions-per-cycle`: the loop's kind in the relic's
  * `batch` list for that skill makes up to `maxActions` at once (a capped kind, `capped`), else
  * nothing changes. A potion with a stackable secondary is made one at a time. A league's own
- * list (`leagueBatch`, keyed by league type; `mixStackable` lifts the potion rule) replaces it.
+ * settings (`leagueBatch`) can replace the list or add kinds to an existing skill. Season settings
+ * take precedence over rules-type settings. `mixStackable` lifts the potion rule.
  */
 function batchActions(effect, request) {
-  const own = request.player ? effect.leagueBatch?.[effectLeague(request.player)] : null;
+  const overrides = effect.leagueBatch;
+  const own = request.player && overrides
+    ? overrides[seasonOf(request.player)] ?? overrides[effectLeague(request.player)]
+    : null;
   if (own) effect = { ...effect, ...own };
   const skill = Object.keys(effect.batch).find((name) => core.Skill[name] === request.skill);
-  if (!skill || !effect.batch[skill].includes(request.kind)) return null;
+  if (!skill || (!effect.batch[skill].includes(request.kind) && !effect.additionalBatch?.[skill]?.includes(request.kind))) return null;
   if (request.kind === "mix" && !effect.mixStackable && hasStackableSecondary(request.recipe)) return null;
   return effect.capped?.[request.kind] ?? effect.maxActions;
 }

@@ -219,6 +219,55 @@ test("League X sends boosted Smithing to the anvil with a permanent Production P
   assert.equal(skills.getCurrentLevel(Skill.SMITHING), 1);
 });
 
+test("League X Production Prodigy batches the selected furnace glass quantity", (t) => {
+  const smelting = require("../plugins/skills/smithing/Smelting.Smithing");
+  const sessions = require("../plugins/skills/smithing/Sessions.Smithing");
+  let ticker;
+  const api = {
+    core,
+    emitCustomEvent: emit,
+    onServerStartup: initialize => initialize(),
+    getTaskManager: () => ({ submit(task) { ticker = task; } }),
+  };
+  require("../plugins/skills/smithing/Core.Smithing").init(api);
+  sessions(api);
+  t.mock.method(Math, "random", () => 0.99);
+
+  for (const [profile, league, picks, quantity, expected] of [
+    ["league-x", 9, PRODIGY, 5, 3],
+    ["league-x", 9, PRODIGY, 2, 2],
+    ["league-x", 9, {}, 5, 1],
+    ["league", 4, PRODIGY, 5, 1],
+  ]) {
+    const player = character("furnace-glass", profile, picks, league);
+    const inventory = player.getInventory();
+    inventory.adds(I.BUCKET_OF_SAND, 4).adds(I.SODA_ASH, 3);
+    let menu;
+    const stub = player.getPacketSender();
+    player.getPacketSender = () => new Proxy(stub, {
+      get(target, key) { return key === "sendCreationMenu" ? value => { menu = value; } : target[key]; },
+    });
+    try {
+      smelting.useOnFurnace({ player, itemId: I.BUCKET_OF_SAND, definition: { getName: () => "Furnace" } });
+      assert.deepEqual(menu?.getItems(), [I.MOLTEN_GLASS]);
+      menu.execute(I.MOLTEN_GLASS, quantity);
+      ticker.execute();
+      ticker.execute();
+      assert.equal(inventory.getAmount(I.MOLTEN_GLASS), 0, "the opening delay still applies");
+      ticker.execute();
+      assert.equal(inventory.getAmount(I.MOLTEN_GLASS), expected);
+      assert.equal(inventory.getAmount(I.BUCKET), expected);
+      assert.equal(inventory.getAmount(I.BUCKET_OF_SAND), 4 - expected);
+      assert.equal(inventory.getAmount(I.SODA_ASH), 3 - expected);
+      assert.ok(xp(player, Skill.CRAFTING) > 0);
+      assert.equal(xp(player, Skill.SMITHING), 0);
+    } finally {
+      sessions.stop(player, false);
+      player.setRegistered(false);
+    }
+  }
+});
+
 test("Production Prodigy: no extra product and no XP for one the bank's stack can't hold", () => {
   const { relic } = cases(PRODIGY);
   Math.random = () => 0.1;

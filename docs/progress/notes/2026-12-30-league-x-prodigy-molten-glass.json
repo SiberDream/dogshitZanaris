@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-30, branch fix/production-prodigy-molten-glass: League X Production Prodigy batches the furnace recipe for molten glass at the first completion tick, up to the selected quantity and available sand and soda ash. Each craft still returns a bucket and grants Crafting XP. Verified by 113 production and smithing tests and by using soda ash on the Lumbridge furnace through the agent MCP: three glass arrived together from four buckets of sand and three soda ash. Retail league task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-relics.json",
+    "server/tests/league-relic-effects-production.test.cjs"
+  ]
+}

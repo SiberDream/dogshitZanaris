@@ -1385,8 +1385,9 @@ Animal Wrangler's Hunter and cooking ones) do not. Wielded, they have the dragon
   and mixing potions whose secondary does not stack; cooking; leather, jewellery, battlestaves,
   pottery, gems, glassblowing, spinning), and a 25% chance of the same product again, banked with
   its XP (`skills:produced`; only when the bank has room). "All at once" is up to 28 a cycle, the
-  inventory's slots: ours. Molten glass, smelted at a furnace, is Crafting and not on either
-  list. Jugs of wine are made all at once too (kind `wine`). The pheasant costume (kind
+  inventory's slots: ours. League X also batches the selected quantity of molten glass
+  made at a furnace from buckets of sand and soda ash. The recipe grants Crafting XP
+  and returns an empty bucket for every pair consumed. Jugs of wine are made all at once too (kind `wine`). The pheasant costume (kind
   `pheasant`) is not on the Wiki's list, so it is not batched, but the 25% extra product still
   applies. Guardians of the Rift's essence is not a Crafting loop here, so the Wiki's exclusion
   holds. Grid Master's own Production Prodigy (the cache reward, not Trailblazer Reloaded's)
