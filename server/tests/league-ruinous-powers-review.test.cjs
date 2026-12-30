@@ -8,6 +8,7 @@ const { test, before } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { PrayerHandler, PrayerData } = require("../dist/game/content/PrayerHandler");
 const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
@@ -29,7 +30,7 @@ before(async () => {
 
 function nativePlayer(t, prayer = 99) {
   const player = new Player(null);
-  const sender = new Proxy({}, { get: () => () => sender });
+  const sender = new Proxy({}, { get: (target, key) => target[key] ?? (() => sender) });
   t.mock.method(player, "getPacketSender", () => sender);
   t.mock.method(player, "sendMessage", () => {});
   player.getSkillManager().setMaxLevel(Skill.PRAYER, prayer, false);
@@ -38,7 +39,7 @@ function nativePlayer(t, prayer = 99) {
 }
 const active = (player, id) => PrayerHandler.isActivated(player, id) === true;
 
-test("the quick-prayer orb does nothing while the Ruinous book is open", (t) => {
+test("the quick-prayer orb keeps Standard selections separate from the Ruinous book", (t) => {
   const player = nativePlayer(t);
   const quick = player.getQuickPrayers();
   quick.toggle(PrayerHandler.PROTECT_FROM_MELEE);
@@ -49,6 +50,66 @@ test("the quick-prayer orb does nothing while the Ruinous book is open", (t) => 
   PrayerHandler.setRuinousBook(player, false);
   quick.handleButton(1500);
   assert.ok(player.getPrayerActive().some(Boolean), "with the standard book it still lights the selected prayers");
+});
+
+test("the Ruinous orb opens native Setup, remembers both books and toggles only the active preset", (t) => {
+  const player = nativePlayer(t);
+  const quick = player.getQuickPrayers();
+  const sender = player.getPacketSender();
+  const varbits = sender.sendVarbit = t.mock.fn(() => sender);
+  const mounts = sender.sendTabInterface = t.mock.fn(() => sender);
+  const flags = sender.sendInterfaceFlagsRange = t.mock.fn(() => sender);
+  const orb = CacheDefinitions.getComponentId("orbs:prayerbutton");
+  const clickOrb = op => quick.handleWidgetAction(orb >>> 16, orb & 0xffff, op);
+  const select = slot => quick.handleWidgetAction(77, 4, 1, slot);
+  const mask = id => varbits.mock.calls.filter(({ arguments: args }) => args[0] === id).at(-1)?.arguments[1];
+
+  clickOrb(2);
+  assert.equal(select(14), true); // Protect from Melee.
+  quick.handleWidgetAction(77, 5);
+  assert.equal(mask(4102), 1 << 14);
+
+  PrayerHandler.setRuinousBook(player, true);
+  clickOrb(2);
+  assert.deepEqual(mounts.mock.calls.at(-1).arguments, [5, 17200]);
+  assert.deepEqual(flags.mock.calls.at(-1).arguments, [(77 << 16) | 4, 0, 23, 2]);
+  assert.equal(select(24), false);
+  for (const slot of [11, 9, 10, 0, 4, 16, 17]) assert.equal(select(slot), true);
+  const ruinousMask = (1 << 11) | (1 << 10) | (1 << 4) | (1 << 17);
+  assert.equal(mask(14828), ruinousMask, "Rejuvenation, Purge, Decimate and Cruor replace conflicting choices");
+  quick.handleWidgetAction(77, 5);
+  clickOrb(1);
+  assert.equal(mask(14827), ruinousMask);
+  assert.equal(active(player, PrayerHandler.PROTECT_FROM_MELEE), false);
+  clickOrb(1);
+  assert.equal(mask(14827), 0);
+  assert.equal(player.getPrayerActive().some(Boolean), false);
+
+  PrayerHandler.setRuinousBook(player, false);
+  assert.equal(mask(4102), 1 << 14);
+  clickOrb(1);
+  assert.equal(active(player, PrayerHandler.PROTECT_FROM_MELEE), true);
+  assert.equal(active(player, PrayerHandler.REJUVENATION), false);
+  PrayerHandler.setRuinousBook(player, true);
+  assert.equal(mask(14828), ruinousMask);
+});
+
+test("JSON and SQLite reload the specific Ruinous selections alongside the Standard preset", () => {
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const { SqlitePlayerPersistence } = require("../plugins/persistence/SqlitePlayerPersistence.plugin");
+  const entries = [PrayerData.PROTECT_FROM_MELEE, PrayerData.REJUVENATION, PrayerData.PURGE, PrayerData.DECIMATE];
+  const saved = Array(54).fill(null);
+  for (const prayer of entries) saved[prayer.prayerId] = prayer;
+  const serialized = JSON.stringify(saved);
+  for (const { prototype } of [JsonPlayerPersistence, SqlitePlayerPersistence]) {
+    // Use the same config lookup as the real stores without opening a database.
+    const store = Object.assign(Object.create(prototype), {
+      prayerByConfig: new Map(Array.from(PrayerData.values(), prayer => [prayer.configId, prayer])),
+    });
+    const restored = store.hydrateQuickPrayers(JSON.parse(serialized));
+    assert.deepEqual(restored.filter(Boolean), entries);
+    for (const prayer of entries) assert.equal(restored[prayer.prayerId], prayer);
+  }
 });
 
 test("Ruinous Protect Item: refused under a red skull, counted by the Items Kept on Death preview", (t) => {

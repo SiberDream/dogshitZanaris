@@ -28,6 +28,8 @@ export class PrayerHandler {
     public static readonly PRAYERBOOK_VARBIT = 14826;
     /** Bitmask of lit Ruinous Powers prayers (prayer_allactive_ruinous). */
     public static readonly RUINOUS_ACTIVE_VARBIT = 14827;
+    /** The native prayer availability checks in clientscript 10156. The relic grants the whole book. */
+    private static readonly RUINOUS_UNLOCK_VARBITS = [14852, 14853, 14854, 14855, 14856, 14858, 14859, 14860, 14861, 14977];
     public static readonly RUINOUS_BOOK_ATTRIBUTE = "prayer:ruinous-book";
     /** When Metabolise was switched on (epoch ms): its food bonus waits 15 seconds (ours: wall-clock, not 25 ticks). */
     public static readonly METABOLISE_SINCE_ATTRIBUTE = "prayer:metabolise-since";
@@ -42,14 +44,20 @@ export class PrayerHandler {
     public static setRuinousBook(player: Player, open: boolean): void {
         this.deactivatePrayers(player, false);
         player.setAttribute(this.RUINOUS_BOOK_ATTRIBUTE, open);
-        player.getPacketSender().sendVarbit(this.PRAYERBOOK_VARBIT, open ? 1 : 0);
-        this.sendRuinousMask(player);
+        this.sendPrayerBook(player, open);
+        player.getQuickPrayers().prayerBookChanged();
     }
 
     /** Re-sends the book varbits on login. */
     public static syncPrayerBook(player: Player): void {
         if (!this.ruinousBookOpen(player)) return;
-        player.getPacketSender().sendVarbit(this.PRAYERBOOK_VARBIT, 1);
+        this.sendPrayerBook(player, true);
+    }
+
+    private static sendPrayerBook(player: Player, ruinous: boolean): void {
+        const sender = player.getPacketSender();
+        for (const varbit of this.RUINOUS_UNLOCK_VARBITS) sender.sendVarbit(varbit, ruinous ? 1 : 0);
+        sender.sendVarbit(this.PRAYERBOOK_VARBIT, ruinous ? 1 : 0);
         this.sendRuinousMask(player);
     }
 
@@ -69,9 +77,22 @@ export class PrayerHandler {
 
     public static prayerIdForChild(childId: number, player?: Player): number | null {
         if (player && this.ruinousBookOpen(player)) {
-            return this.RUINOUS_PRAYERS_BY_SLOT[childId - this.RUINOUS_FIRST_CHILD] ?? null;
+            return this.ruinousPrayerForSlot(childId - this.RUINOUS_FIRST_CHILD);
         }
         return this.PRAYER_BY_CHILD.get(childId) ?? null;
+    }
+
+    /** Ruinous book and quick-prayer setup both use the order of cache enum 4959. */
+    public static ruinousPrayerForSlot(slot: number): number | null {
+        return this.RUINOUS_PRAYERS_BY_SLOT[slot] ?? null;
+    }
+
+    public static ruinousPrayerCount(): number {
+        return this.RUINOUS_PRAYERS_BY_SLOT.length;
+    }
+
+    public static ruinousConflicts(prayerId: number): readonly number[] {
+        return [this.RUINOUS_OVERHEADS, this.RUINOUS_VOWS, this.RUINOUS_COMBAT].find(group => group.includes(prayerId)) ?? [];
     }
 
     /**
@@ -453,29 +474,8 @@ export class PrayerHandler {
             case PrayerHandler.SMITE:
                 PrayerHandler.resetPrayersC(character, PrayerHandler.OVERHEAD_PRAYERS, prayerId);
                 break;
-            case PrayerHandler.DAMPEN_MAGIC:
-            case PrayerHandler.DAMPEN_RANGED:
-            case PrayerHandler.DAMPEN_MELEE:
-            case PrayerHandler.PURGE:
-            case PrayerHandler.REBUKE:
-            case PrayerHandler.VINDICATION:
-            case PrayerHandler.WRATH:
-                PrayerHandler.resetPrayersC(character, PrayerHandler.RUINOUS_OVERHEADS, prayerId);
-                break;
-            case PrayerHandler.FUMUS_VOW:
-            case PrayerHandler.UMBRAS_VOW:
-            case PrayerHandler.CRUORS_VOW:
-            case PrayerHandler.GLACIES_VOW:
-                PrayerHandler.resetPrayersC(character, PrayerHandler.RUINOUS_VOWS, prayerId);
-                break;
-            case PrayerHandler.ANCIENT_STRENGTH:
-            case PrayerHandler.ANCIENT_SIGHT:
-            case PrayerHandler.ANCIENT_WILL:
-            case PrayerHandler.TRINITAS:
-            case PrayerHandler.DECIMATE:
-            case PrayerHandler.ANNIHILATE:
-            case PrayerHandler.VAPORISE:
-                PrayerHandler.resetPrayersC(character, PrayerHandler.RUINOUS_COMBAT, prayerId);
+            default:
+                if (pd.ruinousBit >= 0) PrayerHandler.resetPrayersC(character, PrayerHandler.ruinousConflicts(prayerId), prayerId);
                 break;
         }
         character.setPrayerActive(prayerId, true);
@@ -794,7 +794,7 @@ export class PrayerHandler {
 
 
 
-    public static resetPrayersC(c: Mobile, prayers: number[], prayerID: number): void {
+    public static resetPrayersC(c: Mobile, prayers: readonly number[], prayerID: number): void {
         for (let i = 0; i < prayers.length; i++) {
             if (prayers[i] != prayerID)
                 this.deactivatePrayer(c, prayers[i], false);

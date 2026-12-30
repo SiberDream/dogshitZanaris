@@ -40,6 +40,7 @@ test("each Ruinous icon toggles the prayer and glow bit assigned by the cache", 
     const name = params.get(1752);
     assert.equal(PrayerData.prayerData.get(id)?.getPrayerName(), name);
     assert.equal(PrayerHandler.childForPrayer(id, player), child, name);
+    assert.equal(PrayerHandler.ruinousPrayerForSlot(params.get(630)), id, name);
     assert.equal(PrayerHandler.togglePrayer(player, child), true, name);
     assert.equal(PrayerHandler.isActivated(player, id), true, name);
     assert.equal(mask(), 1 << params.get(630), name);
@@ -59,6 +60,23 @@ test("swapping books sends the book varbit and switches every prayer off", (t) =
   assert.deepEqual(varbits.filter(([id]) => id === 14826).at(-1), [14826, 1]);
   PrayerHandler.setRuinousBook(player, false);
   assert.deepEqual(varbits.filter(([id]) => id === 14826).at(-1), [14826, 0]);
+});
+
+test("the relic sends the client unlock flags before drawing the book, including on relog", (t) => {
+  const { player, varbits } = nativePlayer(t, 70);
+  const unlocked = ["decimate", "annihilate", "vaporise", "fumus_vow", "rebuke", "cruors_vow", "umbras_vow",
+    "glacies_vow", "vindication", "intensify"].map(name => CacheDefinitions.getVarbitId(`${name}_unlocked`));
+  assert.ok(unlocked.every(Number.isInteger));
+  PrayerHandler.setRuinousBook(player, true);
+  const bookPacket = varbits.findIndex(([key]) => key === 14826);
+  for (const id of unlocked) {
+    const unlockPacket = varbits.findIndex(([key, on]) => key === id && on === 1);
+    assert.ok(unlockPacket >= 0 && unlockPacket < bookPacket);
+  }
+  varbits.length = 0;
+  PrayerHandler.syncPrayerBook(player);
+  assert.deepEqual(unlocked.map(id => varbits.find(([key]) => key === id)?.[1]), Array(10).fill(1));
+  assert.equal(PrayerHandler.canUse(player, PrayerData.DECIMATE, false), false, "the Prayer level requirement still applies");
 });
 
 test("a Ruinous prayer lights its bit and respects its level", (t) => {

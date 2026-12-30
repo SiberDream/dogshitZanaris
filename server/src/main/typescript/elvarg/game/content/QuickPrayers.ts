@@ -145,6 +145,7 @@ export class QuickPrayers {
     private static readonly SETUP_DONE_CHILD_ID = 5;
     private static readonly PRAYER_ALL_ACTIVE_VARBIT = 4101;
     private static readonly QUICK_PRAYER_SELECTED_VARBIT = 4102;
+    private static readonly RUINOUS_QUICK_PRAYER_SELECTED_VARBIT = 14828;
     private static readonly QUICK_PRAYER_SLOT_BY_ID = [
         0, 1, 2, 18, 19, 3, 4, 5, 6, 7, 8, 20, 21, 9, 10,
         11, 12, 13, 14, 22, 23, 15, 16, 17, 28, 25, 26, 24, 27,
@@ -177,23 +178,31 @@ export class QuickPrayers {
     }
 
     public sendChecks(): void {
+        const ruinous = QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player);
         this.player.getPacketSender().sendVarbit(
-            QuickPrayers.QUICK_PRAYER_SELECTED_VARBIT,
-            this.selectedPrayerMask(),
+            ruinous ? QuickPrayers.RUINOUS_QUICK_PRAYER_SELECTED_VARBIT : QuickPrayers.QUICK_PRAYER_SELECTED_VARBIT,
+            this.selectedPrayerMask(ruinous),
         );
     }
 
-    private selectedPrayerMask(): number {
+    private selectedPrayerMask(ruinous: boolean): number {
         let selected = 0;
-        for (const [prayerId, prayer] of this.prayers.entries()) {
-            const slot = QuickPrayers.QUICK_PRAYER_SLOT_BY_ID[prayerId];
-            // Prayers without a slot in the mask (Zeal) can't be shown as selected.
-            if (prayer != null && slot !== undefined) selected |= 1 << slot;
+        for (const prayer of this.selectedPrayers(ruinous)) {
+            const slot = ruinous ? prayer.ruinousBit : QuickPrayers.QUICK_PRAYER_SLOT_BY_ID[prayer.prayerId];
+            selected |= 1 << slot;
         }
         return selected;
     }
 
-    private uncheckSelect(toDeselect: number[], exception: number): void {
+    private belongsToBook(prayer: PrayerData, ruinous: boolean): boolean {
+        return ruinous ? prayer.ruinousBit >= 0 : QuickPrayers.QUICK_PRAYER_SLOT_BY_ID[prayer.prayerId] !== undefined;
+    }
+
+    private selectedPrayers(ruinous: boolean): PrayerData[] {
+        return this.prayers.filter(prayer => prayer != null && this.belongsToBook(prayer, ruinous));
+    }
+
+    private uncheckSelect(toDeselect: readonly number[], exception: number): void {
         for (const i of toDeselect) {
             if (i === exception) {
                 continue;
@@ -229,6 +238,10 @@ export class QuickPrayers {
         this.prayers[index] = prayer;
         this.sendChecks();
 
+        if (prayer.ruinousBit >= 0) {
+            this.uncheckSelect(QuickPrayers.PRAYER_HANDLER.ruinousConflicts(index), index);
+            return;
+        }
         switch (index) {
             case QuickPrayers.THICK_SKIN:
             case QuickPrayers.ROCK_SKIN:
@@ -287,10 +300,8 @@ export class QuickPrayers {
         if (!this.enabled) return;
         // The prayers the set turns on: Piety's slot is Zeal wherever the book shows Zeal there,
         // and Zeal has no slot of its own, so the comparison is against the set's book ids.
-        const expected = new Set<number>();
-        for (const [prayerId, prayer] of this.prayers.entries()) {
-            if (prayer != null) expected.add(QuickPrayers.PRAYER_HANDLER.bookPrayer(this.player, prayerId));
-        }
+        const ruinous = QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player);
+        const expected = new Set(this.selectedPrayers(ruinous).map(prayer => QuickPrayers.PRAYER_HANDLER.bookPrayer(this.player, prayer.prayerId)));
         for (let prayerId = 0; prayerId < this.prayers.length; prayerId++) {
             if (expected.has(prayerId) !== (QuickPrayers.isActivated(this.player, prayerId) === true)) {
                 this.enabled = false;
@@ -305,9 +316,14 @@ export class QuickPrayers {
         this.player.getPacketSender().sendQuickPrayersState(this.enabled);
     }
 
+    public prayerBookChanged(): void {
+        this.sendChecks();
+        if (this.selectingPrayers) this.closeSetup();
+    }
+
     private openSetup(): void {
-        // The quick prayers are the standard book's: with Ruinous Powers open they would stack on its prayers.
-        if (QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)) return;
+        const ruinous = QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player);
+        const slots = ruinous ? QuickPrayers.PRAYER_HANDLER.ruinousPrayerCount() : QuickPrayers.QUICK_PRAYER_SLOT_BY_ID.length;
         this.sendChecks();
         this.player.getPacketSender()
             .sendTabInterface(5, QuickPrayers.QUICK_PRAYERS_TAB_INTERFACE_ID)
@@ -315,19 +331,21 @@ export class QuickPrayers {
             .sendInterfaceFlagsRange(
                 (QuickPrayers.SETUP_WIDGET_GROUP_ID << 16) | QuickPrayers.SETUP_WIDGET_CHILD_ID,
                 0,
-                QuickPrayers.QUICK_PRAYER_SLOT_BY_ID.length - 1,
+                slots - 1,
                 1 << 1,
             );
         this.selectingPrayers = true;
     }
 
+    private closeSetup(): void {
+        this.player.getPacketSender().sendTabInterface(5, QuickPrayers.PRAYER_WIDGET_GROUP_ID);
+        this.selectingPrayers = false;
+    }
+
     private toggleQuickPrayers(): void {
         // The orb's script (cs2 7556) flips quickprayer_active on the click, so every refusal sends the
         // real state back or the orb stays lit (live: varp 375 after each line, 101104 t1407, 101168 t670).
-        if (QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)) {
-            this.player.getPacketSender().sendQuickPrayersState(this.enabled);
-            return;
-        }
+        const ruinous = QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player);
         if (this.player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
             this.player.sendMessage(QuickPrayers.NO_POINTS_MESSAGE);
             this.player.getPacketSender().sendQuickPrayersState(this.enabled);
@@ -337,10 +355,10 @@ export class QuickPrayers {
             // Raw3277: one off synth for the whole preset, then each activation when re-enabled.
             QuickPrayers.PRAYER_HANDLER.deactivatePrayers(this.player, false);
             Sounds.sendSound(this.player, Sound.PRAYER_TURN_OFF);
-            this.player.getPacketSender().sendVarbit(QuickPrayers.PRAYER_ALL_ACTIVE_VARBIT, 0);
+            this.player.getPacketSender().sendVarbit(ruinous ? QuickPrayers.PRAYER_HANDLER.RUINOUS_ACTIVE_VARBIT : QuickPrayers.PRAYER_ALL_ACTIVE_VARBIT, 0);
             this.enabled = false;
         } else {
-            const selected = this.prayers.filter((prayer): prayer is PrayerData => prayer != null);
+            const selected = this.selectedPrayers(ruinous);
             // Piety's slot is Zeal wherever the book shows Zeal there.
             const bookIds = selected.map((prayer) => QuickPrayers.PRAYER_HANDLER.bookPrayer(this.player, prayer.prayerId));
             const blocked = bookIds.map((prayerId) => QuickPrayers.PRAYER_DATA.prayerData.get(prayerId))
@@ -359,8 +377,8 @@ export class QuickPrayers {
                 // They go off last: a set that takes over other prayers is charged on this tick, and one
                 // switched on from none is not (docs/prayer-drain.md, "The free tick").
                 this.player.getPacketSender().sendVarbit(
-                    QuickPrayers.PRAYER_ALL_ACTIVE_VARBIT,
-                    this.selectedPrayerMask(),
+                    ruinous ? QuickPrayers.PRAYER_HANDLER.RUINOUS_ACTIVE_VARBIT : QuickPrayers.PRAYER_ALL_ACTIVE_VARBIT,
+                    this.selectedPrayerMask(ruinous),
                 );
                 for (const prayerId of bookIds) {
                     QuickPrayers.activatePrayerPrayerId(this.player, prayerId);
@@ -380,9 +398,13 @@ export class QuickPrayers {
     public handleWidgetAction(groupId: number, childId: number, buttonNum = 1, slot?: number): boolean {
         if (groupId === QuickPrayers.PRAYER_WIDGET_GROUP_ID && childId === QuickPrayers.QUICK_PRAYER_WIDGET_CHILD_ID) {
             if (buttonNum === 2) {
-                this.setPrayers(QuickPrayers.PRAYER_VALUES.map((prayer, prayerId) =>
-                    QuickPrayers.isActivated(this.player, prayerId) && prayerId < QuickPrayers.QUICK_PRAYER_SLOT_BY_ID.length ? prayer : null,
-                ));
+                const ruinous = QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player);
+                for (const prayer of QuickPrayers.PRAYER_VALUES) {
+                    if (this.belongsToBook(prayer, ruinous)) {
+                        this.prayers[prayer.prayerId] = QuickPrayers.isActivated(this.player, prayer.prayerId) ? prayer : null;
+                    }
+                }
+                this.enabled = false;
                 this.sync();
             } else this.toggleQuickPrayers();
             return true;
@@ -393,16 +415,17 @@ export class QuickPrayers {
             return true;
         }
         if (groupId === QuickPrayers.SETUP_WIDGET_GROUP_ID && childId === QuickPrayers.SETUP_WIDGET_CHILD_ID && slot != null) {
-            const prayerId = QuickPrayers.QUICK_PRAYER_SLOT_BY_ID.indexOf(slot);
-            if (prayerId === -1) return false;
+            if (!this.selectingPrayers || buttonNum !== 1) return false;
+            const prayerId = QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)
+                ? QuickPrayers.PRAYER_HANDLER.ruinousPrayerForSlot(slot) : QuickPrayers.QUICK_PRAYER_SLOT_BY_ID.indexOf(slot);
+            if (prayerId == null || prayerId === -1) return false;
             this.toggle(prayerId);
             this.enabled = false;
-            this.player.getPacketSender().sendQuickPrayersState(false);
+            this.sync();
             return true;
         }
         if (groupId === QuickPrayers.SETUP_WIDGET_GROUP_ID && childId === QuickPrayers.SETUP_DONE_CHILD_ID) {
-            this.player.getPacketSender().sendTabInterface(5, 5608);
-            this.selectingPrayers = false;
+            this.closeSetup();
             return true;
         }
         return false;
@@ -416,21 +439,20 @@ export class QuickPrayers {
                 break;
             case QuickPrayers.SETUP_BUTTON:
                 if (this.selectingPrayers) {
-                    this.player.getPacketSender().sendTabInterface(5, 5608).sendTab(5);
-                    this.selectingPrayers = false;
+                    this.closeSetup();
+                    this.player.getPacketSender().sendTab(5);
                 } else {
                     this.openSetup();
                 }
                 break;
             case QuickPrayers.CONFIRM_BUTTON:
                 if (this.selectingPrayers) {
-                    this.player.getPacketSender().sendTabInterface(5, 5608);
-                    this.selectingPrayers = false;
+                    this.closeSetup();
                 }
                 break;
         }
         if (button >= 17202 && button <= 17230) {
-            if (this.selectingPrayers) {
+            if (this.selectingPrayers && !QuickPrayers.PRAYER_HANDLER.ruinousBookOpen(this.player)) {
                 const index = button - 17202;
                 this.toggle(index);
             }

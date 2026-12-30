@@ -15,7 +15,7 @@
  * Purge, Umbra's, Glacies' and Cruor's Vows (hits and kills), Vindication (Redemption's, in
  * CombatFactory.handleRedemption), Metabolise (Food.plugin.js), Rebuke (CombatFactory.rebuked), Fumus'
  * Vow (instant poison in CombatFactory) and Wrath (Retribution.plugin.js, 5x5). Head icons are drawn by
- * PrayerHandler.getHeadHint. Not here: quick prayers.
+ * PrayerHandler.getHeadHint. The quick-prayer setup and orb share the current book.
  */
 const Common = require("./Common.LeagueRelics");
 

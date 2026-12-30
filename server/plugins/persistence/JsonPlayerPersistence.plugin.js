@@ -535,6 +535,11 @@ class JsonPlayerPersistence extends PlayerPersistence {
     }
 
     const configId = this.toNumber(raw?.configId, Number.NaN);
+    // Ruinous prayers share a mask, so their saved prayer id identifies the selection.
+    if (configId === -1) {
+      const prayer = PrayerData.prayerData.get(this.toNumber(raw?.prayerId, Number.NaN));
+      return prayer?.ruinousBit >= 0 ? prayer : null;
+    }
     if (!Number.isNaN(configId)) {
       const prayer = this.prayerByConfig.get(configId);
       if (prayer) {

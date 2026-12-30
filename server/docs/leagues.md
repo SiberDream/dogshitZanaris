@@ -1101,8 +1101,12 @@ Magic, to 85% of the base; Glacies' on players too; only one Ancient Vow at a ti
 Metabolise (food's action delay 1 tick shorter after 15 seconds on, wall-clock time and not 25 ticks,
 `PrayerHandler.metabolising`), Rebuke (recoil, ring of suffering and Vengeance +50%, `CombatFactory.rebuked`),
 Fumus' Vow (a fifth of a non-venom poison's severity at once, only when the poison took or raised a lower one)
-and Wrath (the Retribution plugin over a 5x5 area). The quick-prayer orb and setup do nothing while the book is
-open (the quick prayers are the standard book's). All 24 activation sounds reuse their Wiki-named standard prayer sounds; Rigour and Augury use the existing server mappings. Dampen's damage increase preserves the original roll through capped hits and later shield reductions. No head icons for the book. No rsprox recording has the book.
+and Wrath (the Retribution plugin over a 5x5 area). The quick-prayer orb and Setup use the open prayer
+book, keeping separate selections for Standard and Ruinous prayers. The relic sends the native
+Ruinous unlock flags, and each prayer still checks its Prayer level. All 24 activation sounds reuse
+their Wiki-named standard prayer sounds; Rigour and Augury use the existing server mappings. Dampen's
+damage increase preserves the original roll through capped hits and later shield reductions. No rsprox
+recording has the book.
 
 ### Trailblazer Reloaded's combat relics
 
