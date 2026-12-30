@@ -695,26 +695,31 @@ for (const league of LEAGUES) test(`harness: every plain equip task of ${league.
   assert.deepEqual(failures, [], `${driven} equip tasks driven`);
 });
 
-// The crystal axe and pickaxe need Song of the Elves (quest-equipment.json), which Raging Echoes completes with Tirannwn.
-test("harness: the Raging Echoes crystal tool task completes by the real wear click once Tirannwn is unlocked", async (t) => {
-  const Areas = require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks");
-  for (const name of ["Crystal axe", "Crystal pickaxe"]) {
-    const f = leagueCharacter(t, 5);
-    f.player.setAttribute("league:areas", []);
-    const skills = f.player.getSkillManager();
-    for (const skill of [core.Skill.ATTACK, core.Skill.AGILITY, core.Skill.MINING, core.Skill.WOODCUTTING]) {
-      skills.setMaxLevel(skill, 99);
-      skills.setCurrentLevel(skill, 99);
+// Tirannwn auto-completes Song of the Elves in both leagues.
+for (const { type, name: leagueName } of [{ type: 5, name: "Raging Echoes" }, { type: 9, name: "League X" }]) {
+  test(`harness: ${leagueName} can wear crystal tools after unlocking Tirannwn`, async (t) => {
+    const Areas = require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks");
+    for (const name of ["Crystal axe", "Crystal pickaxe"]) {
+      const f = leagueCharacter(t, type);
+      if (type === 9) f.player.setProfile("league-x");
+      f.player.setAttribute("league:areas", []);
+      const skills = f.player.getSkillManager();
+      for (const skill of [core.Skill.ATTACK, core.Skill.AGILITY, core.Skill.MINING, core.Skill.WOODCUTTING]) {
+        skills.setMaxLevel(skill, 99);
+        skills.setCurrentLevel(skill, 99);
+      }
+      const id = itemNamed(name);
+      f.player.getInventory().add(new core.Item(id, 1), true);
+      await wearByClick(f, id);
+      assert.ok(!f.player.getEquipment().contains(id), `${name} is refused without Song of the Elves`);
+      Areas.unlockAll(f.player);
+      assert.ok(f.player.getAttribute("league:areas").includes(7), "Tirannwn is unlocked");
+      await wearByClick(f, id);
+      assert.ok(f.player.getEquipment().contains(id), `${name} is wearable after Song of the Elves: ${f.messages.slice(-12).join(" | ")}`);
+      if (type === 5) assert.ok(completed(f).includes("equip-a-crystal-tool"), name);
     }
-    const id = itemNamed(name);
-    f.player.getInventory().add(new core.Item(id, 1), true);
-    await wearByClick(f, id);
-    assert.ok(!f.player.getEquipment().contains(id), `${name} is refused without Song of the Elves`);
-    Areas.unlockAll(f.player);
-    await wearByClick(f, id);
-    assert.ok(completed(f).includes("equip-a-crystal-tool"), name);
-  }
-});
+  });
+}
 
 for (const league of LEAGUES) {
   test(`harness: every event a ${league.name} deed task names is emitted by some content plugin`, () => {
