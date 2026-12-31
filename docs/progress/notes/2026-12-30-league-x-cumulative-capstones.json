@@ -1,0 +1,4 @@
+{
+  "item": "Leagues/Area unlocks",
+  "note": "2026-12-30, branch fix/league-x-cumulative-capstones. League X counts ten clean Echo Thermy kills, five Perfect Corrupted Hunllef clears and ten clean Echo KBD kills cumulatively within the current prestige run. Disqualified or abandoned attempts leave the count intact, saved streaks become qualifying clears, and the Sage shows the current count. See server/docs/leagues.md and the capstone regression in server/tests/league-x-prestige.test.cjs. The League X prestige, area, Echo Thermy, Echo KBD and Gauntlet suites passed 254 tests. An in-game Sage check showed all three updated requirements and the expected counts from seeded saves. Task statuses stay done, done, done and in-progress. Stock league interface acceptance remains in progress."
+}

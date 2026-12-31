@@ -457,27 +457,31 @@ test("League X checks regional capstones and excludes developer-assisted and inc
   assert.deepEqual(Permanent.state(p).completed, [2, 3, 5, 8, 6, 20, 21]);
 });
 
-test("only consecutive qualifying attempts count toward the three capstone streaks", () => {
+test("the three multi-clear capstones retain qualifying clears across failed attempts", () => {
   const { p } = player();
   const emit = (type, payload) => api.emitCustomEvent(type, { player: p, ...payload });
   const gauntlet = { mode: "corrupted", perfect: true };
   p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 7]);
-  for (let i = 0; i < 4; i++) emit("gauntlet:attempt-ended", gauntlet);
+  p.setAttribute("league-x:area-capstone-streaks", { 7: 2 });
+  emit("gauntlet:attempt-ended", gauntlet);
   emit("gauntlet:attempt-ended", { ...gauntlet, perfect: false });
-  for (let i = 0; i < 4; i++) emit("gauntlet:attempt-ended", gauntlet);
   emit("gauntlet:attempt-ended", { ...gauntlet, echo: true });
+  emit("gauntlet:attempt-ended", { ...gauntlet, mode: "normal" });
+  emit("gauntlet:attempt-ended", gauntlet);
   assert.deepEqual(Permanent.state(p).completed, []);
+  emit("gauntlet:attempt-ended", gauntlet);
   emit("gauntlet:attempt-ended", gauntlet);
 
   for (const [region, boss] of [[4, "thermonuclear-smoke-devil"], [11, "king-black-dragon"]]) {
     p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, region]);
     const clean = { boss, avoidableDamage: false };
-    for (let i = 0; i < 9; i++) emit("echo-boss:credited", clean);
+    for (let i = 0; i < 4; i++) emit("echo-boss:credited", clean);
     emit("echo-boss:credited", { boss, avoidableDamage: true });
-    for (let i = 0; i < 9; i++) emit("echo-boss:credited", clean);
     emit("echo-boss:abandoned", { boss });
-    for (let i = 0; i < 9; i++) emit("echo-boss:credited", clean);
+    emit("echo-boss:credited", { boss });
+    for (let i = 0; i < 5; i++) emit("echo-boss:credited", clean);
     assert.ok(!Permanent.state(p).completed.includes(region));
+    emit("echo-boss:credited", clean);
     emit("echo-boss:credited", clean);
   }
   assert.deepEqual(Permanent.state(p).completed, [7, 4, 11]);

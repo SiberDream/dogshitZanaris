@@ -24,14 +24,12 @@ function earn(player, id) {
   save(player);
 }
 
-function streak(player, id, clean) {
+function countClear(player, id) {
   if (!pending(player, id)) return;
-  const saved = player.getAttribute(Permanent.STREAKS_ATTRIBUTE) ?? {};
-  const previous = saved[id] ?? 0;
-  const next = clean ? previous + 1 : 0;
-  if (next === previous) return;
-  player.setAttribute(Permanent.STREAKS_ATTRIBUTE, { ...saved, [id]: next });
-  if (next >= Permanent.capstones[id].streak) earn(player, id);
+  const saved = player.getAttribute(Permanent.PROGRESS_ATTRIBUTE) ?? {};
+  const next = (saved[id] ?? 0) + 1;
+  player.setAttribute(Permanent.PROGRESS_ATTRIBUTE, { ...saved, [id]: next });
+  if (next >= Permanent.capstones[id].requiredClears) earn(player, id);
   else save(player);
 }
 
@@ -49,7 +47,7 @@ function tombs({ player, solo, deaths, raidLevel, assisted }) {
 }
 
 function gauntlet({ player, mode, echo, perfect }) {
-  if (mode === "corrupted" && !echo) streak(player, 7, perfect === true);
+  if (mode === "corrupted" && !echo && perfect === true) countClear(player, 7);
 }
 
 function chambers({ player, solo, challenge, deaths, inTime, assisted }) {
@@ -59,13 +57,8 @@ function chambers({ player, solo, challenge, deaths, inTime, assisted }) {
 function echoCredited({ player, boss, avoidableDamage }) {
   const capstone = echoCapstones.get(boss);
   if (!capstone) return;
-  if (capstone.streak) streak(player, capstone.id, avoidableDamage === false);
-  else earn(player, capstone.id);
-}
-
-function echoAbandoned({ player, boss }) {
-  const capstone = echoCapstones.get(boss);
-  if (capstone?.streak) streak(player, capstone.id, false);
+  if (!capstone.requiredClears) earn(player, capstone.id);
+  else if (avoidableDamage === false) countClear(player, capstone.id);
 }
 
 function save(player) {
@@ -131,12 +124,12 @@ function choose(player, npc, page = 0) {
 function showCapstones(player, npc, record) {
   const chain = new Common.core.DialogueChainBuilder();
   const accessible = Common.unlocked(player);
-  const streaks = player.getAttribute(Permanent.STREAKS_ATTRIBUTE) ?? {};
-  for (const { id, description, streak } of capstones) {
+  const progress = player.getAttribute(Permanent.PROGRESS_ATTRIBUTE) ?? {};
+  for (const { id, description, requiredClears } of capstones) {
     const status = record.completed.includes(id) ? "Complete" : accessible.includes(id) ? "Available" : "Area locked";
     chain.add(new Common.core.StatementDialogue(chain.getDialogues().size,
       `${Common.area(id).name} (${status})<br>${description}` +
-      (streak && status === "Available" ? `<br>Current streak: ${streaks[id] ?? 0} / ${streak}` : "")));
+      (requiredClears && status === "Available" ? `<br>Qualifying clears: ${progress[id] ?? 0} / ${requiredClears}` : "")));
   }
   menu(player, npc, "Area capstones", ["Back."], () => open({ player, npc }), chain);
 }
@@ -167,13 +160,12 @@ function open({ player, npc }) {
 
 module.exports = function attach(api) {
   api.persistAttribute(Permanent.ATTRIBUTE, null);
-  api.persistAttribute(Permanent.STREAKS_ATTRIBUTE, {});
+  api.persistAttribute(Permanent.PROGRESS_ATTRIBUTE, {});
   api.onCustomEvent("combat-achievements:complete", achievement);
   api.onCustomEvent("inferno:run-won", inferno);
   api.onCustomEvent("toa:completed", tombs);
   api.onCustomEvent("gauntlet:attempt-ended", gauntlet);
   api.onCustomEvent("cox:completed", chambers);
   api.onCustomEvent("echo-boss:credited", echoCredited);
-  api.onCustomEvent("echo-boss:abandoned", echoAbandoned);
   api.onCustomEvent("league-x:permanent-areas-open", open);
 };

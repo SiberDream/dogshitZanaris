@@ -197,9 +197,9 @@ effective rates after the world rate and other XP multipliers.
 Talk to the Sage in the Lumbridge Castle courtyard and choose **Permanent areas**
 to check capstones, see permanent areas, or spend a choice. Misthalin is a starter
 area and has no capstone. Each other region awards one choice per character.
-Completed capstones and unspent choices survive prestige. Active streaks persist
-through relog and start fresh on prestige. A failed or abandoned attempt resets
-its streak.
+Completed capstones and unspent choices survive prestige. Qualifying clears for
+Kandarin, Tirannwn and Wilderness accumulate during the current prestige run,
+including across relogs and failed or abandoned attempts.
 
 A choice permanently opens any selectable area. You can open a locked area right
 away or make an area you picked this run permanent. Your current run keeps its
@@ -211,12 +211,12 @@ for areas still locked.
 | --- | --- | --- |
 | Karamja | Complete the Inferno | Earn a Fire cape in the Fight Caves and sacrifice it to enter the Inferno. |
 | Asgarnia | Defeat Awakened Whisperer | Enter via Lassar and bring an Awakener's orb. |
-| Kandarin | Defeat Echo Thermy 10 times in a row without avoidable damage | Get 93 Slayer and earn the Echo orb from ordinary Thermy. Pool and prayer mistakes and damage above the special attack's unavoidable minimum break the streak. |
+| Kandarin | Defeat Echo Thermy 10 times without taking avoidable damage | Get 93 Slayer and earn the Echo orb from ordinary Thermy. Pool and prayer mistakes and damage above the special attack's unavoidable minimum disqualify that clear. |
 | Morytania | Earn Perfect Phosani's Nightmare | Use the Pool of Nightmares in the Sisterhood Sanctuary after Sister Senga's introduction. |
 | Kharidian Desert | Complete a deathless solo Tombs of Amascut at raid level 500 or higher | Enter at Necropolis. The final raid level after any time penalty must still be at least 500. |
-| Tirannwn | Complete five consecutive Corrupted Gauntlets with Perfect Corrupted Hunllef | Tirannwn grants Song of the Elves. Complete a regular Gauntlet to open Corrupted. |
+| Tirannwn | Complete five Corrupted Gauntlets with Perfect Corrupted Hunllef on each run | Tirannwn grants Song of the Elves. Complete a regular Gauntlet to open Corrupted. |
 | Fremennik Province | Defeat Awakened Duke Sucellus | Enter via the postquest door in Ghorrock Prison and bring an Awakener's orb. |
-| Wilderness | Defeat Echo KBD 10 times in a row without avoidable damage | Earn the orb from ordinary KBD. Damage from blasts, shocks and toxic pools breaks the streak. |
+| Wilderness | Defeat Echo KBD 10 times without taking avoidable damage | Earn the orb from ordinary KBD. Damage from blasts, shocks and toxic pools disqualifies that clear. |
 | Kourend & Kebos | Complete a deathless solo Chambers of Xeric Challenge Mode within 70 minutes | Enter from Mount Quidamortem. The time is the raid's solo target. |
 | Varlamore | Defeat Echo Sol Heredit | Earn the orb by completing the regular Fortis Colosseum. |
 

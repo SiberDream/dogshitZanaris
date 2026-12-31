@@ -1,12 +1,12 @@
 {
   "2": { "description": "Complete the Inferno." },
   "3": { "description": "Defeat Awakened Whisperer.", "achievement": "Whispered" },
-  "4": { "description": "Defeat Echo Thermy 10 times in a row without avoidable damage.", "echo": "thermonuclear-smoke-devil", "streak": 10 },
+  "4": { "description": "Defeat Echo Thermy 10 times without taking avoidable damage.", "echo": "thermonuclear-smoke-devil", "requiredClears": 10 },
   "5": { "description": "Earn Perfect Phosani's Nightmare.", "achievement": "Perfect Phosani's Nightmare" },
   "6": { "description": "Complete a deathless solo Tombs of Amascut at raid level 500 or higher." },
-  "7": { "description": "Complete 5 consecutive Corrupted Gauntlets with Perfect Corrupted Hunllef.", "streak": 5 },
+  "7": { "description": "Complete five Corrupted Gauntlets with Perfect Corrupted Hunllef on each run.", "requiredClears": 5 },
   "8": { "description": "Defeat Awakened Duke Sucellus.", "achievement": "Duke Sucellus Sleeper" },
-  "11": { "description": "Defeat Echo KBD 10 times in a row without avoidable damage.", "echo": "king-black-dragon", "streak": 10 },
+  "11": { "description": "Defeat Echo KBD 10 times without taking avoidable damage.", "echo": "king-black-dragon", "requiredClears": 10 },
   "20": { "description": "Complete a deathless solo Chambers of Xeric Challenge Mode within 70 minutes." },
   "21": { "description": "Defeat Echo Sol Heredit.", "echo": "sol-heredit" }
 }

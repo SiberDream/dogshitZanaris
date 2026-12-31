@@ -5,7 +5,8 @@ const { TYPE } = require("../league/PrestigeState.LeagueMode");
 const capstones = require("../data/league-x-area-capstones.json");
 
 const ATTRIBUTE = "league-x:permanent-areas";
-const STREAKS_ATTRIBUTE = "league-x:area-capstone-streaks";
+// Keep the saved key so existing streak counts become qualifying clear counts.
+const PROGRESS_ATTRIBUTE = "league-x:area-capstone-streaks";
 // An early worktree build awarded Misthalin credit. Preserve choices already earned.
 const LEGACY_MISTHALIN = 1;
 const EMPTY = Object.freeze({ completed: Object.freeze([]), unlocked: Object.freeze([]) });
@@ -28,4 +29,4 @@ function choices(record) {
   return record.completed.length - record.unlocked.length;
 }
 
-module.exports = { ATTRIBUTE, STREAKS_ATTRIBUTE, capstones, state, choices };
+module.exports = { ATTRIBUTE, PROGRESS_ATTRIBUTE, capstones, state, choices };
