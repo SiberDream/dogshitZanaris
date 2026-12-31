@@ -31,6 +31,7 @@ import {
   type ChatStyle,
   encodeCollectionLogSnapshot,
   encodeContentData,
+  encodeContentDataPackets,
   encodeDestination,
   encodeHintArrow,
   encodeGroundItems,
@@ -1903,8 +1904,14 @@ export class PacketSender {
     return this.closeSubInterface(WORLD_MAP_TARGET_UID);
   }
 
-  sendContentData(source: string, datasets: Array<{ key: string; rows: unknown[] }>): this {
-    this.player.getSession().sendClientPacket(encodeContentData(source, datasets));
+  sendContentData(source: string, datasets: Array<{ key: string; rows: unknown[] }>, { splitDatasets = false } = {}): this {
+    const packets = splitDatasets
+      ? encodeContentDataPackets(source, datasets, MAX_GAME_MESSAGE_BYTES)
+      : [encodeContentData(source, datasets)];
+    const session = this.player.getSession();
+    for (const packet of packets) {
+      if (!session.sendClientPacket(packet)) break;
+    }
     return this;
   }
 

@@ -6,6 +6,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before } = require("node:test");
+const { inflateSync } = require("node:zlib");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -16,6 +17,8 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { MAX_GAME_MESSAGE_BYTES } = require("../dist/net/BinaryChannel");
+const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { Direction } = require("../dist/game/model/Direction");
 const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
@@ -86,12 +89,15 @@ before(async () => {
 });
 
 /** A real player whose packets are recorded; logged in as a new character of `profile`. */
-function character(name, profile = "league", { login = true, restore = null, session = null } = {}) {
+function character(name, profile = "league", { login = true, restore = null, session = null, contentPackets = null } = {}) {
   const player = new Player(session);
   player.setUsername(name);
   player.setProfile(profile);
   if (restore) restore.applyToPlayer(player);
   const sent = { messages: [], varbits: new Map(), scripts: [], subs: [], flags: [], sounds: [], content: [], destinations: [], removals: 0, mapOpen: false, mapToggles: 0 };
+  const wire = contentPackets && new PacketSender({
+    getSession: () => ({ sendClientPacket: packet => { contentPackets.push(packet); return true; } }),
+  });
   const sender = new Proxy({}, {
     get: (target, key) => {
       switch (key) {
@@ -102,7 +108,11 @@ function character(name, profile = "league", { login = true, restore = null, ses
         case "sendInterface": return (group) => (sent.subs.push(["main", group]), sender);
         case "sendInterfaceFlagsRange": return (...args) => (sent.flags.push(args), sender);
         case "sendSound": return (...args) => (sent.sounds.push(args), sender);
-        case "sendContentData": return (source, datasets) => (sent.content.push(datasets), sender);
+        case "sendContentData": return (source, datasets, options) => {
+          wire?.sendContentData(source, datasets, options);
+          sent.content.push(datasets);
+          return sender;
+        };
         case "isWorldMapOpen": return () => sent.mapOpen;
         case "toggleWorldMap": return () => ((sent.mapOpen = !sent.mapOpen), sent.mapToggles++, sender);
         case "sendInterfaceRemoval": return () => (sent.removals++, sender);
@@ -479,6 +489,35 @@ test("League X adds Varlamore as a regular pick and keeps Reloaded's thresholds 
   } finally {
     worldLeague = previousLeague;
   }
+});
+
+test("a full League X login sends every content dataset within the game message limit", t => {
+  const previousLeague = worldLeague;
+  const previousRows = custom["league:content-rows"];
+  t.after(() => {
+    worldLeague = previousLeague;
+    custom["league:content-rows"] = previousRows;
+  });
+  worldLeague = 9;
+  require("../plugins/modes/leaguetasks/Common.LeagueTasks").init({ core });
+  require("../plugins/modes/leaguetasks/Catalog.LeagueTasks")({
+    onCustomEvent: (name, handler) => { custom[name] = [...(custom[name] ?? []), handler]; },
+  });
+
+  const packets = [];
+  const player = character("league-x-content", "league-x", { contentPackets: packets });
+  assert.ok(packets.length > player.sent.content.length, "at least one snapshot spans multiple packets");
+  const received = packets.flatMap(packet => {
+    assert.ok(packet.length <= MAX_GAME_MESSAGE_BYTES);
+    assert.equal(packet.readUInt16BE(1), packet.length - 3);
+    const payload = JSON.parse(inflateSync(packet.subarray(8)));
+    assert.equal(payload.gamemodeId, "server");
+    return payload.datasets;
+  });
+  assert.deepEqual(received, player.sent.content.flat());
+  const last = new Map(player.sent.content.at(-1).map(({ key, rows }) => [key, rows]));
+  assert.ok(last.get("dbRowOverrides").length > 2000);
+  assert.ok(last.get("leagueLockedAreas").length > 0);
 });
 
 test("a league character born in Varlamore starts with varlamore_visited; other leagues and main characters do not", () => {

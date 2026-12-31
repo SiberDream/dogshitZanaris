@@ -306,8 +306,7 @@ export function loadFromPayload(payload: {
                     masteryChallengesByStructId.set(row.structId | 0, row);
                 }
                 break;
-            // The override datasets are replaced whole when sent: the server sends one complete payload
-            // (a league's relics, ranks and tasks together), so a payload without the dataset keeps
+            // Each override dataset replaces its whole set. A payload without the dataset keeps
             // the last set and an empty one clears it. Enum overrides are kept per sender (gamemodeId),
             // so another plugin's (Grouping's enum 850) doesn't clear a league's.
             case "structOverrides":

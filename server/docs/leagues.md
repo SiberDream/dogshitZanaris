@@ -278,10 +278,11 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `ironman:set-mode` | `{ player, mode } -> { handled }` (the Ironman plugin's) | LeagueMode emits at a league login |
 | `ironman:change-mode` | `{ player, from, to, allowed, reason }` (the Ironman plugin asks before a setup choice) | LeagueMode refuses for a league character |
 
-The client keeps one `structOverrides` and one `enumOverrides` set and replaces each whole on
-every dataset (`GamemodeContentStore`), so no plugin sends them itself: LeagueMode sends the lot
-at login and whenever a plugin emits `league:send-content` (before its interface opens), after
-collecting every plugin's rows with `league:content-rows`.
+LeagueMode collects all rows with `league:content-rows` and sends them at login and when a plugin
+emits `league:send-content` before opening an interface. The client replaces each override dataset
+as a whole (`GamemodeContentStore`). When a snapshot exceeds the game message size limit, LeagueMode
+sends its datasets in separate packets. The RuneLite gateway receives the full snapshot through
+`/api/league-content`.
 
 The tier passives answer other plugins' questions rather than events of their own (below):
 `npc-drops:chance` and `drops:chance`, `minigame:points`, `slayer:task-reward`,

@@ -1,8 +1,8 @@
 /**
  * The structs, enums and DB rows a league's screens need that the cache does not carry (another
- * league's relic catalog and task list, Leagues I-III's rank thresholds), sent to the client as one
- * structOverrides / enumOverrides / dbRowOverrides payload (GamemodeContentStore replaces the whole
- * set on every payload, so the units never send their own). Units answer
+ * league's relic catalog and task list, Leagues I-III's rank thresholds), sent to the client as
+ * complete datasets. GamemodeContentStore replaces each dataset when it receives it, so the units
+ * contribute rows here and the sender splits oversized snapshots only between datasets. Units answer
  *
  *   "league:content-rows" { player, league, base, structs: [{ structId, params }], enums: [{ enumId, valueType, defaultValue, entries }], dbRows: [{ rowId, tableId, columns: { "<column>": [values] } }] }
  *
@@ -63,7 +63,7 @@ function datasets(player, type) {
 
 /** Sent even when empty: the client keeps the last payload's overrides until the next replaces them. */
 function send(player, type) {
-  player.getPacketSender().sendContentData("server", datasets(player, type));
+  player.getPacketSender().sendContentData("server", datasets(player, type), { splitDatasets: true });
 }
 
 /** GET /api/league-content: the world's league and its payload, as a league login sends it. */

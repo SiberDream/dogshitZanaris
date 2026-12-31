@@ -1111,17 +1111,33 @@ export function encodeServerPacket(opcode: ServerPacketId, payload: Buffer): Buf
   return Buffer.concat([Buffer.from([opcode, payload.length >> 8, payload.length & 0xff]), payload]);
 }
 
-export function encodeContentData(
-  source: string,
-  datasets: Array<{ key: string; rows: unknown[] }>
-): Buffer {
+type ContentDataset = { key: string; rows: unknown[] };
+
+function contentPayload(source: string, datasets: ContentDataset[]): Buffer {
   const json = Buffer.from(JSON.stringify({ gamemodeId: source, datasets }));
   const compressed = deflateSync(json);
   const payload = Buffer.alloc(5 + compressed.length);
   payload[0] = 1;
   payload.writeUInt32BE(json.length, 1);
   compressed.copy(payload, 5);
-  return encodeServerPacket(ServerPacketId.GAMEMODE_DATA, payload);
+  return payload;
+}
+
+export function encodeContentData(source: string, datasets: ContentDataset[]): Buffer {
+  return encodeServerPacket(ServerPacketId.GAMEMODE_DATA, contentPayload(source, datasets));
+}
+
+/** For snapshots whose datasets the client can apply independently. Keep each dataset whole. */
+export function encodeContentDataPackets(source: string, datasets: ContentDataset[], maxFrameBytes: number): Buffer[] {
+  const maxPayloadBytes = Math.min(0xffff, maxFrameBytes - 3); // Opcode and short length.
+  const payload = contentPayload(source, datasets);
+  if (payload.length <= maxPayloadBytes) return [encodeServerPacket(ServerPacketId.GAMEMODE_DATA, payload)];
+
+  return datasets.map(dataset => {
+    const part = contentPayload(source, [dataset]);
+    if (part.length > maxPayloadBytes) throw new Error(`Content dataset ${dataset.key} exceeds the packet size limit`);
+    return encodeServerPacket(ServerPacketId.GAMEMODE_DATA, part);
+  });
 }
 
 function packet(opcode: ServerPacket, payload: Buffer, lengthBytes: 0 | 1 | 2 = 1): Buffer {
