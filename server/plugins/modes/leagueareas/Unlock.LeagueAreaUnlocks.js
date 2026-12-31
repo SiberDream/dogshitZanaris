@@ -9,6 +9,7 @@
 const Common = require("./Common.LeagueAreaUnlocks");
 const Regions = require("./Regions.LeagueAreaUnlocks");
 const { rulesType } = require("../league/Common.LeagueMode");
+const Prestige = require("../league/PrestigeState.LeagueMode");
 
 /** The varbits the client's scripts read: each slot's area, the last viewed, whether a pick is affordable. */
 function sendState(player, type) {
@@ -40,7 +41,7 @@ function login(event) {
   // Every unlocked area's content once: the defaults' on a new character, and any a character made
   // before it existed (or saved before an unlock's fourteen ticks ran) has not had yet.
   for (const area of Common.unlocked(player)) {
-    completeAreaContent(player, league, area);
+    completeAreaContent(player, league, area, { bankRewards: league === Prestige.TYPE });
     completeAreaTasks(player, league, area);
   }
   if (!Regions.isOpenAt(league, player, player.getLocation())) {
@@ -72,7 +73,7 @@ function completeAreaTasks(player, type, areaId) {
  * What a league completes with an area (Demonic Pacts): its diary tasks (`diary:task`), its Combat
  * Achievements (`combat-achievements:complete`) and its quests (LeagueMode's `league:complete-quests`).
  */
-function completeAreaContent(player, type, areaId) {
+function completeAreaContent(player, type, areaId, { bankRewards = false } = {}) {
   const rules = Common.league(type);
   if (!rules?.quests && !rules?.diaryTasks && !rules?.combatAchievements) return;
   // `questRewards: false` (Raging Echoes): the quests complete quietly, with no item rewards and no per-quest lines, and so do
@@ -100,7 +101,7 @@ function completeAreaContent(player, type, areaId) {
     Common.api.emitCustomEvent("quest:is-complete", request);
     return request.complete === false;
   }) : configuredQuests;
-  if (quests.length) Common.api.emitCustomEvent("league:complete-quests", quiet ? { player, quests, items: false, announce: false } : { player, quests });
+  if (quests.length) Common.api.emitCustomEvent("league:complete-quests", quiet ? { player, quests, items: false, announce: false } : { player, quests, bankRewards });
 }
 
 /** An unlock changes what the world map shades: the league's content is sent again. */

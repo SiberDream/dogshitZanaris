@@ -441,6 +441,10 @@ test("League X adds Varlamore as a regular pick and keeps Reloaded's thresholds 
   worldLeague = 9;
   try {
     const player = character("league-x", "league-x");
+    const loginRewards = emitted.filter(([name, event]) => name === "league:complete-quests" && event.player === player &&
+      event.quests.includes("The Dig Site"));
+    assert.equal(loginRewards.length, 1);
+    assert.equal(loginRewards[0][1].bankRewards, true, "League X login area rewards go to the bank, including after a prestige reset");
     const profile = query("league:profile", { player });
     assert.equal(profile.leagueType, 9);
     assert.equal(profile.league, 4);

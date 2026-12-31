@@ -28,6 +28,7 @@ before(async () => {
   core.TaskManager.submit = (task) => tasks.push(task);
   const api = new Proxy({
     core,
+    getItemOnGroundManager: () => core.ItemOnGroundManager,
     persistAttribute: (key, value) => PlayerSave.persistAttribute(key, value),
     getPluginConfig: (key, fallback) => fallback,
     sendMultiChatboxPrompt: (player, title) => prompts.push(title),
@@ -337,6 +338,33 @@ test("a pack's Fremennik Trials pays none of its own quest XP", () => {
   Unlocks._test.completeNamedQuests({ player, quests: ["The Fremennik Trials"] });
   assert.equal(QuestRuntime.questNamed("The Fremennik Trials").isComplete(player), true);
   assert.deepEqual(skills.map((name) => player.getSkillManager().getExperience(Skill[name])), before);
+});
+
+test("banked auto-completion rewards preserve carried items, pay once and fall back when the bank is full", () => {
+  const { Item, ItemIdentifiers: I, Bank } = core;
+  const quests = ["The Dig Site", "Priest in Peril"];
+  const player = fresh("bank-login-rewards");
+  player.getInventory().adds(I.LOGS, 1);
+  Unlocks._test.completeNamedQuests({ player, quests, bankRewards: true });
+  const banked = (id) => player.getBanks().reduce((sum, bank) => sum + (bank?.getAmount(id) ?? 0), 0);
+  assert.equal(banked(I.WOLFBANE), 1);
+  assert.equal(banked(I.GOLD_BAR), 2);
+  assert.equal(player.getInventory().getAmount(I.WOLFBANE), 0);
+  assert.equal(player.getInventory().getAmount(I.GOLD_BAR), 0);
+  assert.equal(player.getInventory().getAmount(I.LOGS), 1);
+  Unlocks._test.completeNamedQuests({ player, quests, bankRewards: true });
+  assert.equal(banked(I.WOLFBANE), 1);
+  assert.equal(banked(I.GOLD_BAR), 2);
+
+  const full = fresh("bank-login-full");
+  for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+    if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
+    const bank = full.getBank(tab);
+    bank.setItems(Array.from({ length: bank.capacity() }, (_, slot) => new Item(4000 + tab * 400 + slot, 1)));
+  }
+  Unlocks._test.completeNamedQuests({ player: full, quests, bankRewards: true });
+  assert.equal(full.getInventory().getAmount(I.WOLFBANE), 1);
+  assert.equal(full.getInventory().getAmount(I.GOLD_BAR), 2);
 });
 
 test("league:complete-quests with items: false: Demonic Pacts' start quests hand no item (live's new character holds only the starter kit, 237/01098)", () => {

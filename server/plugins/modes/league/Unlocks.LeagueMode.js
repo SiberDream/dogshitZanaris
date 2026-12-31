@@ -143,13 +143,14 @@ function bankedExperienceItems(player) {
 /**
  * As much as the inventory takes, the rest into the bank tab the item belongs in, counting what the
  * bank really took (a full bank or a capped stack takes less), and anything left on the floor, as
- * a quest reward past a full inventory goes (`forceAdd`).
+ * a quest reward past a full inventory goes (`forceAdd`). Login rewards can prefer the bank;
+ * anything it cannot take falls back to the inventory, then the floor.
  */
-function give(player, item) {
+function give(player, item, bankRewards = false) {
   const { Bank } = Common.core;
   const inventory = player.getInventory();
   let rest = item.getAmount();
-  const carried = Math.min(rest, inventory.getAddableAmount(item));
+  const carried = bankRewards ? 0 : Math.min(rest, inventory.getAddableAmount(item));
   if (carried > 0) {
     inventory.add(item.clone().setAmount(carried), false);
     rest -= carried;
@@ -168,8 +169,9 @@ function give(player, item) {
  * later, or an item that gives it (a lamp, a tome; Wiki /Unlocks), and without a scroll. It runs
  * against an empty inventory, so many rewards in a row are never lost to a full one; then the
  * inventory comes back and the rewards go into it, or the bank where they don't fit.
+ * `bankRewards` reverses that preference for League X's login grants.
  */
-function completeQuest(player, quest, { items = true, announce = true } = {}) {
+function completeQuest(player, quest, { items = true, announce = true, bankRewards = false } = {}) {
   const inventory = player.getInventory();
   const carried = inventory.getCopiedItems();
   const banked = bankedExperienceItems(player);
@@ -195,7 +197,7 @@ function completeQuest(player, quest, { items = true, announce = true } = {}) {
     }
     // Without `items`, the rewards are dropped: a league's start quests hand none (237/01098).
     for (const item of items ? rewards : []) {
-      if (!isExperienceItem(item.getId())) give(player, item);
+      if (!isExperienceItem(item.getId())) give(player, item, bankRewards);
     }
     inventory.refreshItems();
   }
@@ -214,10 +216,11 @@ function completeQuests(player, name) {
 }
 
 /**
- * `league:complete-quests` { player, quests: [names], items? }: completes the named quests the way a
+ * `league:complete-quests` { player, quests: [names], items?, bankRewards? }: completes the named quests the way a
  * pack does (no experience, the final rewards kept; with `items: false` no item rewards either), in
- * reverse list order, so a list written as the
- * Wiki nests a quest's requirements under it completes the requirements first (Demonic Pacts'
+ * reverse list order. `bankRewards: true` sends retained items to the bank first, with the normal
+ * inventory/floor fallback if it cannot hold them. A list that nests a quest's requirements
+ * under it, as the Wiki does, completes the requirements first (Demonic Pacts'
  * areas). `announce: false` completes them without the quests' chat and music lines, as a login's
  * auto-completed quests come (rsprox 3275); the music varps are then sent whole once.
  * Recipe for Disaster's rescues complete too (completeName); other names this server
@@ -229,7 +232,9 @@ function completeNamedQuests(request) {
   completing.add(player);
   try {
     const announce = request.announce !== false;
-    for (const name of [...new Set(request.quests)].reverse()) completeName(player, name, { items: request.items !== false, announce });
+    for (const name of [...new Set(request.quests)].reverse()) completeName(player, name, {
+      items: request.items !== false, announce, bankRewards: request.bankRewards === true,
+    });
     if (!announce) Common.api.emitCustomEvent("music:sync", { player });
   } finally {
     completing.delete(player);

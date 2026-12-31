@@ -1,0 +1,11 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-31, branch fix/league-x-login-rewards-bank: League X automatic area quest rewards granted at login now prefer the bank, including Priest in Peril's Wolfbane and The Dig Site's two gold bars on first login and after prestige. Bank overflow falls back to the inventory and floor; manual quest rewards and area unlocks during play retain their existing delivery. This is a requested custom League X behavior, not an OSRS parity claim. All four recorded foundation task statuses remain done; no additional historical-league scope is claimed. Verified with 87 passing tests in server/tests/league-shattered-quests.test.cjs and server/tests/league-areas.test.cjs, covering bank delivery, carried items, duplicate completion, full-bank fallback and login routing. In-game verification remains pending because the local agent MCP on port 49700 is unavailable.",
+  "implementedIn": [
+    "server/plugins/modes/league/Unlocks.LeagueMode.js",
+    "server/plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks.js",
+    "server/tests/league-shattered-quests.test.cjs",
+    "server/tests/league-areas.test.cjs",
+    "server/docs/leagues.md"
+  ]
+}
