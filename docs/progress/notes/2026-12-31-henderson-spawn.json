@@ -1,0 +1,5 @@
+{
+  "item": "World, NPCs & transport/NPC spawns",
+  "note": "2026-12-31, branch fix/henderson-spawn: Henderson now has a world spawn at the Pandemonium's Fishing shop (3046, 2983, plane 0), using NpcIdentifiers.HENDERSON (14866). Location source: https://oldschool.runescape.wiki/w/Henderson (infobox map). His existing Henderson's Catch of the Day shop and Trade binding are unchanged. The standard loader supplies default movement/facing; no live recording establishes those for Henderson. Verified the spawn's unique identity, coordinates and existing shop binding, and ran the existing NPC spawn sync checks. In-game verification is unavailable because this checkout's running server has no agent MCP on port 49700. Task statuses unchanged; this adds one missing shopkeeper and does not audit other world spawns.",
+  "implementedIn": ["server/data/definitions/npc-spawns.json"]
+}
