@@ -36,8 +36,11 @@ api.onCustomEvent("league:areas", query => {
   query.unlockedKeys = query.unlocked.map(id => Common.area(id).key);
 });
 api.onCustomEvent("league:area-at", query => {
-  query.area = state.league == null && !query.base ? null : Regions.areaAt(query.base ? null : state.league, query.x, query.y);
+  query.area = state.allLocked ? ASGARNIA : state.league == null && !query.base ? null : Regions.areaAt(query.base ? null : state.league, query.x, query.y);
   query.key = query.area == null ? null : Common.area(query.area).key;
+});
+api.onCustomEvent("treasure-trails:requirement-waived", request => {
+  if (state.waive && request.kind === "emote") request.waived = true;
 });
 const player = {};
 const step = (tier, key) => Runtime.data(byName.get(tier)).steps.find(entry => entry.key === key);
@@ -125,4 +128,76 @@ test("Trailblazer Reloaded drops the Sir Vyvin cryptic and gates the Grand Excha
   as(4, [KANDARIN], () => assert.equal(League.stepRuleMet(player, step("master", "cluehelper_cryptic_master_sir_vyvin")), false));
   as(4, [], () => assert.equal(League.stepRuleMet(player, step("easy", "cluehelper_emote_easy_12")), false));
   as(4, [KANDARIN], () => assert.equal(League.stepRuleMet(player, step("easy", "cluehelper_emote_easy_12")), true));
+});
+
+test("Aubury's Easy clue requires an Air Altar route unless its outfit is waived", () => {
+  const aubury = step("easy", "cluehelper_emote_easy_15");
+  const regions = [1, KARAMJA, VARLAMORE, KANDARIN];
+  as(5, regions, () => {
+    assert.equal(League.stepOpen(player, aubury), false);
+    assert.equal(League.openSteps(player, [aubury]).length, 0);
+    state.waive = true;
+    try { assert.equal(League.stepOpen(player, aubury), true); }
+    finally { state.waive = false; }
+  });
+  for (const extra of [ASGARNIA, WILDERNESS, DESERT]) {
+    as(5, [...regions, extra], () => assert.equal(League.stepOpen(player, aubury), true));
+  }
+  as(null, [], () => assert.equal(League.stepOpen(player, aubury), true));
+  assert.equal(Regions.areaAt(5, 3106, 3558), WILDERNESS, "the Mage of Zamorak is outside the reported zones");
+  assert.equal(Regions.areaAt(5, 2841, 4829), null, "the Air Altar interior is open, including GOTR trips");
+});
+
+test("held blocked clues keep their step count, length and trail identity on replacement or while waiting", () => {
+  const tier = byName.get("easy");
+  const aubury = step("easy", "cluehelper_emote_easy_15");
+  const key = Runtime.metaKey(tier);
+  const saved = { version: 1, token: "saved-easy", row: aubury.row, completed: 1, length: 3, revision: 1 };
+  const held = new core.Item(aubury.itemId, 1).setMetaValue(key, saved);
+  const items = [held];
+  const inventory = { getItems: () => items, setItem: (slot, item) => { items[slot] = item; }, refreshItems() {} };
+  const owner = { getInventory: () => inventory };
+  // Force all destinations into a region this account has yet to unlock.
+  state.allLocked = true;
+  try {
+    as(5, [], () => {
+      assert.equal(Runtime.stateOf(owner, 0, () => 0), null);
+      assert.equal(items[0], held);
+      assert.deepEqual(held.getMetaValue(key), saved);
+    });
+  } finally {
+    state.allLocked = false;
+  }
+  as(5, [1, KARAMJA, VARLAMORE, KANDARIN], () => {
+    const replacement = Runtime.stateOf(owner, 0, () => 0);
+    assert.notEqual(replacement.step.key, aubury.key);
+    assert.deepEqual([replacement.state.completed, replacement.state.length, replacement.state.token], [1, 3, "saved-easy"]);
+    assert.equal(replacement.state.revision, 2);
+  });
+});
+
+test("a saved Master clue keeps a collected torn part while replacing a blocked one", () => {
+  const tier = byName.get("master");
+  const catalogue = Runtime.data(tier);
+  const parent = catalogue.rollable.find(entry => entry.target === "none" && entry.family === "skillchallenge");
+  as(5, [1, KARAMJA, KANDARIN, VARLAMORE], () => {
+    const open = catalogue.parts.filter(entry => League.stepOpen(player, entry) && Runtime.partOffered(player, entry));
+    const locked = catalogue.parts.filter(entry => !League.stepOpen(player, entry));
+    assert.ok(open.length >= 3 && locked.length >= 2);
+    const key = Runtime.metaKey(tier);
+    const saved = { version: 1, token: "parts", revision: 2, completed: 2, length: 6, row: parent.row,
+      parts: [locked[0].row, locked[1].row, open[0].row], found: [true, false, false] };
+    const clue = new core.Item(parent.itemId, 1).setMetaValue(key, saved);
+    const torn = new core.Item(core.CacheDefinitions.getObjId(Runtime.TORN_PARTS[0]), 1)
+      .setMetaValue(key, { token: saved.token, revision: saved.revision });
+    const owner = { getInventory: () => ({ getItems: () => [clue] }), getBanks: () => [{ getItems: () => [torn] }] };
+    const recovered = Runtime.stateOf(owner, 0, () => 0);
+    assert.equal(recovered.state.parts[0], saved.parts[0]);
+    assert.notEqual(recovered.state.parts[1], saved.parts[1]);
+    assert.equal(recovered.state.parts[2], saved.parts[2]);
+    assert.equal(recovered.state.revision, saved.revision);
+    assert.equal(recovered.state.completed, saved.completed);
+    assert.deepEqual(recovered.state.found, saved.found);
+    assert.equal(Runtime.hasTornPart(owner, recovered, 0), true);
+  });
 });

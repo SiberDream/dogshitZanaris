@@ -1,5 +1,7 @@
 "use strict";
 
+const Catalogue = require("./Catalogue.TreasureTrails");
+const REQUIREMENTS = require("./data/league-clue-requirements.json");
 const Withheld = require("./Withheld.TreasureTrails");
 
 /**
@@ -10,6 +12,8 @@ const Withheld = require("./Withheld.TreasureTrails");
  */
 
 let api = null;
+let itemNames;
+const NO_OPEN_STEPS = "You need to unlock more regions to do any clue steps of this tier.";
 
 /**
  * Leagues whose clue steps are limited to some areas whatever the player has unlocked (Wiki: Twisted League,
@@ -26,6 +30,7 @@ const STEP_RULES = CLUE_AREAS.steps;
 
 function init(pluginApi) {
   api = pluginApi;
+  itemNames = null;
 }
 
 /** The player's league type (league:profile), or null on a main world or for a player on no league. */
@@ -61,15 +66,68 @@ function open(player, location, unlocked) {
   return at.area == null || (unlocked ?? []).includes(at.area);
 }
 
-/**
- * Whether `player` may be given `step`. A kill step (an elite cryptic: "kill a ...") has no tile of its own:
- * it is open when one of its NPCs' world spawns (`sites`, set by the runtime) is, and open everywhere when the
- * NPCs are spawned only by their content.
- */
+/** The unlocked area keys used by requirements that have no single map tile. */
+function regionKeys(player) {
+  const query = { player };
+  api.emitCustomEvent("league:areas", query);
+  return query.unlockedKeys ?? [];
+}
+
+function restricted(player) {
+  const league = leagueOf(player);
+  return league != null && league !== 3;
+}
+
+/** Each route is an alternative. Nested arrays describe a route that needs several regions. */
+function hasRoute(routes, keys) {
+  return routes == null || routes.some(route => [route].flat().every(key => keys.includes(key)));
+}
+
+function waiver(player, kind, itemId = null) {
+  const request = { player, kind, itemId, waived: false };
+  api.emitCustomEvent("treasure-trails:requirement-waived", request);
+  return request.waived;
+}
+
+function itemOpen(requirement, keys) {
+  if (!requirement?.anyOf) return true;
+  itemNames ??= api?.core?.CacheDefinitions?.getObjNames?.();
+  return requirement.anyOf.some(id => hasRoute(REQUIREMENTS.items[itemNames?.get(id)], keys));
+}
+
+function outfitOpen(player, step, keys) {
+  if (!step.equipment?.length) return true;
+  if ((step.family === "emote" || step.kind === "emote") && waiver(player, "emote")) return true;
+  const outfits = Number.isInteger(step.equipment[0])
+    ? [step.equipment.map(id => ({ anyOf: [id] }))]
+    : Catalogue.outfitsOf(step);
+  return outfits.some(outfit => outfit.every(item => itemOpen(item, keys)));
+}
+
+function assignmentOpen(player, family, assignment) {
+  if (!assignment) return false;
+  if (!restricted(player)) return true;
+  const keys = regionKeys(player);
+  if (family === "falo" && REQUIREMENTS.falo[assignment.key]?.length === 0) return false;
+  if (family === "falo" && waiver(player, "falo", api?.core?.ItemIdentifiers?.CLUE_COMPASS)) return true;
+  if (family === "charlie" && waiver(player, "charlie")) return true;
+  if (!hasRoute(REQUIREMENTS[family]?.[assignment.key], keys)) return false;
+  if (family === "falo") return itemOpen(assignment.answer, keys);
+  if (family === "charlie") return itemOpen({ anyOf: [assignment.itemId] }, keys);
+  return true;
+}
+
+/** A step's actual target, acquisition routes and independent prerequisites are all reachable. */
 function stepOpen(player, step, unlocked = unlockedAreas(player)) {
-  if (!stepRuleMet(player, step)) return false;
-  if (step?.sites?.length) return step.sites.some(site => open(player, site, unlocked));
-  return open(player, step?.location, unlocked);
+  if (!step || !stepRuleMet(player, step)) return false;
+  const at = site => open(player, site, unlocked);
+  if (step.sites?.length ? !step.sites.some(at) : !at(step.location)) return false;
+  if (!restricted(player)) return true;
+  const keys = regionKeys(player);
+  return hasRoute(REQUIREMENTS.steps[step.key], keys)
+    && hasRoute(REQUIREMENTS.music[step.key], keys)
+    && hasRoute(REQUIREMENTS.sherlock[step.key], keys)
+    && outfitOpen(player, step, keys);
 }
 
 /** Whether the player's league never gives this kind of step (league-clue-areas.json `excludedKinds`). */
@@ -101,22 +159,10 @@ function stepRuleMet(player, step) {
   return (rule.all ?? []).every(key => keys.includes(key)) && (!rule.any || rule.any.some(key => keys.includes(key)));
 }
 
-/**
- * The steps the player may be given: those live doesn't keep from them (Withheld.TreasureTrails.js), in the
- * areas they have unlocked. A step with no location (a skill challenge, master's three-part step) is open in
- * every area. When no step is open, the areas are ignored so a tier never rolls nothing.
- */
+/** The steps the player may be given, including when their eligible pool is empty. */
 function openSteps(player, steps) {
-  const unlocked = unlockedAreas(player) ?? [];
-  const given = steps.filter(step => !Withheld.withheld(api, player, step));
-  const allowed = given.filter(step => stepOpen(player, step, unlocked));
-  return allowed.length ? allowed : given;
+  const unlocked = unlockedAreas(player);
+  return steps.filter(step => stepOpen(player, step, unlocked) && !Withheld.withheld(api, player, step));
 }
 
-/** Whether any of the steps is open to the player: when none is, a league player is refused a new trail. */
-function anyOpen(player, steps) {
-  const unlocked = unlockedAreas(player) ?? [];
-  return steps.some(step => stepOpen(player, step, unlocked));
-}
-
-module.exports = { init, unlockedAreas, open, stepOpen, stepRuleMet, openSteps, anyOpen };
+module.exports = { init, unlockedAreas, open, stepOpen, stepRuleMet, openSteps, assignmentOpen, restricted, NO_OPEN_STEPS };

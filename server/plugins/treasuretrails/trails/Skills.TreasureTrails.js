@@ -7,6 +7,7 @@
 // is one of the tier's skill-challenge rows and reads "Show this to Sherlock." until he sets that task,
 // which is then done with the clue itself held (rsprox 1034, 1035). data/skill-challenges.json says which event a task is: a task without an entry is
 // content this server lacks, and Sherlock never sets it.
+const League = require("./LeagueAreas.TreasureTrails");
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const CHALLENGES = require("./data/skill-challenges.json");
@@ -53,7 +54,7 @@ function meets(player, task) {
 }
 
 function chooseTask(player, tier, random = Math.random) {
-  const supported = Runtime.data(tier).supportedTasks;
+  const supported = Runtime.data(tier).supportedTasks.filter(task => League.assignmentOpen(player, "sherlock", task));
   const able = supported.filter(task => meets(player, task));
   return pick(able.length ? able : supported, random);
 }
@@ -87,7 +88,17 @@ function talk(event) {
     Dialogue.play(player, npcId, [said[0] ?? { npc: HAND_OVER }], () => handOut(player, npcId, trail));
     return;
   }
-  if (scroll.getMetaValue(Runtime.metaKey(trail.tier))?.taskDone !== true) {
+  const key = Runtime.metaKey(trail.tier);
+  const meta = scroll.getMetaValue(key);
+  if (meta?.taskDone !== true && !League.assignmentOpen(player, "sherlock", taskOf(trail, meta))) {
+    const replacement = chooseTask(player, trail.tier);
+    if (!replacement) return;
+    scroll.setMetaValue(key, { ...meta, task: replacement.row, taskDone: false });
+    player.getInventory().refreshItems();
+    Dialogue.itemBox(player, scroll.getId(), "Sherlock has given you a new challenge.");
+    return;
+  }
+  if (meta?.taskDone !== true) {
     // His everyday "bring it to me" line; the task is on the scroll.
     const standard = Dialogue.transcript(player, npc, npcId, STANDARD) ?? [];
     const line = standard.find(step => typeof step.npc === "string" && /scroll/i.test(step.npc));
@@ -130,6 +141,7 @@ function handOut(player, npcId, snapshot) {
   const slot = inventory.getItems().findIndex(item => !item || item.getAmount() <= 0);
   if (slot < 0) { player.sendMessage("You need a free inventory space to receive a challenge scroll."); return; }
   const task = chooseTask(player, current.tier);
+  if (!task) return;
   const scroll = new core.Item(current.step.skill.itemId, 1).setMetaValue(Runtime.metaKey(current.tier), { ...current.state, task: task.row, taskDone: false });
   inventory.setItem(slot, scroll);
   inventory.refreshItems();

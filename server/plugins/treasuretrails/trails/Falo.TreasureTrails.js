@@ -4,6 +4,7 @@
 // see you." sends the player to him; he sings one of his songs (cluehelper_clue_falobard), and
 // using the object it is about on him gives the next clue. The cache names the object as a list of
 // items or a clue item group (item param 258). The Wiki doesn't say he keeps it, so he doesn't.
+const League = require("./LeagueAreas.TreasureTrails");
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const Catalogue = require("./Catalogue.TreasureTrails");
@@ -53,12 +54,13 @@ function talk(event) {
     return;
   }
   let song = songOf(trail);
-  if (song) {
+  if (League.assignmentOpen(player, "falo", song)) {
     Dialogue.play(player, npcId, sung(Dialogue.transcript(player, npc, npcId, AGAIN), song));
     return;
   }
   // The song stays with the clue, so he sings the same one until it is answered.
-  song = pick(Runtime.data(trail.tier).songs);
+  song = pick(Runtime.data(trail.tier).songs.filter(candidate => League.assignmentOpen(player, "falo", candidate)));
+  if (!song) return;
   trail.item.setMetaValue(Runtime.metaKey(trail.tier), { ...trail.state, song: song.row });
   player.getInventory().refreshItems();
   Dialogue.play(player, npcId, sung(Dialogue.transcript(player, npc, npcId, FIRST), song));

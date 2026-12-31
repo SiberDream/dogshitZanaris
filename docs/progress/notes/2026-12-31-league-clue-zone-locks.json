@@ -1,0 +1,5 @@
+{
+  "item": "Clues, achievements & collections/Easy clues",
+  "note": "2026-12-31, fix/league-clue-zone-locks: Aubury's Air tiara emote and other audited League clue requirements now check obtainable items and accessible activities in addition to the destination. Blocked steps can be replaced while holding the clue, preserving the trail token, length and completed count. The catalogue audit covers Beginner through Master, including nested assignments and empty pools. Air Altar interior access for Guardians of the Rift is preserved. Sources: OSRS Wiki Air tiara, Air Altar, Abyss, Cecilia and the Raging Echoes and Demonic Pacts change histories. Verified by the League clue area tests and the all-tier audit. Task statuses unchanged. Further review is needed for incomplete item-source and quest-route coverage.",
+  "implementedIn": ["server/plugins/treasuretrails/trails/data/league-clue-requirements.json", "server/scripts/audit-league-clue-areas.cjs"]
+}

@@ -543,6 +543,26 @@ changelog and relic footnote give BJR 1123, the agility pyramid cheer, the Obeli
 catacombs arclight step; Raging Echoes' changelog gives Iban's temple and "Panic at the area flowers meet
 snow"). These rules are the same whatever relics the player chose.
 
+League eligibility also checks the item and activity routes in
+`league-clue-requirements.json`. These cover documented regional dependencies for outfits, music,
+Falo, Sherlock and content-spawned targets. Unknown item sources remain eligible. The existing
+clue relic waivers apply to their item requirements. Raging Echoes players with Misthalin,
+Karamja, Varlamore and Kandarin cannot get to the Air Altar by the normal ruins, the Wilderness
+Mage of Zamorak or the Desert Guardians of the Rift lobby. Fairy ring DIP reaches the Abyssal
+Nexus, and its passage from the Runecraft Abyss is one-way. The Air Altar interior remains open
+for Guardians of the Rift trips.
+
+Run `node scripts/audit-league-clue-areas.cjs 5 --requirements` from `server/` after the build
+to list every tier's target, known extra region requirements, items and nested assignments. The
+last line counts unlock combinations whose eligible pools are empty. The check assumes a player
+without clue relics and uses authored route data for non-map requirements.
+
+A scroll box stays shut when no eligible step exists. A held clue with a blocked assignment
+receives a replacement when available and keeps its trail token, completed count and original
+length. A completed step whose next pool is empty banks that completion on the scroll until an
+eligible replacement is available. Three-part Master clues keep collected pieces and replace
+only the blocked parts still needed.
+
 ## STASH units
 
 `Stash.TreasureTrails.js` handles the STASH units. Each emote step's `hidey_hole_loc` is a multiloc

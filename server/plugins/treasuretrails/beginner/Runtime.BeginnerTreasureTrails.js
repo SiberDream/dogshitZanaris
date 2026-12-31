@@ -32,12 +32,22 @@ function length(random = Math.random) {
   return roll < 0.1 ? 1 : roll < 0.55 ? 2 : 3;
 }
 
-/** A step (and a Hot/Cold target for a Hot/Cold step) the player may be given; all of them when none is open. */
+function charlieTasks(player) {
+  return data().tasks.filter(task => League.assignmentOpen(player, "charlie", task));
+}
+
+function eligibleSteps(player, hotcold = League.openSteps(player, data().hotcold)) {
+  return League.openSteps(player, data().steps).filter(step =>
+    (step.kind !== "hotcold" || hotcold.length) && (step.kind !== "charlie" || charlieTasks(player).length));
+}
+
 function newStep(state, random = Math.random, player = null) {
-  const step = pick(League.openSteps(player, data().steps), random);
-  return { ...state, revision: state.revision + 1, row: step.row, task: null,
-    hotcold: step.kind === "hotcold" ? pick(League.openSteps(player, data().hotcold), random).row : null,
-    previous: null, uriReady: false };
+  const hotcold = League.openSteps(player, data().hotcold);
+  const step = pick(eligibleSteps(player, hotcold), random);
+  if (!step) return null;
+  const { awaitingStep, ...carried } = state;
+  return { ...carried, revision: state.revision + 1, row: step.row, task: null,
+    hotcold: step.kind === "hotcold" ? pick(hotcold, random).row : null, previous: null, uriReady: false };
 }
 
 /** A new trail's length; content may set it within 1 to 3 ("treasure-trails:trail-length", a league relic). */
@@ -54,12 +64,27 @@ function stateOf(item, player = null) {
   if (current?.version === 1 && data().byRow.has(current.row) && Number.isInteger(current.completed) && current.completed >= 0 &&
       [1, 2, 3].includes(current.length) && current.completed < current.length && typeof current.token === "string") {
     // A step given before an area was locked again (or on a relog) is rolled again; the progress is kept.
-    if (!player || League.open(player, data().byRow.get(current.row).location, League.unlockedAreas(player))) return current;
+    const step = data().byRow.get(current.row);
+    if (!current.awaitingStep && League.stepOpen(player, step)) {
+      if (step.kind === "hotcold") {
+        if (League.stepOpen(player, data().hotcold.find(target => target.row === current.hotcold))) return current;
+        const replacement = pick(League.openSteps(player, data().hotcold));
+        if (replacement) {
+          const state = { ...current, revision: current.revision + 1, hotcold: replacement.row, previous: null };
+          item.setMetaValue(TRAIL_META, state);
+          return state;
+        }
+      } else if (step.kind !== "charlie" || charlieTasks(player).length) {
+        return current;
+      }
+    }
     const rerolled = newStep(current, Math.random, player);
+    if (!rerolled) return null;
     item.setMetaValue(TRAIL_META, rerolled);
     return rerolled;
   }
   const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: 0, length: lengthFor(player) }, Math.random, player);
+  if (!state) return null;
   item.setMetaValue(TRAIL_META, state);
   trailStarted(api, player, "beginner");
   return state;
@@ -69,7 +94,7 @@ function trails(player, initialize = false) {
   return player.getInventory().getItems().flatMap((item, slot) => {
     if (!item || item.getId() !== data().scroll || item.getAmount() < 1) return [];
     const state = initialize ? stateOf(item, player) : item.getMetaValue(TRAIL_META);
-    return state && data().byRow.has(state.row) ? [{ item, slot, state, step: data().byRow.get(state.row) }] : [];
+    return state && !state.awaitingStep && data().byRow.has(state.row) ? [{ item, slot, state, step: data().byRow.get(state.row) }] : [];
   });
 }
 
@@ -117,7 +142,7 @@ function checkSteps(event) {
   const item = clicked(event, data().scroll);
   if (!item) return false;
   // rsprox: "You have completed N steps on this beginner clue scroll."
-  event.player.sendMessage(stepsLine(stateOf(item, event.player).completed, "beginner"));
+  event.player.sendMessage(stepsLine(stateOf(item, event.player)?.completed ?? item.getMetaValue(TRAIL_META)?.completed ?? 0, "beginner"));
   return true;
 }
 
@@ -144,9 +169,12 @@ function advance(player, snapshot, words = {}) {
     // rsprox (e.g. 227/00091.txt:346163, 346841): in a message box with the item, not chat.
     itemBox(player, data().casket, words.casket ?? "You've obtained a casket!");
   } else {
-    trail.item.setMetaValue(TRAIL_META, newStep({ ...trail.state, completed }, Math.random, player));
+    const state = { ...trail.state, completed };
+    const next = newStep(state, Math.random, player);
+    trail.item.setMetaValue(TRAIL_META, next ?? { ...state, awaitingStep: true, revision: state.revision + 1 });
     player.getInventory().refreshItems();
-    itemBox(player, trail.item.getId(), words.clue ?? "You've found a new clue!");
+    if (next) itemBox(player, trail.item.getId(), words.clue ?? "You've found a new clue!");
+    else player.sendMessage(NO_OPEN_STEPS);
   }
   stepDone(api, player, "beginner", completed, completed >= trail.state.length);
   return true;
@@ -158,7 +186,7 @@ const NO_OPEN_STEPS = "You need to unlock more regions to do any Beginner clue s
 /** `treasure-trails:box-check` for a scroll box: a league character with no open step keeps the box. */
 function canOpenBox(request) {
   if (request.tier !== "beginner" || !request.player) return;
-  if (League.anyOpen(request.player, data().steps)) return;
+  if (eligibleSteps(request.player).length) return;
   request.allowed = false;
   itemBox(request.player, data().box, NO_OPEN_STEPS);
 }
@@ -224,9 +252,11 @@ function talk(event) {
     return;
   }
   if (trail.step.kind === "charlie") {
-    let task = data().tasks.find(task => task.row === trail.state.task);
+    const tasks = charlieTasks(player);
+    let task = tasks.find(task => task.row === trail.state.task);
     if (!task) {
-      task = pick(data().tasks);
+      task = pick(tasks);
+      if (!task) return;
       trail.item.setMetaValue(TRAIL_META, { ...trail.state, task: task.row, revision: trail.state.revision + 1 });
       dialogue(player, npcId, [task.text.replace("I need to give Charlie", "I really need").replace("I need to give", "I really need")]);
       return;

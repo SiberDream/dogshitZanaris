@@ -9,6 +9,7 @@
 // worn as one tries to sail, the Mage of Zamorak and Juna three god items, Sir Vyvin white plate,
 // and Viggora a ring of visibility and ghostspeak, with Curse of the Empty Lord up to him and at the
 // spot of the player's own ghost sequence (asked of the miniquest through its requirementEvent).
+const League = require("./LeagueAreas.TreasureTrails");
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
@@ -58,16 +59,10 @@ function ofStep(item, trail) {
   return meta?.token === trail.state.token && meta?.revision === trail.state.revision;
 }
 
-/** Whether the player still has a trail's torn part, carried or banked (its token and revision link it). */
-function owns(player, trail, index) {
-  const ours = item => item?.getId() === partIds()[index] && ofStep(item, trail);
-  return player.getInventory().getItems().some(ours) || player.getBanks().some(bank => bank?.getItems().some(ours));
-}
-
 /** Whether a part can be solved: not found yet, or found and since lost (Wiki: a destroyed part is
  * "re-obtained" by solving it again). */
 function open(player, trail, index) {
-  return !trail.state.found?.[index] || !owns(player, trail, index);
+  return !trail.state.found?.[index] || !Runtime.hasTornPart(player, trail, index);
 }
 
 function partDestination({ trail, request }) {
@@ -103,7 +98,7 @@ function partAt(player, matches) {
     if (!Array.isArray(trail.state.parts)) continue;
     for (const [index, row] of trail.state.parts.entries()) {
       const step = Runtime.data(trail.tier).byRow.get(row);
-      if (!step || !matches(step)) continue;
+      if (!League.stepOpen(player, step) || !matches(step)) continue;
       if (open(player, trail, index)) return { trail, index, step, open: true };
       owned ??= { trail, index, step, open: false };
     }

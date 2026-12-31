@@ -8,7 +8,7 @@ const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
 const Mage = require("./Mage.TreasureTrails");
 const Tiers = require("./Tiers.TreasureTrails");
-const { TIERS, META_PREFIX, LAST_READ_ATTRIBUTE, completedAttribute, sharedCompletedCount } = Tiers;
+const { TIERS, byName, META_PREFIX, LAST_READ_ATTRIBUTE, completedAttribute, sharedCompletedCount } = Tiers;
 const SKILL_CHALLENGES = require("./data/skill-challenges.json");
 const NPC_SPAWNS = require("../../../data/definitions/npc-spawns.json");
 const MASTER_PARTS = require("./data/master-parts.json");
@@ -150,10 +150,29 @@ function kindOf(catalogue, step) {
  */
 function rollStep(tier, player, random) {
   const catalogue = data(tier);
-  const steps = League.openSteps(player, catalogue.rollable);
+  const steps = eligibleSteps(player, catalogue);
   if (!tier.kindFirst) return pick(steps, random);
   const kind = pick([...new Set(steps.map(step => kindOf(catalogue, step)))], random);
   return pick(steps.filter(step => kindOf(catalogue, step) === kind), random);
+}
+
+function eligibleSteps(player, catalogue) {
+  return League.openSteps(player, catalogue.rollable).filter(step => canAssign(player, catalogue, step));
+}
+
+function canAssign(player, catalogue, step) {
+  if (step.falo) return catalogue.songs.some(song => League.assignmentOpen(player, "falo", song));
+  if (step.skill) return catalogue.supportedTasks.some(task => League.assignmentOpen(player, "sherlock", task));
+  if (isThreePart(catalogue, step)) return partPool(player, catalogue).length >= TORN_PARTS.length;
+  if (MASTER_PARTS.hotColdStarters.includes(step.key)) return League.openSteps(player, catalogue.hotcold).length > 0;
+  return true;
+}
+
+function canOpenBox(request) {
+  const tier = byName.get(request.tier);
+  if (!tier || !request.player || !League.restricted(request.player) || eligibleSteps(request.player, data(tier)).length) return;
+  request.allowed = false;
+  request.player.sendMessage(League.NO_OPEN_STEPS);
 }
 
 /** Every master cryptic but Falo's, Jorral's and Watson's is a part of a three-part step. */
@@ -181,16 +200,45 @@ function partOffered(player, step) {
   return request.ready === true;
 }
 
-/** A new step's own state: a three-part step draws its three parts, from those the player may get. */
+function partPool(player, catalogue) {
+  return League.openSteps(player, catalogue.parts.filter(part => partOffered(player, part)));
+}
+
+/** Assign three distinct, eligible cryptics. */
 function stepState(tier, step, random = Math.random, player = null) {
   if (!isThreePart(data(tier), step)) return {};
-  // Parts the player's unlocked areas allow come first; with fewer than three, every offered part is kept.
-  const offered = data(tier).parts.filter(part => partOffered(player, part));
-  const unlocked = League.unlockedAreas(player);
-  const allowed = offered.filter(part => League.stepOpen(player, part, unlocked));
-  const pool = allowed.length >= 3 ? allowed : offered, parts = [];
-  while (parts.length < 3) parts.push(pool.splice(Math.floor(random() * pool.length), 1)[0].row);
-  return { parts, found: [false, false, false] };
+  const pool = partPool(player, data(tier));
+  const parts = TORN_PARTS.map(() => pool.splice(Math.floor(random() * pool.length), 1)[0].row);
+  return { parts, found: TORN_PARTS.map(() => false) };
+}
+
+/** Replace only inaccessible parts the player still needs to find. Already collected items keep
+ * their index, token and revision, including copies stored in the bank. */
+function hasTornPart(player, trail, index) {
+  const id = core.CacheDefinitions.getObjId(TORN_PARTS[index]);
+  const ours = item => {
+    if (item?.getId() !== id) return false;
+    const meta = item.getMetaValue(metaKey(trail.tier));
+    return meta?.token === trail.state.token && meta?.revision === trail.state.revision;
+  };
+  return player.getInventory().getItems().some(ours) || player.getBanks?.().some(bank => bank?.getItems().some(ours));
+}
+
+function refreshParts(player, trail, random) {
+  if (!League.restricted(player) || !Array.isArray(trail.state.parts)) return trail;
+  const eligible = partPool(player, data(trail.tier));
+  const rows = new Set(eligible.map(part => part.row));
+  const available = eligible.filter(part => !trail.state.parts.includes(part.row));
+  const found = [...(trail.state.found ?? TORN_PARTS.map(() => false))];
+  const parts = trail.state.parts.map((row, index) => {
+    if ((found[index] && hasTornPart(player, trail, index)) || rows.has(row) || !available.length) return row;
+    found[index] = false;
+    return available.splice(Math.floor(random() * available.length), 1)[0].row;
+  });
+  if (parts.every((row, index) => row === trail.state.parts[index])) return trail;
+  const state = { ...trail.state, parts, found };
+  trail.item.setMetaValue(metaKey(trail.tier), state);
+  return { ...trail, state };
 }
 
 function tierOfItem(id) {
@@ -242,16 +290,32 @@ function stateOf(player, slot, random = Math.random) {
     return trails(player).find(trail => trail.state.token === current?.token && trail.state.revision === current?.revision) ?? null;
   if (validState(tier, item, current)) {
     const kept = { tier, item, slot, state: current, step: data(tier).byRow.get(current.row) };
-    if (!player || League.stepOpen(player, kept.step)) return kept;
-    // A step in an area the player has since lost is rolled again; the progress is kept.
-    const { state, step } = rerollLocked(tier, current, random, player);
-    const replacement = stepItem(tier, step, state);
-    inventory.setItem(slot, replacement);
+    const catalogue = data(tier);
+    if (!current.awaitingStep && League.stepOpen(player, kept.step)
+        && (isThreePart(catalogue, kept.step) || canAssign(player, catalogue, kept.step))) {
+      if (current.hotcold != null && !League.stepOpen(player, catalogue.byRow.get(current.hotcold))) {
+        const { hotcold, previous, ...state } = current;
+        item.setMetaValue(metaKey(tier), state);
+        inventory.refreshItems();
+        return { ...kept, state };
+      }
+      return refreshParts(player, kept, random);
+    }
+    const replacement = rerollLocked(tier, current, random, player);
+    if (!replacement) return null;
+    for (const kind of ["challenge", "puzzle", "light", "skill"]) {
+      const extra = auxiliarySlot(player, kept, kind);
+      if (extra >= 0) inventory.setItem(extra, new core.Item(-1, 0));
+    }
+    const { state, step } = replacement;
+    const newItem = stepItem(tier, step, state);
+    inventory.setItem(slot, newItem);
     inventory.refreshItems();
-    return { tier, item: replacement, slot, state, step };
+    return { tier, item: newItem, slot, state, step };
   }
   // A clue without a trail (a drop, box or vessel) starts one on a random step of its tier.
   const step = rollStep(tier, player, random);
+  if (!step) return null;
   const state = { version: 1, token: randomUUID(), revision: 0, completed: 0, length: trailLength(tier, random, player), row: step.row, ...stepState(tier, step, random, player) };
   const replacement = stepItem(tier, step, state);
   inventory.setItem(slot, replacement);
@@ -263,7 +327,7 @@ function stateOf(player, slot, random = Math.random) {
 function trailIn(item, slot) {
   const tier = item && item.getAmount() > 0 ? tierOfItem(item.getId()) : null;
   const state = tier ? item.getMetaValue(metaKey(tier)) : null;
-  return tier && validState(tier, item, state) && data(tier).byItem.get(item.getId()).itemId === item.getId()
+  return tier && !state?.awaitingStep && validState(tier, item, state) && data(tier).byItem.get(item.getId()).itemId === item.getId()
     ? [{ tier, item, slot, state, step: data(tier).byRow.get(state.row) }] : [];
 }
 
@@ -274,7 +338,8 @@ function trails(player) {
 function startedTrails(player) {
   // Interactions that need a held clue start the trail of any fresh scroll first.
   player.getInventory().getItems().forEach((item, slot) => { if (item && tierOfItem(item.getId())) stateOf(player, slot); });
-  return trails(player);
+  return trails(player).filter(trail => League.stepOpen(player, trail.step)
+    && (isThreePart(data(trail.tier), trail.step) || canAssign(player, data(trail.tier), trail.step)));
 }
 
 function stillHeld(player, snapshot) {
@@ -338,6 +403,7 @@ function read(event) {
     return true;
   }
   const trail = stateOf(event.player, event.slot);
+  if (!trail) { event.player.sendMessage(League.NO_OPEN_STEPS); return true; }
   event.player.setAttribute(LAST_READ_ATTRIBUTE, { tier: trail.tier.name, token: trail.state.token });
   if (trail.step.family === "map" && trail.step.interfaceId != null) {
     sender.sendInterface(trail.step.interfaceId);
@@ -400,8 +466,9 @@ function dismissUri(player) {
 
 /** A step the player may no longer be given, rolled again: the same trail, its progress kept, its step's own progress reset. */
 function rerollLocked(tier, current, random, player) {
-  const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
+  const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, awaitingStep, ...carried } = current;
   const step = rollStep(tier, player, random);
+  if (!step) return null;
   return { step, state: { ...carried, revision: current.revision + 1, row: step.row, ...stepState(tier, step, random, player) } };
 }
 
@@ -413,7 +480,9 @@ function nextItem(trail, random = Math.random, player = null) {
   // and a three-part step's parts) ends with it.
   const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
   const step = rollStep(trail.tier, player, random);
-  return { casket: false, item: stepItem(trail.tier, step, { ...carried, completed, revision: trail.state.revision + 1, ...stepState(trail.tier, step, random, player) }) };
+  const state = { ...carried, completed, revision: trail.state.revision + 1 };
+  if (!step) return { casket: false, waiting: true, item: stepItem(trail.tier, trail.step, { ...state, awaitingStep: true }) };
+  return { casket: false, item: stepItem(trail.tier, step, { ...state, ...stepState(trail.tier, step, random, player) }) };
 }
 
 /** `said` overrides the hand-over message, as the giving NPC's transcript words it: { clue, casket }. */
@@ -445,14 +514,15 @@ function advance(player, snapshot, random = Math.random, said = {}, show = true,
     const slot = auxiliarySlot(player, trail, kind);
     if (slot >= 0) inventory.setItem(slot, new core.Item(-1, 0));
   }
-  const { casket, item: received } = finalReward ?? nextItem(trail, random, player);
+  const { casket, waiting, item: received } = finalReward ?? nextItem(trail, random, player);
   // Live captures: "You've found a new clue!" and "You've obtained a casket!", in a message box.
   // A dig passes its tier's own line (`digClueMessage`).
   const words = casket ? said.casket ?? "You've obtained a casket!" : said.clue ?? "You've found a new clue!";
   // The exact slot matters when scrolls of several tiers are carried.
   if (!mergeCasket) inventory.setItem(trail.slot, received);
   inventory.refreshItems();
-  if (show) Dialogue.itemBox(player, received.getId(), words);
+  if (waiting) player.sendMessage(League.NO_OPEN_STEPS);
+  else if (show) Dialogue.itemBox(player, received.getId(), words);
   Tiers.stepDone(api, player, trail.tier.name, trail.state.completed + 1, casket);
   return true;
 }
@@ -789,7 +859,8 @@ function keyDrop({ player, npcId, drops }) {
  * second clue of the tier; the drop keeps the trail's meta.
  */
 function killDrop({ killer, npc, npcId }) {
-  const trail = killer && trails(killer).find(entry => entry.step.target === "kill" && entry.step.npcIds.includes(npcId));
+  const trail = killer && trails(killer).find(entry => entry.step.target === "kill"
+    && entry.step.npcIds.includes(npcId) && League.stepOpen(killer, entry.step));
   if (!trail) return;
   const next = nextItem(trail, Math.random, killer);
   killer.getInventory().deleteAtSlot(trail.slot, 1);
@@ -1075,8 +1146,10 @@ function aimHotCold(player, trail) {
   const current = stillHeld(player, trail);
   if (!current) return null;
   const catalogue = data(current.tier);
-  if (current.state.hotcold != null) return catalogue.byRow.get(current.state.hotcold);
+  const saved = catalogue.byRow.get(current.state.hotcold);
+  if (League.stepOpen(player, saved)) return saved;
   const target = pick(League.openSteps(player, catalogue.hotcold), Math.random);
+  if (!target) return null;
   current.item.setMetaValue(metaKey(current.tier), { ...current.state, hotcold: target.row, previous: null });
   player.getInventory().refreshItems();
   return target;
@@ -1091,7 +1164,7 @@ function aimHotCold(player, trail) {
 function currentStep(request) {
   if (!request?.player) return;
   const last = request.player.getAttribute(LAST_READ_ATTRIBUTE);
-  const trail = last && trails(request.player).find((entry) => entry.tier.name === last.tier && entry.state.token === last.token);
+  const trail = last && startedTrails(request.player).find((entry) => entry.tier.name === last.tier && entry.state.token === last.token);
   if (!trail) return;
   if (isThreePart(data(trail.tier), trail.step)) {
     api.emitCustomEvent("treasure-trails:part-destination", { trail, request });
@@ -1122,6 +1195,7 @@ module.exports = function attachTreasureTrails(pluginApi) {
   Dialogue.attach(api);
   for (const tier of TIERS) api.onItemAction(`Clue scroll (${tier.name})`, readActions());
   for (const tier of TIERS) api.onItemAction(`Challenge scroll (${tier.name})`, { Read: read, "Check steps": checkSteps, "Check completion": checkCompletion });
+  api.onCustomEvent("treasure-trails:box-check", canOpenBox);
   api.onCustomEvent("treasure-trails:clue-gained", ({ player }) => { startedTrails(player); });
   api.onCustomEvent("npc-drops:add", keyDrop);
   api.onBeforeNpcInteraction(talk);
@@ -1142,6 +1216,6 @@ module.exports = function attachTreasureTrails(pluginApi) {
 };
 
 Object.assign(module.exports, { sendMasterProgress, META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
-  advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, encounterOn, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
+  advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, encounterOn, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, eligibleSteps, hasTornPart, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
   songPlayed, emoteReady, answered, clueText, isMasterTask, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState,
   aimHotCold });
