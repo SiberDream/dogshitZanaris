@@ -136,14 +136,16 @@ test('only a palm-tree health check in Lletya credits the palm task', () => {
   assert.deepEqual(tasks(), []);
 });
 
-test('the Ape Atoll teleport landing credits, another landing does not', () => {
+test('only the standard Ape Atoll spell arrival credits the diary', () => {
   reset();
-  const who = player();
-  fire('teleport:landed', { player: who, to: new core.Location(2796, 2798, 0) });
-  assert.deepEqual(tasks(), [T.apeAtollTeleport]);
-  reset();
-  fire('teleport:landed', { player: who, to: new core.Location(3222, 3218, 0) });
+  const who = player([2796, 2798, 1], { getSpellbook: () => core.MagicSpellbook.NORMAL });
+  const arceuus = player([2770, 9100, 0], { getSpellbook: () => core.MagicSpellbook.ARCEUUS });
+  fire('teleport:landed', { player: who, to: who.getLocation() });
+  fire('spell:teleport-arrival', { player: who, name: 'varrock teleport' });
+  fire('spell:teleport-arrival', { player: arceuus, name: 'ape atoll teleport' });
   assert.deepEqual(tasks(), []);
+  fire('spell:teleport-arrival', { player: who, name: 'ape atoll teleport' });
+  assert.deepEqual(tasks(), [T.apeAtollTeleport]);
 });
 
 test('gnome and elf pickpockets credit their own tasks, other targets do not', () => {

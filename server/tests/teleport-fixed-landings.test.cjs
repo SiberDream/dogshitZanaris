@@ -54,7 +54,7 @@ const at = (tile) => tile && [tile.getX(), tile.getY(), tile.getZ()];
 test('Watchtower and Ape Atoll Teleport land on their own tile, every cast', () => {
   for (let i = 0; i < 300; i++) {
     assert.deepEqual(at(cast('Watchtower Teleport')), [2933, 4712, 2], 'the Wiki tablet page\'s tower centre, in the completed copy');
-    assert.deepEqual(at(cast('Ape Atoll Teleport')), [2796, 2798, 0]);
+    assert.deepEqual(at(cast('Ape Atoll Teleport')), [2796, 2798, 1]);
   }
 });
 

@@ -30,7 +30,7 @@ async function cast(f,name='Ape Atoll Teleport'){
  const widgetId=spell.widgetId;await f.conn.dispatch([{type:'widget_action',widgetId,groupId:widgetId>>>16,childId:widgetId&65535,slot:-1,buttonNum:1}]);f.conn.processTurnPackets();
 }
 function tick(){core.TaskManager.process();}
-function arrive(f){for(let i=0;i<8;i++)tick();const at=f.p.getLocation();assert.ok(Math.abs(at.getX()-2796)<=2 && Math.abs(at.getY()-2798)<=2 && at.getZ()===0,'actual normal teleport arrival');assert.equal(f.p.isTeleporting,false);}
+function arrive(f){for(let i=0;i<8;i++)tick();const at=f.p.getLocation();assert.deepEqual([at.getX(),at.getY(),at.getZ()],[2796,2798,1],'actual normal teleport arrival');assert.equal(f.p.isTeleporting,false);}
 test('incomplete Awowogei cannot cast despite seeded client varbit, without spending resources',async t=>{
  const f=actor(t);rescue(f,false);f.p.getPacketSender().sendVarbit(1914,50);assert.equal(f.p.getPacketSender().getVarbit(1914),50);const messages=[],send=f.p.sendMessage.bind(f.p);t.mock.method(f.p,'sendMessage',(...args)=>{messages.push(args[0]);return send(...args);});const before=inventory(f);await cast(f);assert.equal(messages.filter(text=>text==='You must free King Awowogei before casting this spell.').length,1,'the server sends its fallback refusal');for(let i=0;i<8;i++)tick();assert.deepEqual(inventory(f),before);assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[3200,3200]);assert.equal(f.p.isTeleporting,false);
 });
@@ -56,7 +56,7 @@ test('legacy registered interface path also refuses the incomplete rescue',t=>{
 test('a real area that allows teleport cannot bypass the unfinished rescue gate',async t=>{
  const f=actor(t),fishier=require('../plugins/skills/sailing/charting/FishierStout.Charting');rescue(f,false);fishier.start(f.p);
  for(let i=0;i<12;i++){tick();if(f.p.getArea() && !f.p.getMovementQueue().isMovementBlocked())break;}
- const area=f.p.getArea();assert.ok(area,'the real Fishier Stout arena is active');f.p.setNeedsPlacement(false);assert.equal(f.p.needsPlacement,false,'complete the native fixture placement phase');assert.equal(PM.callArea(area,'canTeleport',f.p,20,new core.Location(2796,2798)),true);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);assert.equal(f.p.busy(),false);
+ const area=f.p.getArea();assert.ok(area,'the real Fishier Stout arena is active');f.p.setNeedsPlacement(false);assert.equal(f.p.needsPlacement,false,'complete the native fixture placement phase');assert.equal(PM.callArea(area,'canTeleport',f.p,20,new core.Location(2796,2798,1)),true);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);assert.equal(f.p.busy(),false);
  const at=f.p.getLocation().clone(),before=inventory(f);await cast(f);for(let i=0;i<8;i++)tick();assert.deepEqual(inventory(f),before);assert.equal(f.p.isTeleporting,false);assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[at.getX(),at.getY()]);
 });
 

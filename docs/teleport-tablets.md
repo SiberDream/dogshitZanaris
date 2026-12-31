@@ -105,7 +105,7 @@ A standard spellbook teleport lands on a random tile of the 5x5 square around it
 | Trollheim | 9 | 2889-2892 | 3677-3681 | 2890, 3679 (Wiki: square of radius 2) |
 | Yanille | 2 | 2583-2585 | 3097-3099 | 2584, 3098 |
 
-The Varrock tablet's Grand Exchange option lands in the same square. Watchtower and Ape Atoll keep their tiles: their captures are too few to place a centre. The Ancient spellbook's teleports land spread out too (Paddewwa 3097-3098, 9881-9884; Kharyrll 3492-3494, 3471-3474), but on too few landings to place their squares; they stay on one tile.
+The Varrock tablet's Grand Exchange option lands in the same square. Watchtower and the standard Ape Atoll spell keep their fixed tiles. The Ape Atoll spell lands upstairs in the Temple of Marimbo. The Ancient spellbook's teleports land spread out too (Paddewwa 3097-3098, 9881-9884; Kharyrll 3492-3494, 3471-3474), but on too few landings to place their squares; they stay on one tile.
 
 ## The house tablet's Group option
 

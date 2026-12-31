@@ -30,7 +30,6 @@ const ISAFDAR_MINE = [2272, 2286, 3152, 3166, 0];
 // The Trahaearn mine's map square; its adamantite rocks stand at 3282-3286, 12455-12459.
 const TRAHAEARN_MINE = [3264, 3327, 12416, 12479, 0];
 const THERMONUCLEAR_ROOM = [2351, 2378, 9438, 9461, 0];
-const APE_ATOLL_TELEPORT = [2790, 2802, 2792, 2804, 0];
 const LLETYA_PALM_PATCH = { x: 2346, y: 3161, z: 0 };
 const PRISSY_TREE_PATCH = { x: 2435, y: 3414, z: 0 };
 const GRAND_TREE_RANGE = { x: 2482, y: 3479, z: 1, radius: 6 };
@@ -142,8 +141,10 @@ function farmingProtected({ player, npc, patch, crop }) {
   }
 }
 
-function teleported({ player, to }) {
-  if (active(player) && inBox(to, APE_ATOLL_TELEPORT)) done(player, TASK.apeAtollTeleport);
+function teleported({ player, name }) {
+  if (name === "ape atoll teleport" && active(player) && player.getSpellbook() === api.core.MagicSpellbook.NORMAL) {
+    done(player, TASK.apeAtollTeleport);
+  }
 }
 
 function thieved({ player, method, target }) {
@@ -308,7 +309,7 @@ module.exports = {
     api.onCustomEvent("eagle-transport:arrived", eagleArrived);
     api.onCustomEvent("farming:check-health", farmingChecked);
     api.onCustomEvent("farming:protected", farmingProtected);
-    api.onCustomEvent("teleport:landed", teleported);
+    api.onCustomEvent("spell:teleport-arrival", teleported);
     api.onCustomEvent("thieving:success", thieved);
     api.onCustomEvent("equipment:changed", equipmentChanged);
     api.onCustomEvent("mining:attempt", oreAttempt);

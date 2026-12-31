@@ -1,0 +1,4 @@
+{
+  "item": "Clues, achievements & collections/Achievement diaries",
+  "note": "2026-12-31, branch fix/ape-atoll-teleport-floor: the Western Provinces Hard task for teleporting to Ape Atoll credits successful arrival from the standard spell, matching the OSRS Wiki (https://oldschool.runescape.wiki/w/Ape_Atoll_Teleport_(standard)). The previous coordinate check missed the spell landing. Verified in the worktree by casting the spell and receiving the Hard task completion message. Regression coverage is in server/tests/western-provinces-diary.test.cjs. Task statuses unchanged."
+}

@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Spell teleports",
+  "note": "2026-12-31, branch fix/ape-atoll-teleport-floor: the standard Ape Atoll Teleport lands upstairs beside Hafuba at (2796, 2798, 1), as described by the OSRS Wiki (https://oldschool.runescape.wiki/w/Ape_Atoll_Teleport_(standard)). The Marim house portal and nexus share that destination. The Arceuus spell and tablet land in Ape Atoll Dungeon. Verified in the worktree by casting the spell, walking west from the landing tile, and climbing the temple stairs down to the ground floor. Regression coverage is in server/tests/arceuus-ape-atoll-cast.test.cjs and server/tests/teleport-fixed-landings.test.cjs. Task statuses unchanged. Exact live landing coordinates were not recorded for this fix."
+}

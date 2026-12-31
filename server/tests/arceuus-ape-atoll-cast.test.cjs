@@ -21,6 +21,7 @@ before(async () => {
   core = PM.getCoreApi();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3200, 3200);
+  core.RegionManager.loadMapFiles(2796, 2798);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -52,14 +53,17 @@ test("the Arceuus Ape Atoll Teleport casts from the Arceuus book: the dungeon, a
   const f = caster(t, core.MagicSpellbook.ARCEUUS);
   for (const [id, n] of [[566, 2], [565, 2], [563, 2]]) f.p.getInventory().add(new core.Item(id, n), false);
   await click(f, ARCEUUS_APE_ATOLL);
-  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2770, 9100]);
+  const destination = f.p.getLocation();
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2770, 9100, 0]);
   assert.equal(f.p.getInventory().getAmount(566), 0, "the soul runes went");
 });
 
-test("the standard Ape Atoll Teleport still casts from the standard book", async (t) => {
+test("the standard Ape Atoll Teleport lands on the temple’s upper floor", async (t) => {
   const f = caster(t, core.MagicSpellbook.NORMAL);
   for (const [id, n] of [[563, 2], [555, 2], [554, 2], [1963, 1]]) f.p.getInventory().add(new core.Item(id, n), false);
   await click(f, core.CacheDefinitions.getSpellByName("Ape Atoll Teleport").widgetId);
-  assert.notDeepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3200, 3200]);
+  const destination = f.p.getLocation();
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2796, 2798, 1]);
+  assert.ok(core.RegionManager.canMovestart(destination, destination.transform(-1, 0), 1, 1, null), "the player can walk west from the landing");
   assert.equal(f.p.getInventory().getAmount(1963), 0, "the banana went");
 });
