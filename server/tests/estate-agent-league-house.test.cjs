@@ -4,7 +4,7 @@
 // 1000 coins.", then on Yes poh_house_location 0 -> 13 and "Thank you. Go through the Aldarin house portal and you
 // will find your house ready for you to start building in it." Wiki Demonic_Pacts_League/Guide/Construction: "Your
 // POH can only be moved to regions that have been unlocked." Raging Echoes purchases start in Brimhaven
-// (227/01723 and 227/1000359). A main character's house is still in Rimmington.
+// (227/01723 and 227/1000359). The server's default is Brimhaven.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -92,12 +92,12 @@ async function relocate(f, id) {
   await send(f, { type: "widget_action", widgetId: menu, groupId: menu >>> 16, childId: menu & 0xffff, slot, buttonNum: 1, itemId: -1 });
 }
 
-test("a main character's starter house is in Rimmington", async (t) => {
+test("a main character's starter house defaults to Brimhaven", async (t) => {
   const f = actor(t);
   await buy(f);
-  assert.match(said(f), /starting house in Rimmington for 1000 coins\. As you increase your construction skill you will be able to have your house moved to other areas and redecorated in other styles/);
-  assert.equal(House.houseStateFor(f.p).location, RIMMINGTON);
-  assert.match(said(f), /Go through the Rimmington house portal/);
+  assert.match(said(f), /starting house in Brimhaven for 1000 coins\. As you increase your construction skill you will be able to have your house moved to other areas and redecorated in other styles/);
+  assert.equal(House.houseStateFor(f.p).location, BRIMHAVEN);
+  assert.match(said(f), /Go through the Brimhaven house portal/);
 });
 
 test("a Demonic Pacts character's starter house is in Aldarin, as recorded (237/01098)", async (t) => {
@@ -163,4 +163,58 @@ test("a Demonic Pacts house can be moved back to Aldarin from a locked Rimmingto
   await relocate(f, ALDARIN);
   assert.equal(House.houseStateFor(f.p).location, ALDARIN);
   assert.equal(coins(f), 100000 - 12500);
+});
+
+test("free Daddy's Home grants use the same starter selection as purchases", (t) => {
+  for (const [leagueType, expected] of [[0, BRIMHAVEN], [2, BRIMHAVEN], [5, BRIMHAVEN], [6, ALDARIN]]) {
+    const f = actor(t, { leagueType });
+    const grant = { player: f.p, granted: false };
+    PM.emitCustomEvent("construction:grant-house", grant);
+    assert.equal(grant.granted, true);
+    assert.equal(House.houseStateFor(f.p).location, expected);
+    assert.equal(grant.location, expected === ALDARIN ? "Aldarin" : "Brimhaven");
+    const again = { player: f.p, granted: false };
+    PM.emitCustomEvent("construction:grant-house", again);
+    assert.equal(again.granted, false, "an existing house is not replaced");
+  }
+});
+
+test("old house locations migrate once and later moves persist", (t) => {
+  for (const location of [RIMMINGTON, ALDARIN]) {
+    const f = actor(t);
+    const saved = House.houseStateFor(f.p);
+    saved.owned = true;
+    saved.location = location;
+    delete saved.locationVersion;
+    saved.rooms[1][4][5].furniture.TABLE = "WOODEN_TABLE";
+    const rooms = structuredClone(saved.rooms);
+    f.p.setAttribute("construction:house", saved);
+    const migrated = House.houseStateFor(f.p);
+    assert.equal(migrated.location, BRIMHAVEN);
+    assert.deepEqual(migrated.rooms, rooms, "the layout and furniture survive migration");
+  }
+});
+
+test("Brimhaven relocation works at level 1 and still charges the fee", async (t) => {
+  const f = actor(t, { construction: 1 });
+  const saved = House.houseStateFor(f.p);
+  saved.owned = true;
+  saved.location = RIMMINGTON;
+  await relocate(f, BRIMHAVEN);
+  assert.equal(House.houseStateFor(f.p).location, BRIMHAVEN);
+  assert.equal(coins(f), 100000 - 15000);
+  assert.match(said(f), /Your house has been moved to Brimhaven/);
+});
+
+test("a relocation survives a save reload after the one-time migration", async (t) => {
+  const f = actor(t, { construction: 99 });
+  const old = House.houseStateFor(f.p);
+  old.owned = true;
+  old.location = ALDARIN;
+  delete old.locationVersion;
+  assert.equal(House.houseStateFor(f.p).location, BRIMHAVEN);
+  await relocate(f, RIMMINGTON);
+  const reloaded = actor(t);
+  reloaded.p.setAttribute("construction:house", JSON.parse(JSON.stringify(House.houseStateFor(f.p))));
+  assert.equal(House.houseStateFor(reloaded.p).location, RIMMINGTON);
 });

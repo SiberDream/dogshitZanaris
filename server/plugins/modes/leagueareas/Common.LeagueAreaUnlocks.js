@@ -199,7 +199,7 @@ function sendVarlamoreVisited(player) {
 
 /**
  * Construction's `construction:starter-house` { player, location }: a league whose data names a `house`
- * (Demonic Pacts' Aldarin) has its characters' bought starter house there; other leagues leave the town alone.
+ * selects that town for purchases and Daddy's Home grants. Other leagues use the server default.
  */
 function starterHouse(query) {
   const type = leagueOf(query.player);

@@ -1128,7 +1128,7 @@ let me borrow your blueprints ..."; leaving it shows "The Estate agent returns y
 (message box). The Wilderness theme is only listed once it can be used (the captures show it
 rarely, so when it shows otherwise isn't known).
 
-A bought starter house is in Rimmington unless a mode answers `construction:starter-house`
+The server defaults starter houses to Brimhaven. A mode can answer `construction:starter-house`
 { player, location } with another town's name. A Demonic Pacts league character's is in Aldarin,
 as recorded (rsprox 237/01098 at Civitas's estate agent: "I can sell you a starting house in
 Aldarin for 1000 coins.", then on Yes `poh_house_location` 0 -> 13 and "Thank you. Go through the
@@ -1139,7 +1139,11 @@ house moves only into unlocked areas (Wiki Demonic_Pacts_League/Guide/Constructi
 league's own "You haven't unlocked that area yet." (no recording has the refusal). Teleport to
 House's Cast, like its Outside and the house tablet, goes by the house portal in the house's own
 town (`construction:house-tablet`), so a league asks about that town rather than the spell's fixed
-Rimmington.
+Rimmington. This server's Brimhaven default and level-free Brimhaven relocation are custom settings.
+Existing houses move to Brimhaven once when their saves are first read; subsequent moves persist.
+League starter selections still apply to newly acquired houses. `house-locations.json` is a
+repository-authored Construction table, originally moved from the core implementation in [commit 92f15829d5](https://github.com/RSPSApp/tsps/commit/92f15829d50e266426d242f95f6f089703c3916c8).
+It is separate from osrsreboxed-db exports. Its portal and board identifiers describe cache objects.
 
 Friend's house on a house portal opens script 109 "Enter name:" (`resume_p_namedialog`). A name
 that cannot be visited answers "That player is offline, or has privacy mode enabled." as chat

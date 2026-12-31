@@ -89,6 +89,7 @@ const GARDEN_CENTERPIECE_HOTSPOT_ID = Ids.loc("poh_crude_garden_1"); // the gard
 const ROOM_DOOR_HOTSPOT_IDS = [...new Set([...Data.ROOM_DOOR_HOTSPOT_IDS, ...Estate.HOUSE_STYLES.flatMap(style => style.doorHotspots)])];
 const COINS_ID = ItemIdentifiers.COINS;
 const { HOUSE_ATTRIBUTE } = Data;
+const { HOUSE_LOCATION_VERSION } = require("./StorageState.Construction");
 // ::creativehouse (developer, kept across logins): builds in the player's house skip levels, tools,
 // materials, nails, water and room coins, and give no experience. The house's layout rules still apply.
 const CREATIVE_ATTRIBUTE = "construction:creative";
@@ -198,10 +199,15 @@ function houseStateFor(player) {
   if (saved && typeof saved === "object" && Array.isArray((saved).rooms)) {
     const house = saved;
     const movedStarter = moveLegacyStarterHouse(house);
+    const movedLocation = house.locationVersion !== HOUSE_LOCATION_VERSION;
+    if (movedLocation) {
+      house.location = Estate.DEFAULT_HOUSE_LOCATION.id;
+      house.locationVersion = HOUSE_LOCATION_VERSION;
+    }
     const addedBuildingMode = typeof house.defaultBuildingMode !== "boolean";
     if (addedBuildingMode) house.defaultBuildingMode = false;
     ThroneRoom.stripSavedPits(house);
-    if (addedBuildingMode || movedStarter) player.setAttribute(HOUSE_ATTRIBUTE, house);
+    if (addedBuildingMode || movedStarter || movedLocation) player.setAttribute(HOUSE_ATTRIBUTE, house);
     return house;
   }
 
@@ -255,7 +261,7 @@ function ownsHouse(request) {
 }
 
 /**
- * "construction:grant-house" { player, granted }: gives a starter house in Rimmington when the
+ * "construction:grant-house" { player, granted }: gives the mode's starter house when the
  * player has none (Daddy's Home). `granted` stays false if they already own one, so the caller
  * can pay the Wiki's 1,000 coins instead.
  */
@@ -267,7 +273,9 @@ function grantHouse(request) {
     return;
   }
   house.owned = true;
-  house.location = 1;
+  const town = Estate.starterHouse(request.player).location;
+  house.location = town.id;
+  request.location = town.name;
   house.style = 0;
   request.player.setAttribute(HOUSE_ATTRIBUTE, house);
   syncHouseOptions(request.player);

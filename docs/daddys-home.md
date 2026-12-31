@@ -48,6 +48,7 @@ with the old `daddys-home:crate-opened` flag, which login moves to 14.
 - **Yarlo after the removal** adds "You see, I used to be a carpenter myself, ..." and, for a house owner, the player's
   "Is this necessary? I've got a house of my own, in Rimmington, and I've been learning about Construction for a while."
   The town is the house's own (Rellekka in 1702), from Construction's `construction:owns-house` answer.
+  This server defaults to Brimhaven and respects league starter-house selections for free grants.
 - **The briefing** uses item boxes: planks and bronze nails, cloth, waxwood logs, then logs and plank (ticks 1769-1773).
 - **The lecture** is described below.
 - **The building help menu** opens with the player's "I've been working on your furniture.", then comes back after each
@@ -74,7 +75,7 @@ with the old `daddys-home:crate-opened` flag, which login moves to 14.
   status 11 gives "I haven't forgotten that I promised to pay you for your help. Is this a good time for that?" The
   second reward line ends "Hope you find it all useful." The scroll reads 1 Quest Point, 400 Construction XP,
   1,000 Coins and A crate of supplies (tick 2158). Without a house, Marlo's three lines are rev 227's (local 1000176),
-  and the scroll's house line is the Wiki's ("A house in Rimmington").
+  and the Wiki's scroll house line is "A house in Rimmington". This server displays the granted town instead.
 - **Marlo's crate** gives status 14, `found_gem` and the box "You find a variety of useful Construction supplies."
   with 25 noted planks, 50 mithril nails, 5 noted steel bars, 10 noted oak planks, 8 noted bolts of cloth, 5 house
   tablets and 1 Falador tablet (tick 2181).

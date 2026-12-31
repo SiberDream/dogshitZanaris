@@ -26,8 +26,6 @@ const EXIT_PORTAL_LINE = "If you'd like, you can build a new exit portal with th
 const NIGEL_NPC = Ids.npc("deadman_nigel");
 const NIGEL_UNLOCK_CONDITION = "If the Wilderness house theme has been unlocked:";
 const NIGEL_THANKS = "Thank you, Nigel.";
-/** Where a bought starter house is, unless a mode answers `construction:starter-house` (Transcript:Estate agent). */
-const STARTER_LOCATION = "Rimmington";
 
 function say(event, text, next) {
   event.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -71,21 +69,14 @@ function giveGuide(event) {
 }
 
 /**
- * The town a bought starter house is in: Rimmington, unless a mode answers `construction:starter-house`
+ * The town a bought starter house is in: Brimhaven, unless a mode answers `construction:starter-house`
  * { player, location } with another town's name. A Demonic Pacts league character's is Aldarin, as
  * recorded (rsprox 237/01098: "I can sell you a starting house in Aldarin for 1000 coins.", then on
  * Yes poh_house_location 0 -> 13 and "Go through the Aldarin house portal ...").
  */
-function starterLocation(player) {
-  const query = { player, location: STARTER_LOCATION };
-  api.emitCustomEvent("construction:starter-house", query);
-  const named = (name) => Estate.HOUSE_LOCATIONS.find(location => location.name === name);
-  return named(query.location) ?? named(STARTER_LOCATION);
-}
-
 function buyHouse(event) {
   const saved = House.houseStateFor(event.player);
-  const town = starterLocation(event.player);
+  const town = Estate.starterHouse(event.player).location;
   if (saved.owned !== false || !pay(event, 1000)) return;
   saved.owned = true;
   saved.location = town.id;
@@ -97,9 +88,9 @@ function buyHouse(event) {
 }
 
 function offerHouse(event) {
-  const town = starterLocation(event.player);
+  const { location: town, modeSelected } = Estate.starterHouse(event.player);
   // Live league offers (rsprox 237/01098 t15331, 227/01723 t10889; Wiki "Leagues Varlamore" variant) are the one sentence.
-  const more = town.name === STARTER_LOCATION ? " As you increase your construction skill you will be able to have your house moved to other areas and redecorated in other styles." : "";
+  const more = !modeSelected ? " As you increase your construction skill you will be able to have your house moved to other areas and redecorated in other styles." : "";
   say(event, `I can sell you a starting house in ${town.name} for 1000 coins.${more}`, () =>
     api.sendMultiChatboxPrompt(event.player, "Do you want to buy a starter house?",
       "Yes please!", () => buyHouse(event), "No thanks", () => {}));
@@ -241,7 +232,7 @@ function changeHouse(event, kind, index) {
   if (saved.owned === false) return;
   const choice = kind === "location" ? Estate.HOUSE_LOCATIONS[index] : Estate.HOUSE_STYLES[index];
   if (!choice) return;
-  if (player.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) < choice.level) {
+  if (choice.level != null && player.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) < choice.level) {
     say(event, `You need a Construction level of ${choice.level} for that. A temporary boost will not help.`);
     return;
   }

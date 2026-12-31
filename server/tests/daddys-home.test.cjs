@@ -293,7 +293,7 @@ test("Yarlo after the removal: status 3 with the player's line, the owner's line
     "I've finished removing all the old furniture.",
     "Jolly good, young man. Now, we'll need to have a talk about what you'll build for me to replace it.",
     "You see, I used to be a carpenter myself, before the arthritis got me. Such wonderful things I could build. Let me tell you about the things Construction can do for you...",
-    "Is this necessary? I've got a house of my own, in Rimmington, and I've been learning about Construction for a while.",
+    "Is this necessary? I've got a house of my own, in Brimhaven, and I've been learning about Construction for a while.",
   ]);
   assert.equal(quest().getStage(f.player), 3);
   assert.deepEqual(chat(f).options, ["Listen to Yarlo.", "Skip Yarlo's lecture. He'll offer it later if you like."]);
@@ -702,4 +702,22 @@ test("a save taken between the last nail and the build holds the piece built wit
   assert.equal(furniture(f, "table2"), 3);
   assert.equal(xp(f) - saved, 86);
   assert.equal(f.player.getAttribute("daddys-home:pending-xp"), 0);
+});
+
+test("Marlo's free house reward names the granted starter town on the scroll", async (t) => {
+  const f = actor(t, BESIDE_MARLO);
+  seed(f, 11, [3, 3, 3, 3, 3, 3, 3]);
+  const marlo = spawn(f, core.NpcIdentifiers.MARLO_2, MARLO_AT);
+  await talkTo(f, marlo);
+  await read(f);
+  const from = f.tick;
+  await pick(f, "Yeah, what have you got for me?");
+  await read(f);
+  until(f, () => quest().getStage(f.player) === 13, 3);
+  ticks(f, 2);
+  const scrollLines = since(f, from, "sendString").filter(({ args: [, uid] }) =>
+    (uid >>> 16) === 153 && (uid & 65535) >= 9 && (uid & 65535) <= 12);
+  assert.deepEqual(scrollLines.map(({ args }) => args[0]), [
+    "1 Quest Point", "A house in Brimhaven", "400 Construction XP", "A crate of supplies",
+  ]);
 });

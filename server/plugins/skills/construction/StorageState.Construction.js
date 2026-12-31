@@ -10,7 +10,11 @@ function createDefaultHouseSave() {
   rooms[1][4][5] = {roomKey:"PARLOUR",rotation:0,furniture:{}};
   return {rooms};
 }
+const HOUSE_LOCATION_VERSION = 1;
+const DEFAULT_HOUSE_LOCATION = require("./data/house-locations.json").find(location => location.name === "Brimhaven");
 function defaultHouse() {
-  return {...createDefaultHouseSave(),owned:false,defaultBuildingMode:false};
+  return { ...createDefaultHouseSave(), owned: false, defaultBuildingMode: false,
+    location: DEFAULT_HOUSE_LOCATION.id,
+    locationVersion: HOUSE_LOCATION_VERSION };
 }
-Object.assign(module.exports,{createDefaultHouseSave,defaultHouse});
+Object.assign(module.exports,{ createDefaultHouseSave, defaultHouse, HOUSE_LOCATION_VERSION, DEFAULT_HOUSE_LOCATION });

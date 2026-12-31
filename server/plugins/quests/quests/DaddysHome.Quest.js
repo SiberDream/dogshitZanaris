@@ -1001,7 +1001,7 @@ module.exports = function registerDaddysHomeQuest(api) {
     player.getSkillManager().addExperiences(Skill.CONSTRUCTION, 400);
     const grant = { player, granted: false };
     api.emitCustomEvent("construction:grant-house", grant);
-    houseOnScroll.set(player, grant.granted);
+    houseOnScroll.set(player, grant.granted ? grant.location : null);
     // Already owned a house (or Construction did not answer): 1,000 coins (capture tick 2158).
     if (!grant.granted) player.getInventory().forceAdd(player, new Item(Items.COINS, 1000));
   }
@@ -1009,7 +1009,7 @@ module.exports = function registerDaddysHomeQuest(api) {
   /** The house precedes XP (dbfdf3f7 t1474), but coins follow it (fee9dc5a t24637). */
   function scrollRewards(player) {
     return houseOnScroll.get(player)
-      ? ["A house in Rimmington", "400 Construction XP", "A crate of supplies"]
+      ? [`A house in ${houseOnScroll.get(player)}`, "400 Construction XP", "A crate of supplies"]
       : ["400 Construction XP", "1,000 Coins", "A crate of supplies"];
   }
 

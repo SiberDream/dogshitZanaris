@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-31, branch fix/poh-starter-brimhaven: custom server defaults set new and existing houses to Brimhaven, with a one-time save migration preserving layouts and later moves. Brimhaven relocation has no Construction level requirement; fees and area checks remain. Purchases and Daddy's Home grants share league starter selection, and the quest scroll names the granted town. This is an intentional server divergence from the OSRS default and relocation requirements. Verified by server/tests/estate-agent-league-house.test.cjs and server/tests/daddys-home.test.cjs. Construction training task statuses remain unchanged.",
+  "implementedIn": ["server/tests/estate-agent-league-house.test.cjs", "docs/construction.md", "docs/daddys-home.md"]
+}
