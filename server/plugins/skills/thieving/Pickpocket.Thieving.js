@@ -890,7 +890,8 @@ function pickpocket(event) {
   // `alwaysSucceeds` (a league relic) lands every attempt as an unconscious target does, coin pouches kept;
   // `chanceBonus` raises the success chance by that percent and `painless` stuns without the damage (a league fragment).
   const tuned = request.chanceBonus > 0 || request.painless ? { ...target, chanceBonus: Math.max(0, request.chanceBonus | 0), painless: request.painless === true || target.painless === true } : target;
-  const rolled = request.unconscious ? { ...tuned, low: 256, high: 256, coinPouch: null } : request.alwaysSucceeds ? { ...tuned, low: 256, high: 256 } : tuned;
+  // A guaranteed outcome also overrides a target's fixed chance, not just its level-based chart.
+  const rolled = request.unconscious ? { ...tuned, fixedChance: 1, coinPouch: null } : request.alwaysSucceeds ? { ...tuned, fixedChance: 1 } : tuned;
   const task = pickpocketTask(player, npc, rolled, name, event);
   latestAttempt.set(player, task);
   core.TaskManager.submit(task);

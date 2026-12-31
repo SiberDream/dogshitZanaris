@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
+require("./helpers/isolated-plugin-runtime.cjs")("tower-of-life-boots");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -79,8 +80,8 @@ function actor(t, stage, flags = 0) {
   return f;
 }
 
-/** Pickpocket on 'No fingers' with Math.random at `random`, then three ticks; returns the Thieving xp gained. */
-function pickpocket(t, f, random) {
+/** Pickpocket on 'No fingers' with Math.random at `random`, then `ticks` ticks; returns the Thieving xp gained. */
+function pickpocket(t, f, random, { ticks = 3, repeat = false } = {}) {
   const roll = t.mock.method(Math, "random", () => random);
   const npcId = CacheDefinitions.getNpcId("tol_npc_builder02");
   const npc = new NPC(npcId, new core.Location(...TILE));
@@ -89,10 +90,12 @@ function pickpocket(t, f, random) {
   t.mock.method(npc, "performAnimation", (animation) => f.log.push(`${f.clock} npc anim ${animation.getId()}`));
   const xp = f.p.getSkillManager().getExperience(core.Skill.THIEVING);
   f.clock = 0;
+  if (repeat) f.p.setMobileInteraction(npc);
   PM.emitNpcInteraction({ player: f.p, npc, npcId, npcIndex: 1, clickType: 3, location: { x: TILE[0], y: TILE[1], z: TILE[2] }, handled: false });
-  for (f.clock = 1; f.clock <= 3; f.clock++) {
+  for (f.clock = 1; f.clock <= ticks; f.clock++) {
     core.World.processCycle++;
     core.TaskManager.process();
+    if (repeat) core.TaskManager.processWalkTo(f.p.getIndex());
   }
   roll.mock.restore();
   return f.p.getSkillManager().getExperience(core.Skill.THIEVING) - xp;
@@ -179,3 +182,32 @@ test("past the outfit stage with no refusal saved, the boots come again after a 
   assert.equal(f.p.getInventory().getAmount(BOOTS), 1);
   assert.equal(f.p.getInventory().getAmount(SANDWICH), 0);
 });
+
+// Trickster guarantees Thieving success (https://oldschool.runescape.wiki/w/Trickster), including
+// the boots' otherwise fixed roll. Its repeats switch to ordinary sandwiches only after boots land.
+for (const [name, profile, type] of [["Trailblazer Reloaded", "league", 4], ["League X", "league-x", 9]]) {
+  test(`${name} Trickster wins the boots on a failing roll, then repeats for sandwiches`, (t) => {
+    const f = actor(t, 4, ASKED);
+    f.p.setProfile(profile);
+    f.p.setAttribute("league:type", type);
+    f.p.setAttribute("league:relics", { 0: 3 });
+    const tracked = [];
+    const plugin = `BootsTrickster${type}Test`;
+    PM.createApi(plugin).onCustomEvent("loot-tracker:add-npc", (request) => {
+      if (request.player === f.p) tracked.push({ tick: f.clock, items: request.items });
+    });
+    t.after(() => {
+      const hooks = PM.customEventHooks.get("loot-tracker:add-npc");
+      if (hooks) PM.customEventHooks.set("loot-tracker:add-npc", hooks.filter((hook) => hook.pluginName !== plugin));
+    });
+    pickpocket(t, f, 0.99, { ticks: 5, repeat: true });
+    assert.equal(f.p.getInventory().getAmount(BOOTS), 1, "the fixed 25% chance cannot defeat Trickster");
+    const notedSandwich = core.ItemDefinition.forId(SANDWICH).getNoteId();
+    assert.equal(f.p.getInventory().getAmount(notedSandwich), 4, "two later automatic successes each give two noted sandwiches");
+    assert.deepEqual(tracked, [
+      { tick: 1, items: [[BOOTS, 1]] },
+      ...[3, 5].map((tick) => ({ tick, items: [[notedSandwich, 2]] })),
+    ], "the boots success gives boots alone; each later repeat gives two noted sandwiches");
+    assert.ok(!f.log.some((line) => /fail|stunned/.test(line)), f.log.join(" | "));
+  });
+}

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-31, branch fix/no-fingers-trickster: guaranteed pickpockets override fixed success chances, so Trickster obtains No fingers' builder's boots on the first attempt. Ordinary boots pickpockets retain their flat 25% roll regardless of equipment or chance bonuses. The boots success gives one pair alone; subsequent automatic repeats give two noted triangle sandwiches each (four sandwiches after two repeats), without duplicating the boots or rewarding failures. Source: https://oldschool.runescape.wiki/w/Trickster and existing boots capture coverage. Verified by server/tests/tower-of-life-boots.test.cjs using real plugins for Trailblazer Reloaded and League X, with per-tick loot-tracker assertions. Existing four task statuses remain done; this fixes a relic interaction and makes no broader quest or recording-parity completion claim.",
+  "implementedIn": [
+    "server/tests/tower-of-life-boots.test.cjs"
+  ]
+}
