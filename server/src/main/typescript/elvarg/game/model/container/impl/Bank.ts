@@ -92,6 +92,8 @@ export class Bank extends ItemContainer {
     public static readonly SEARCH_INPUT_MODE = 11;
     /** meslayer_close: closes the chatbox input, if it is in the given mode (or none is open). */
     private static readonly MESLAYER_CLOSE_SCRIPT = 101;
+    /** chatdefault_restoreinput: releases the chat keyboard lock and restores its key listener. */
+    private static readonly RESTORE_CHAT_INPUT_SCRIPT = 2158;
     /** bank_viewcontainer / bank_viewcontainer_obj: which item's contents the bank side shows (a rune pouch's, ...). */
     public static readonly VIEW_CONTAINER_VARBIT = 9727;
     public static readonly VIEW_CONTAINER_OBJ_VARP = 4385;
@@ -1564,6 +1566,11 @@ export class Bank extends ItemContainer {
             varbits[4170 + tab] = player.getBank(tab).shownSlots();
         }
         player.setInterfaceId(Bank.MAIN_INTERFACE_ID);
+        if (opening) {
+            // The cache's bank search script (300) sends IF_CLOSE if a previous interface
+            // left the chat keyboard locked (varc 11).
+            sender.sendInterfaceScript(Bank.RESTORE_CHAT_INPUT_SCRIPT);
+        }
         sender.sendInterfaceScript(917, [-1, -2])
             .sendSubInterface((161 << 16) | 16, Bank.MAIN_INTERFACE_ID, 0, { varps, varbits })
             .sendSubInterface((161 << 16) | 74, Bank.SIDE_INTERFACE_ID, 3, { varps, varbits })

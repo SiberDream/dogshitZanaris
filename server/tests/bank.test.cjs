@@ -154,6 +154,30 @@ test('a new bank opening resets noted withdrawal while an open-bank refresh pres
   assert.equal(player.getPacketSender().getVarbit(3958), 0);
 });
 
+test("opening the bank restores the chat keyboard for Search", async t => {
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(process.cwd());
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const player = new Player(null);
+  player.setUsername("banksearch");
+  t.mock.method(player, "getSession", () => ({ sendClientPacket: () => true }));
+  t.mock.method(require("../dist/game/definition/WorldDefinition"), "getWorldDefinition", () => ({ name: "Test" }));
+  const sender = player.getPacketSender();
+  const scripts = t.mock.method(sender, "sendInterfaceScript");
+  const restoresChat = ({ arguments: [id] }) => id === 2158;
+
+  player.getBank().open();
+  assert.equal(scripts.mock.calls.filter(restoresChat).length, 1,
+    "a stale chat keyboard lock would make the cache close the bank on Search");
+
+  player.getBank().open();
+  assert.equal(scripts.mock.calls.filter(restoresChat).length, 1, "refreshing the bank leaves the search input alone");
+
+  sender.sendInterfaceRemoval();
+  player.getBank().open();
+  assert.equal(scripts.mock.calls.filter(restoresChat).length, 2, "reopening restores the keyboard again");
+});
+
 test("depositing a note banks the item it notes, not the item before it", () => {
   const player = createPlayer();
   player.getInventory().add(new Item(LAVA_BATTLESTAFF_NOTE, 2), false);
