@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Area unlocks",
+  "note": "2026-12-31, branch fix/league-zone-borders: Misthalin includes Oziach’s house and the southern Edgeville ditch approach. Kandarin includes Vanessa’s shop, its approach and the adjacent Catherby wheat field, extending the earlier Catherby beach and fishing shop fix (https://github.com/RSPSApp/tsps/pull/6563). Audited the cached surface square joins, populated tiles around the published Misthalin outline, and local transport endpoints. The Salve’s east bank now belongs to Morytania, Paterdomus stays in Misthalin, and the Observatory Dungeon and Smoke Devil Dungeon routes belong to Kandarin. The world map shades the exact locked tiles at mixed borders. Verified by server/tests/league-areas.test.cjs, server/tests/league-locked-areas.test.cjs and headless League X walks through Oziach’s door and into Vanessa’s shop with Asgarnia locked. Exact live borders around Catherby and the Smoky cave are still unknown, so those two outlines follow the local cache scenery. Other unassigned underground destinations require individual evidence. Stock interface acceptance remains in progress and task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-areas.json",
+    "server/plugins/modes/leagueareas/Regions.LeagueAreaUnlocks.js",
+    "server/tests/league-locked-areas.test.cjs"
+  ]
+}

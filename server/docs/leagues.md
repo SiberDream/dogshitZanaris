@@ -2507,7 +2507,9 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   sampling each tile at its centre (`x + 0.5`, `y + 0.5`) with the crossing rule; outline edges
   are not included separately.
   The northeast Lumbridge squares use the Wiki's mainland Misthalin outline, leaving Al Kharid's
-  mine outside it. Explicit underground squares include the Chasm of Tears and the Dorgesh-Kaan
+  mine outside it. The same outline covers Oziach’s house on the west side of Edgeville and keeps
+  Paterdomus with Misthalin and the Salve’s east bank with Morytania. The cache’s ditch locs keep
+  Edgeville’s southern ditch approach open to Misthalin. Explicit underground squares include the Chasm of Tears and the Dorgesh-Kaan
   mine; they do not inherit the Desert from the unrelated surface square. A league's `overrides` reassign squares (the Stranglewood: Kourend in
   Trailblazer Reloaded, Varlamore in Raging Echoes), an unnamed underground square (map y >= 100)
   follows its surface square (the Wiki's "underground areas with an entrance in X"; Taverley
@@ -2519,10 +2521,14 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   names is open to everyone: instances, Death's Office, the POH, random events, the essence mine,
   Tutorial Island (the Wiki's accommodations). The surface-offset fallback remains an
   approximation of entrance ownership, not an authoritative dungeon map. Known approximations
-  of the remaining grid: map square 44,53 (Catherby's beach and Harry's Fishing Shop) is wholly Kandarin, including White Wolf Mountain's southern slopes and the white wolves there, since the Wiki puts the mountain on the Kandarin/Asgarnia border and gives no tile outline (Asgarnia's rect starts at 44,54), the River Salve's east bank at Paterdomus with Misthalin, the Citharede Abbey and the
+  of the remaining grid: map square 44,53 (Catherby's beach and Harry's Fishing Shop) is wholly Kandarin, including White Wolf Mountain's southern slopes and the white wolves there, since the Wiki puts the mountain on the Kandarin/Asgarnia border and gives no tile outline (Asgarnia's rect starts at 44,54), the Citharede Abbey and the
   Giants' Plateau east of Al Kharid (the map square holding the abbey's own cabbage field) with the
   desert while the Abandoned Mine in the square below stays Morytania, Tutorial Island's eastern
-  tip with the desert. `league:area-at { x, y }` answers for any tile.
+  tip with the desert. A local outline fits Vanessa’s farming shop and the adjacent wheat field
+  into Kandarin using cache scenery. White Wolf Mountain beyond the shop remains Asgarnia.
+  Another outline connects the Smoke Devil Dungeon’s surface entrance to Kandarin, and explicit
+  square entries keep its dungeon and the Observatory Dungeon with Kandarin.
+  `league:area-at { x, y }` answers for any tile.
 - **Enforcement** (a main character is never asked): a map-square change into a locked square
   (`onPlayerMapSquareChange`, once per square crossed, by a step or by a teleport, ladder, boat or
   dialogue) goes back to where it started when that is open (the Wiki's magical barriers, at
@@ -2582,7 +2588,7 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   client's `game/worldMap/WorldMapLockedAreas.ts`): the live client draws it itself from state this
   server never sent (the recorded world map opens with no league packet, 227/00070 tick 258), so
   here the server sends the ground the character may not enter: whole locked map squares, and
-  8 x 8 blocks of the mixed squares (judged at each block's centre tile), surface only, adjacent
+  rectangles covering the locked tiles in mixed squares, surface only, adjacent
   rects joined (about 100 for a new character, about 2 KB). It is sent with the league's content
   at login and again at each unlock. The client shades them dark grey (ours: no recording shows
   the colour), cut to the part of each rect that is on the map. Seen working in a browser:

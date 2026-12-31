@@ -8,36 +8,53 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 
 let Common, Regions;
-const AREAS = (ids) => ({ getAttribute: () => ids, getProfile: () => "league" });
+const AREAS = (type, ids) => ({
+  getAttribute: key => ({ "league:type": type, "league:areas": ids })[key],
+  getProfile: () => "league",
+});
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   Common = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
   Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
   const core = PluginManager.getCoreApi();
-  Common.init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent() {}, onCustomEvent() {}, persistAttribute() {} });
+  const api = { core, getPluginConfig: (key, fallback) => fallback };
+  require("../plugins/modes/league/Common.LeagueMode").init(api);
+  Common.init(api);
 });
 
 const covers = (rects, x, y) => rects.some(([minX, minY, maxX, maxY]) => x >= minX && x <= maxX && y >= minY && y <= maxY);
 
 test("a Demonic Pacts character: only Varlamore is open at first; unlocking Karamja clears Brimhaven, and Lumbridge, which the league never offers, stays shaded", () => {
-  const start = Regions.lockedRects(6, AREAS([21]));
+  const start = Regions.lockedRects(6, AREAS(6, [21]));
   assert.ok(covers(start, 3222, 3218), "Lumbridge locked");
   assert.ok(covers(start, 2777, 3173), "Brimhaven locked");
   assert.ok(!covers(start, 1647, 3108), "Civitas illa Fortis open");
-  const karamja = Regions.lockedRects(6, AREAS([21, 2]));
+  const karamja = Regions.lockedRects(6, AREAS(6, [21, 2]));
   assert.ok(!covers(karamja, 2777, 3173), "Brimhaven open");
   assert.ok(covers(karamja, 3222, 3218));
   assert.ok(karamja.length < start.length);
 });
 
 test("the shading agrees with the entry rule at every rect's centre, surface only, and open ground is never shaded", () => {
-  const player = AREAS([1, 2]);
+  const player = AREAS(5, [1, 2]);
   const rects = Regions.lockedRects(5, player);
   assert.ok(rects.length > 0);
   for (const [minX, minY, maxX, maxY] of rects) {
     assert.ok(minY < 100 * 64, "surface");
     const x = minX + ((maxX - minX + 1) >> 1), y = minY + ((maxY - minY + 1) >> 1);
     assert.equal(Regions.isOpen(5, player, x, y), false, `${x},${y}`);
+  }
+});
+
+test("shading follows each tile at Oziach's house, the ditch, Vanessa's shop and the Salve", () => {
+  const player = AREAS(5, [1, 2, 4]);
+  const rects = Regions.lockedRects(5, player);
+  for (const [mapX, mapY] of [[47, 54], [48, 55], [44, 54], [53, 54]]) {
+    for (let x = mapX * 64; x < (mapX + 1) * 64; x++) {
+      for (let y = mapY * 64; y < (mapY + 1) * 64; y++) {
+        assert.equal(covers(rects, x, y), !Regions.isOpen(5, player, x, y), `${x},${y}`);
+      }
+    }
   }
 });

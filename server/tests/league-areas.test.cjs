@@ -2240,3 +2240,57 @@ test("a teleport cast without runes is refused in one line", () => {
   assert.equal(core.SpellTeleports.handleSelf(player, "Varrock Teleport"), true);
   assert.equal(player.sent.messages.length, from + 1, player.sent.messages.slice(from).join(" | "));
 });
+
+test("Edgeville and Catherby keep their shops, with nearby locked areas still enforced", (t) => {
+  const player = character("border-shops", "league-x", { login: false });
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [MISTHALIN, KANDARIN]);
+
+  for (const [name, x, y, owner] of [
+    ["Oziach's doorway", 3070, 3515, MISTHALIN],
+    ["Oziach", 3069, 3517, MISTHALIN],
+    ["Edgeville side of the ditch", 3087, 3520, MISTHALIN],
+    ["Wilderness side of the ditch", 3087, 3523, WILDERNESS],
+    ["Edgeville Monastery", 3052, 3490, ASGARNIA],
+    ["Catherby approach to Vanessa's shop", 2816, 3458, KANDARIN],
+    ["Vanessa", 2820, 3463, KANDARIN],
+    ["Catherby's wheat field", 2821, 3472, KANDARIN],
+    ["Harry's Fishing Shop", 2834, 3445, KANDARIN],
+    ["White Wolf Mountain", 2845, 3483, ASGARNIA],
+  ]) {
+    assert.equal(areaAt(x, y, { league: 9 }), owner, name);
+    const event = { player, destination: at(x, y), allow: true };
+    hooks.onCanTeleport(event);
+    assert.equal(event.allow, [MISTHALIN, KANDARIN].includes(owner), name);
+  }
+
+  // Enter the mixed square, then try continuing to its locked side.
+  for (const [start, open, locked] of [
+    [[3072, 3514], [3071, 3514], [3063, 3514]],
+    [[2815, 3458], [2816, 3458], [2826, 3458]],
+  ]) {
+    const walker = movingCharacter(t, "border-walker-" + start[0], ...start, "league");
+    walker.setAttribute("league:areas", [MISTHALIN, KANDARIN]);
+    step(walker, ...open);
+    assert.ok(walker.getLocation().equals(at(...open)), "the ordinary walk reaches the shop side");
+    walker.setLocation(at(...locked));
+    assert.ok(walker.getLocation().equals(at(...open)), "the same-square boundary keeps the walker on the shop side");
+    assert.equal(walker.sent.messages.at(-1), "You haven't unlocked that area yet.");
+  }
+});
+
+test("the border audit keeps the Salve banks and two Kandarin dungeon approaches in their own areas", () => {
+  for (const league of [2, 4, 5, 6, 9]) {
+    for (const [name, x, y, owner] of [
+      ["Paterdomus altar", 3416, 3488, MISTHALIN],
+      ["Temple trapdoor", 3422, 3485, MISTHALIN],
+      ["East bank ghoul", 3427, 3463, MORYTANIA],
+      ["Mort Myre snail", 3413, 3410, MORYTANIA],
+      ["Observatory kitchen", 2335, 9350, KANDARIN],
+      ["Observatory Dungeon", 2355, 9394, KANDARIN],
+      ["Smoke Devil cave approach", 2415, 3062, KANDARIN],
+      ["Smoke Devil Dungeon", 2404, 9415, KANDARIN],
+      ["Poison Waste sewer", 2322, 3101, TIRANNWN],
+    ]) assert.equal(areaAt(x, y, { league }), owner, `league ${league}: ${name}`);
+  }
+});

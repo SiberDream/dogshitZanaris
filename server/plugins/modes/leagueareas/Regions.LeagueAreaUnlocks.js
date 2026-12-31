@@ -117,25 +117,36 @@ function isOpenAt(type, player, location) {
   return isOpen(type, player, location.getX(), location.getY());
 }
 
-/** A mixed square is shaded in blocks this many tiles wide, each by its centre tile (ours). */
-const BLOCK = 8;
-
 /**
- * The surface ground the character may not stand on, as [minX, minY, maxX, maxY] tile rects: whole
- * locked map squares, and 8 x 8 blocks of the mixed squares. For the world map's shading.
+ * The surface ground the character may not stand on, as [minX, minY, maxX, maxY] tile rects.
+ * Whole squares need one check. Mixed squares combine each row's locked runs into rects.
  */
 function lockedRects(type, player) {
   const index = indexFor(type);
-  const squares = new Set([...index.keys(), ...tilesByLeague.get(type).keys()]);
+  const tiles = tilesByLeague.get(type);
+  const squares = new Set([...index.keys(), ...tiles.keys()]);
   const rects = [];
+  const unlocked = new Set(Common.unlocked(player));
+  const offered = Common.league(type).areas;
+  const locked = (area) => area !== null && (!offered.includes(area) || !unlocked.has(area));
   for (const square of squares) {
     if ((square & 0xff) >= UNDERGROUND_ROWS) continue;
     const minX = (square >> 8) * 64, minY = (square & 0xff) * 64;
-    const size = tilesByLeague.get(type).has(square) ? BLOCK : 64;
-    for (let x = minX; x < minX + 64; x += size) {
-      for (let y = minY; y < minY + 64; y += size) {
-        if (!isOpen(type, player, x + (size >> 1), y + (size >> 1))) rects.push([x, y, x + size - 1, y + size - 1]);
+    if (!tiles.has(square)) {
+      if (locked(index.get(square) ?? null)) rects.push([minX, minY, minX + 63, minY + 63]);
+      continue;
+    }
+    for (let y = minY; y < minY + 64; y++) {
+      let start = null;
+      for (let x = minX; x < minX + 64; x++) {
+        if (locked(areaAt(type, x, y))) {
+          start ??= x;
+        } else if (start !== null) {
+          rects.push([start, y, x - 1, y]);
+          start = null;
+        }
       }
+      if (start !== null) rects.push([start, y, minX + 63, y]);
     }
   }
   return stacked(rects);
