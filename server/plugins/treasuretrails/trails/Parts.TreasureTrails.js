@@ -13,6 +13,7 @@ const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
 const { byName } = require("./Tiers.TreasureTrails");
+const NPC_SPAWNS = require("../../../data/definitions/npc-spawns.json");
 const PASS = ["treasure-trails-master", "treasure-trails-master-with-inventory-space-available"];
 const NO_SPACE = "Hey, I have something for you but you don't have any space for it!";
 // Chathead sequences, by their cache names.
@@ -67,6 +68,29 @@ function owns(player, trail, index) {
  * "re-obtained" by solving it again). */
 function open(player, trail, index) {
   return !trail.state.found?.[index] || !owns(player, trail, index);
+}
+
+function partDestination({ trail, request }) {
+  const { player } = request;
+  if (!Array.isArray(trail.state.parts) || trail.state.parts.length !== Runtime.TORN_PARTS.length) return;
+  const index = trail.state.parts.findIndex((row, index) => open(player, trail, index));
+  if (index < 0) {
+    request.combine = true;
+    return;
+  }
+  const step = Runtime.data(trail.tier).byRow.get(trail.state.parts[index]);
+  if (!step) return;
+  request.target = step.target;
+  request.family = step.family;
+  request.location = step.location;
+  request.exact = step.target === "coord";
+  const requirement = Runtime.MASTER_PARTS.conditions[step.key]?.requirementEvent;
+  if (requirement) {
+    const spot = { player };
+    api.emitCustomEvent(requirement, spot);
+    const spawn = spot.ready && spot.npcId != null && NPC_SPAWNS.find(entry => entry.id === spot.npcId);
+    request.location = spawn ? { x: spawn.x, y: spawn.y, z: spawn.level } : null;
+  }
 }
 
 /**
@@ -258,6 +282,7 @@ module.exports = function attachParts(pluginApi) {
   core = api.core;
   api.onBeforeNpcInteraction(talk);
   api.onBeforeObjectInteraction(search);
+  api.onCustomEvent("treasure-trails:part-destination", partDestination);
   attachDig(api, dig);
   for (const part of [1, 2, 3]) api.onItemAction(`Torn clue scroll (part ${part})`, { Combine: combine, Inspect: inspect });
 };

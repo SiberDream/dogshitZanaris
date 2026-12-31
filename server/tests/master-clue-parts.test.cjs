@@ -178,18 +178,22 @@ test("Viggora gives his part at each of his three spots, within Curse of the Emp
   // His ghosts in the order of the miniquest's three sequences.
   for (const [i, id] of [6117, 6122, 6123].entries()) {
     const { x, y, level } = require("../data/definitions/npc-spawns.json").find((entry) => entry.id === id);
-    const f = actor(t, VIGGORA, { at: [x, y - 1, level], names: [ROBIN, EWESEY, VIGGORA], attributes: { "curse-of-the-empty-lord:sequence": i + 1 } });
+    const f = actor(t, VIGGORA, { at: [x, y - 1, level], names: [VIGGORA, ROBIN, EWESEY], attributes: { "curse-of-the-empty-lord:sequence": i + 1 } });
     // The last stage before the end: Dhalak has sent the player to him.
     h.quest(key).setStage(f.player, h.quest(key).completionValue - 1);
+    Runtime.read({ player: f.player, slot: 0 });
+    const destination = { player: f.player };
+    h.PM.emitCustomEvent("treasure-trails:current-step", destination);
+    assert.deepEqual(destination.location, { x, y, z: level });
     f.player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
     f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(I.GHOSTSPEAK_AMULET, 1));
     h.PM.emitCustomEvent("equipment:changed", { player: f.player });
     const npc = h.spawn(f, id, [x, y, level]);
     npc.setScriptedMovement(true);
-    const said = await handOver(f, npc, 3);
+    const said = await handOver(f, npc, 1);
     assert.equal(said.length, 2, String(id));
     assert.equal(said[1], HANDED);
     assert.deepEqual(f.heads, [CHATHAP1]);
-    assert.deepEqual(found(f), [false, false, true]);
+    assert.deepEqual(found(f), [true, false, false]);
   }
 });

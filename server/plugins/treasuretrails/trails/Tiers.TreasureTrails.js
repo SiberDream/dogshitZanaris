@@ -11,6 +11,7 @@
 // https://x.com/JagexAsh/status/1791072390098657427: "Category is rolled first, then clue within that category. For
 // master clues, the categories have equal weighting"; "other tiers handle that differently", but not how).
 const META_PREFIX = "treasure-trails:";
+const LAST_READ_ATTRIBUTE = "treasure-trails:last-read";
 const completedAttribute = tier => `${META_PREFIX}${tier.name}-completed`;
 
 /** Puzzle image by the end of the clue's gameval name ("trail_clue_hard_riddle014", "trail_hard_anagram_exp9"). */
@@ -66,4 +67,4 @@ function stepsLine(completed, tier) {
   return `You have completed ${completed} ${completed === 1 ? "step" : "steps"} on this ${tier} clue scroll.`;
 }
 
-module.exports = { TIERS, byName, META_PREFIX, completedAttribute, sharedCompletedCount, trailStarted, stepDone, stepsLine };
+module.exports = { TIERS, byName, META_PREFIX, LAST_READ_ATTRIBUTE, completedAttribute, sharedCompletedCount, trailStarted, stepDone, stepsLine };

@@ -375,7 +375,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `slayer:task-available` | Slayer, for each task, boss task and Konar area a master could give | `{ player, master, task, bossId, area, wilderness, counts(npcId, name), available }`: set `available` false to leave it out (a league's locked areas) |
 | `fairy-rings:destinations`, `spirit-trees:destinations` | FairyRings, SpiritTrees | `{ list }` -> `{ code, name, location }` for every ring with a destination; `{ player, list }` -> `{ name, location }` for the trees the player could travel to now |
 | `construction:jewellery-box-destinations` | Construction's jewellery box | `{ player, list }` -> `{ label, location, wildernessLevel }` for the ornate box's destinations (its jewellery's Wilderness level: 30 for dragonstone pieces) |
-| `treasure-trails:stashes`, `treasure-trails:current-step` | Treasure Trails | `{ list }` -> `{ tier, location }` for every STASH unit; `{ player, location, target }`: where the clue read last leads, while that trail is carried; `requirement-waived` now carries `itemId` (Falo's item) |
+| `treasure-trails:stashes`, `treasure-trails:current-step` | Treasure Trails | `{ list }` -> `{ tier, location }` for every STASH unit; `{ player }` -> `{ location, target, exact }` for the last-read carried trail, or `combine` when all three torn parts are owned; `requirement-waived` carries `itemId` (Falo's item) |
 | `magic:spell-unlocked` | the Mage Arena's god spells | `{ player, spellId, unlocked }` asked before a locked spell is refused |
 | `slayer:bracelet`, `slayer:remote-task` | Slayer | `{ player, npc, bracelet, chance, consumeCharge }` for the bracelet of slaughter (`"slaughter"`) and the expeditious bracelet (`"expeditious"`); `{ player, allowed }` after a gem, ring or helmet check: a new task from the last master or a cancel, from anywhere |
 | `object:operated` | the object interaction pipeline (`ObjectActionPacketListener`), when a loc's menu option was answered by a plugin or the engine's own Bank | `{ player, object, objectId, option, location }`: `option` is the menu option lower-cased ("open", "bank", "fire", "fill"); a click no plugin took and no engine option covers is silent, so a mere attempt is no deed |
@@ -1610,11 +1610,13 @@ that live reads the completion rather than the cape is inferred, as both changed
   switches Activate between noting and unnoting (ours: the Wiki does not say). Not here: Guardians
   of the Rift's essence rule.
 - **Clue Compass** (Raging Echoes tier 3): the compass goes to any STASH unit, built or not, and
-  to Falo the Bard; Current-step to where the clue read last leads (not a step that asks for a
-  kill, nor a hot-cold step's spot: ours), from any Wilderness level, onto the nearest open tile
-  when the spot is solid; used on Falo it is the item he asks for. The Wiki's three Varlamore
-  units left out near the Twilight Temple count here. Not here: beginner clues' Current-step
-  (their trails are kept apart).
+  to Falo the Bard. Current-step uses the last-read carried clue across all tiers, skips kill
+  steps, and takes the player to the assigned dig tile for hot/cold clues. A three-part master cryptic
+  targets the first unfinished part in clue order on each click. Once all three parts are owned,
+  it prompts the player to combine them. Clue contracts use the same destinations and spend one
+  contract when the teleport starts. The compass works at any Wilderness level and uses a nearby
+  open tile for blocked NPC and object destinations. Used on Falo it fulfils his item request.
+  The three Twilight Temple-area STASH units also count here.
 - **Bank Heist** (Raging Echoes tier 3, Demonic Pacts tier 3): in Raging Echoes (and Grid Master) the
   Banker's briefcase's Teleport opens interface 187's menu, "Bank Heist teleports", with live's 113
   banks in live's order (rsprox 234/3278); one in an area not unlocked, behind the Wiki's quest for it, whose guild the character

@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-31, branch fix/clue-current-step: Clue Compass and Conniving Clues contracts resolve the last-read carried clue across all tiers, including beginner clues. Hot/cold travels to the assigned dig tile. Three-part master clues target the first unfinished part in clue order without rereading, use the player's Viggora location and prompt to combine when all parts are owned. A blocked contract teleport spends no contract. Public references: https://oldschool.runescape.wiki/w/Clue_compass_(item) for the last-read rule and https://oldschool.runescape.wiki/w/Treasure_Trails/Guide/Cryptic_clues/Master for torn parts. The requested hot/cold and part-priority behavior has no matching live recording verified. Covered by server/tests/league-relic-effects-items.test.cjs and server/tests/master-clue-parts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/league-relic-effects-items.test.cjs",
+    "server/tests/master-clue-parts.test.cjs"
+  ]
+}

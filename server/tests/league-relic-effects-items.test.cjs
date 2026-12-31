@@ -33,6 +33,7 @@ let realTeleport;
 let realCheckReqs;
 let Unlock;
 let TrailRuntime;
+let BeginnerRuntime;
 let MageArena;
 
 before(async () => {
@@ -88,12 +89,14 @@ before(async () => {
   require("../plugins/world/FairyRings.plugin").register(api);
   require("../plugins/world/SpiritTrees.plugin").register(api);
   require("../plugins/treasuretrails/TreasureTrails.plugin").register(api);
+  require("../plugins/treasuretrails/BeginnerTreasureTrails.plugin").register(api);
   require("../plugins/skills/construction/Core.Construction").init(api);
   require("../plugins/skills/construction/JewelleryBox.Construction").attachJewelleryBoxes(api);
   MageArena = require("../plugins/minigames/magearena/Spells.MageArena");
   MageArena(api);
   Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
   TrailRuntime = require("../plugins/treasuretrails/trails/Runtime.TreasureTrails");
+  BeginnerRuntime = require("../plugins/treasuretrails/beginner/Runtime.BeginnerTreasureTrails");
   // The teleport itself is the core's; the relics' choice of where is what is checked here.
   realTeleport = core.TeleportHandler.teleport;
   realCheckReqs = core.TeleportHandler.checkReqs;
@@ -471,6 +474,109 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
   assert.equal(falo(who.relic, I.LOGS), false, "not any item (that is Treasure Arbiter)");
   for (const player of others(who)) assert.equal(falo(player, I.CLUE_COMPASS), false, player.getUsername());
 });
+
+function clueDestination(player, contract, destination) {
+  const before = teleports.length;
+  const charges = player.getInventory().getAmount(I.CLUE_CONTRACT);
+  if (contract) click("Clue contract", "Teleport-to-clue", player);
+  else click("Clue compass", "Current-step", player);
+  assert.equal(teleports.length, before + Number(Boolean(destination)), player.messages.at(-1));
+  assert.equal(player.getInventory().getAmount(I.CLUE_CONTRACT), charges - Number(contract && !!destination));
+  if (destination) assert.deepEqual(at(teleports.at(-1)), [destination.x, destination.y, destination.z ?? 0]);
+}
+
+function readClue(player, tier, itemId, metaKey, row, state = {}) {
+  const item = new Item(itemId, 1).setMetaValue(metaKey, {
+    version: 1, token: tier + row, revision: 0, row, completed: 0, length: 2, ...state,
+  });
+  player.getInventory().setItem(0, item);
+  click(`Clue scroll (${tier})`, "Read", player);
+  return item;
+}
+
+for (const contract of [false, true]) {
+  const tool = contract ? "Clue contract" : "Clue Compass";
+  const playerWithTool = () => {
+    const player = contract
+      ? character("contract", "league", { 3: 2 }, 6)
+      : character("compass", "league-x", { 1: "clue-compass" }, 9);
+    if (contract) player.getInventory().setItem(27, new Item(I.CLUE_CONTRACT, 20));
+    return player;
+  };
+
+  test(`${tool}: all beginner clue types, including the assigned hot/cold dig tile`, () => {
+    const player = playerWithTool();
+    const catalogue = BeginnerRuntime.data();
+    const spot = catalogue.hotcold[0];
+    const steps = new Map(catalogue.steps.map(step => [step.kind, step]));
+    assert.equal(steps.size, 6);
+    for (const [kind, step] of steps) {
+      readClue(player, "beginner", catalogue.scroll, BeginnerRuntime.TRAIL_META, step.row, { hotcold: spot.row });
+      clueDestination(player, contract, kind === "hotcold" ? spot.location : step.location);
+    }
+    const map = steps.get("map");
+    const first = readClue(player, "beginner", catalogue.scroll, BeginnerRuntime.TRAIL_META, map.row);
+    const tier = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").byName.get("easy");
+    const easy = TrailRuntime.data(tier).rollable.find(step => step.family === "map");
+    const second = readClue(player, "easy", easy.itemId, TrailRuntime.metaKey(tier), easy.row);
+    clueDestination(player, contract, easy.location);
+    player.getInventory().setItem(1, second);
+    player.getInventory().setItem(0, first);
+    click("Clue scroll (beginner)", "Read", player);
+    clueDestination(player, contract, map.location);
+    player.getInventory().deleteAtSlot(0, 1);
+    clueDestination(player, contract, null);
+    assert.match(player.messages.at(-1), /Read a Clue Scroll/);
+  });
+
+  test(`${tool}: three-part master tracks out-of-order digs without a reread`, () => {
+    const player = playerWithTool();
+    const tier = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").byName.get("master");
+    const catalogue = TrailRuntime.data(tier);
+    const parent = catalogue.steps.find(step => step.family === "skillchallenge" && step.target === "none");
+    const parts = catalogue.parts.filter(step => step.target === "coord" && !step.requirements.length).slice(0, 3);
+    assert.equal(parts.length, 3);
+    const metaKey = TrailRuntime.metaKey(tier);
+    const clue = readClue(player, "master", parent.itemId, metaKey, parent.row,
+      { length: 6, parts: parts.map(part => part.row), found: [false, false, false] });
+    const dig = index => {
+      const { x, y, z } = parts[index].location;
+      player.setLocation(new Location(x, y, z));
+      hooks.onCanUseItem({ player, itemId: I.SPADE, option: "Dig", allow: true });
+      assert.ok(clue.getMetaValue(metaKey).found[index]);
+    };
+    clueDestination(player, contract, parts[0].location);
+    dig(1);
+    clueDestination(player, contract, parts[0].location);
+    dig(0);
+    clueDestination(player, contract, parts[2].location);
+    dig(2);
+    clueDestination(player, contract, null);
+    assert.match(player.messages.at(-1), /Combine the torn clue scroll parts/);
+
+    player.getInventory().deleteNumber(core.CacheDefinitions.getObjId("trail_master_part1"), 1);
+    clueDestination(player, contract, parts[0].location);
+  });
+
+  test(`${tool}: master hot/cold assigns and keeps the dig tile`, () => {
+    const player = playerWithTool();
+    const tier = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").byName.get("master");
+    const catalogue = TrailRuntime.data(tier);
+    const starter = catalogue.steps.find(step => TrailRuntime.MASTER_PARTS.hotColdStarters.includes(step.key));
+    const key = TrailRuntime.metaKey(tier);
+    const clue = readClue(player, "master", starter.itemId, key, starter.row, { length: 6 });
+    const spot = catalogue.hotcold[0];
+    assert.equal(clue.getMetaValue(key).hotcold, undefined);
+    Math.random = () => 0;
+    clueDestination(player, contract, spot.location);
+    assert.equal(clue.getMetaValue(key).hotcold, spot.row);
+    Math.random = () => 0.99;
+    clueDestination(player, contract, spot.location);
+
+    core.TeleportHandler.checkReqs = () => false;
+    clueDestination(player, contract, null);
+  });
+}
 
 test("League X's Clue Compass travels to Falo only after his region is unlocked", (t) => {
   const player = character("x-compass", "league-x", { 1: "clue-compass" }, 9);

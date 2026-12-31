@@ -8,7 +8,7 @@ const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
 const Mage = require("./Mage.TreasureTrails");
 const Tiers = require("./Tiers.TreasureTrails");
-const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = Tiers;
+const { TIERS, META_PREFIX, LAST_READ_ATTRIBUTE, completedAttribute, sharedCompletedCount } = Tiers;
 const SKILL_CHALLENGES = require("./data/skill-challenges.json");
 const NPC_SPAWNS = require("../../../data/definitions/npc-spawns.json");
 const MASTER_PARTS = require("./data/master-parts.json");
@@ -1070,20 +1070,39 @@ function holdsKillStep(request) {
   request.tokens = [...(request.tokens ?? []), ...tokens];
 }
 
-/** The trail whose clue the player read last ("treasure-trails:current-step"). */
-const LAST_READ_ATTRIBUTE = "treasure-trails:last-read";
+/** Assign the dig target once, when Jorral, the device or a clue teleport first needs it. */
+function aimHotCold(player, trail) {
+  const current = stillHeld(player, trail);
+  if (!current) return null;
+  const catalogue = data(current.tier);
+  if (current.state.hotcold != null) return catalogue.byRow.get(current.state.hotcold);
+  const target = pick(League.openSteps(player, catalogue.hotcold), Math.random);
+  current.item.setMetaValue(metaKey(current.tier), { ...current.state, hotcold: target.row, previous: null });
+  player.getInventory().refreshItems();
+  return target;
+}
 
 /**
  * "treasure-trails:current-step" { player, location, target }: where the clue the player read last
- * leads (a league relic's clue compass), while that trail is still carried; `target` is the step's
- * kind of goal ("npc", "loc", "kill", "coord", ...) and `family` its step's ("hotcold", "emote", ...).
+ * leads while that trail is carried. A three-part cryptic supplies the first open part, or
+ * sets `combine` once all three parts are owned.
  * BIP needs an exact landing, like a fairy-ring teleport, so the player can dig on the ring itself.
  */
 function currentStep(request) {
   if (!request?.player) return;
   const last = request.player.getAttribute(LAST_READ_ATTRIBUTE);
   const trail = last && trails(request.player).find((entry) => entry.tier.name === last.tier && entry.state.token === last.token);
-  if (!trail?.step?.location) return;
+  if (!trail) return;
+  if (isThreePart(data(trail.tier), trail.step)) {
+    api.emitCustomEvent("treasure-trails:part-destination", { trail, request });
+    return;
+  }
+  if (MASTER_PARTS.hotColdStarters.includes(trail.step.key)) {
+    request.location = aimHotCold(request.player, trail)?.location;
+    request.family = "hotcold";
+    request.exact = true;
+    return;
+  }
   request.location = trail.step.location;
   request.target = trail.step.target ?? null;
   request.family = trail.step.family ?? null;
@@ -1124,4 +1143,5 @@ module.exports = function attachTreasureTrails(pluginApi) {
 
 Object.assign(module.exports, { sendMasterProgress, META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
   advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, encounterOn, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
-  songPlayed, emoteReady, answered, clueText, isMasterTask, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });
+  songPlayed, emoteReady, answered, clueText, isMasterTask, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState,
+  aimHotCold });

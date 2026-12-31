@@ -5,7 +5,7 @@ const Data = require("./Data.BeginnerTreasureTrails");
 const { attachDig, isDig, playDig } = require("../trails/Dig.TreasureTrails");
 const Dialogue = require("../trails/Dialogue.TreasureTrails");
 const League = require("../trails/LeagueAreas.TreasureTrails");
-const { TIERS, completedAttribute, sharedCompletedCount, trailStarted, stepDone, stepsLine } = require("../trails/Tiers.TreasureTrails");
+const { TIERS, LAST_READ_ATTRIBUTE, completedAttribute, sharedCompletedCount, trailStarted, stepDone, stepsLine } = require("../trails/Tiers.TreasureTrails");
 const TRAIL_META = "treasure-trails:beginner";
 const COMPLETED_ATTRIBUTE = completedAttribute({ name: "beginner" });
 const COUNT_VARBIT_NAME = "collection_clues_beginner_completed";
@@ -86,6 +86,7 @@ function read(event) {
   const item = clicked(event, data().scroll);
   if (!item) return false;
   const state = stateOf(item, event.player);
+  event.player.setAttribute(LAST_READ_ATTRIBUTE, { tier: "beginner", token: state.token });
   const step = data().byRow.get(state.row);
   const sender = event.player.getPacketSender();
   if (step.kind === "map") sender.sendInterface(step.interfaceId);
@@ -95,6 +96,21 @@ function read(event) {
     sender.sendString(step.kind === "anagram" ? `This anagram reveals<br>who to speak to next:<br><br>${text}` : text, (data().textInterface << 16) | 2);
   }
   return true;
+}
+
+function hotColdTarget(trail) {
+  return data().hotcold.find(target => target.row === trail.state.hotcold);
+}
+
+function currentStep(request) {
+  const last = request.player.getAttribute(LAST_READ_ATTRIBUTE);
+  if (last?.tier !== "beginner") return;
+  const trail = trails(request.player).find(entry => entry.state.token === last.token);
+  if (!trail) return;
+  const { kind, location } = trail.step;
+  request.family = kind;
+  request.location = kind === "hotcold" ? hotColdTarget(trail)?.location : location;
+  request.exact = kind === "map" || kind === "hotcold";
 }
 
 function checkSteps(event) {
@@ -241,7 +257,7 @@ function dig(event) {
   const trail = trails(player, true).find(trail => {
     if (trail.step.kind === "map") return distance(location(player), trail.step.location) === 0;
     if (trail.step.kind !== "hotcold") return false;
-    const target = data().hotcold.find(target => target.row === trail.state.hotcold);
+    const target = hotColdTarget(trail);
     return target && distance(location(player), target.location) <= 4;
   });
   if (!trail) return;
@@ -334,7 +350,7 @@ function feel(event) {
   const trail = trails(event.player, true).find(trail => trail.step.kind === "hotcold");
   // Live shows it as an item box with the device (rsprox 235/01043, 236/03931).
   if (!trail) { itemBox(event.player, data().device, "The strange device is inactive."); return true; }
-  const target = data().hotcold.find(target => target.row === trail.state.hotcold);
+  const target = hotColdTarget(trail);
   const current = distance(location(event.player), target.location);
   event.player.sendMessage(reading(current, trail.state.previous));
   playFeelSound(core, event.player, current);
@@ -380,9 +396,11 @@ module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   // Beginner trails also run on free worlds, where TreasureTrails never attaches the transcripts.
   Dialogue.attach(api);
   api.persistAttribute(COMPLETED_ATTRIBUTE, 0);
+  api.persistAttribute(LAST_READ_ATTRIBUTE, null);
   api.persistAttribute(LAST_FEEL_ATTRIBUTE, -1);
   for (const tier of TIERS) api.persistAttribute(completedAttribute(tier), 0);
   api.onItemAction("Clue scroll (beginner)", { Read: read, "Check steps": checkSteps });
+  api.onCustomEvent("treasure-trails:current-step", currentStep);
   api.onCustomEvent("treasure-trails:box-check", canOpenBox);
   api.onCustomEvent("treasure-trails:clue-gained", ({ player }) => { trails(player, true); });
   api.onItemAction("Strange device", { Feel: feel });

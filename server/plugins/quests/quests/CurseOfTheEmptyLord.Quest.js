@@ -275,7 +275,7 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
   }
 
   /**
-   * VIGGORA_EVENT { player, npc?, ready, here }: Viggora's master clue part needs the miniquest up
+   * VIGGORA_EVENT { player, npc?, ready, here, npcId }: Viggora's master clue part needs the miniquest up
    * to Viggora (Wiki), and his part is handed over only at the player's own spot.
    */
   function answerViggora(request) {
@@ -283,7 +283,8 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
     if (!player) return;
     request.ready = stageOf(player) >= VIGGORA;
     const sequence = sequenceOf(player);
-    request.here = !npc || (sequence > 0 && npc.getId?.() === GHOSTS[VIGGORA].spawns[sequence - 1]);
+    request.npcId = GHOSTS[VIGGORA].spawns[sequence - 1];
+    request.here = !npc || (request.npcId != null && npc.getId?.() === request.npcId);
   }
 
   const JOURNAL_STEPS = [

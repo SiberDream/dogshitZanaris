@@ -9,7 +9,6 @@
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
-const League = require("./LeagueAreas.TreasureTrails");
 // The beginner device's bands and Feel lines are the master device's too (Wiki "Treasure Trails/Guide/Hot
 // Cold", rsprox 236/3931).
 const { reading, playFeelSound, helpHotCold } = require("../beginner/Runtime.BeginnerTreasureTrails");
@@ -40,7 +39,6 @@ const DAMAGE = [3, 8];
 let api;
 let core;
 
-const pick = (entries, random = Math.random) => entries[Math.floor(random() * entries.length)];
 const location = entity => ({ x: entity.getLocation().getX(), y: entity.getLocation().getY(), z: entity.getLocation().getZ() });
 const distance = (a, b) => a.z === b.z ? Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) : Infinity;
 
@@ -90,16 +88,6 @@ function masterTrails(player) {
   return Runtime.trails(player).filter(trail => Runtime.data(trail.tier).oneItem);
 }
 
-/** The clue now points at a random master hot/cold target; it keeps one it already has. */
-function aim(player, trail, random = Math.random) {
-  const current = Runtime.stillHeld(player, trail);
-  if (!current || current.state.hotcold) return;
-  // The target is in an area the player has unlocked (the same league rule as every step).
-  const target = pick(League.openSteps(player, Runtime.data(current.tier).hotcold), random);
-  current.item.setMetaValue(Runtime.metaKey(current.tier), { ...current.state, hotcold: target.row, previous: null });
-  player.getInventory().refreshItems();
-}
-
 function talk(event) {
   if (event.handled) return;
   const { player, npcId, npc } = event;
@@ -114,7 +102,7 @@ function talk(event) {
   }
   if (holds(player, device())) {
     converse(player, npcId, [{ player: ASK_ADVICE, expression: CHATHAP2 }, { npc: ADVICE, expression: CHATNEU3 },
-      { run: () => { aim(player, trail); endChat(player); } }]);
+      { run: () => { Runtime.aimHotCold(player, trail); endChat(player); } }]);
     return;
   }
   converse(player, npcId, [{ player: ASK_HELP, expression: CHATQUIZ2 }, { npc: WHAT_CAN_I_DO(player.getDisplayName()), expression: CHATNEU1 },
@@ -138,7 +126,7 @@ function handOver(player, npcId, trail) {
   }
   player.getInventory().forceAdd(player, new core.Item(device(), 1));
   player.getInventory().refreshItems();
-  aim(player, trail);
+  Runtime.aimHotCold(player, trail);
   converse(player, npcId, [{ itemId: device(), text: HANDED }, { npc: BE_CAREFUL, expression: CHATNEU2 }]);
 }
 
@@ -148,8 +136,8 @@ function activeTrail(player) {
   if (aimed) return aimed;
   const starter = masterTrails(player).find(entry => Runtime.MASTER_PARTS.hotColdStarters.includes(entry.step.key));
   if (!starter) return null;
-  aim(player, starter);
-  return masterTrails(player).find(entry => entry.state.hotcold != null) ?? null;
+  Runtime.aimHotCold(player, starter);
+  return Runtime.stillHeld(player, starter) ?? null;
 }
 
 function feel(event, random = Math.random) {

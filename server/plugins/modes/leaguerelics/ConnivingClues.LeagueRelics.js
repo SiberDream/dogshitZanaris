@@ -7,7 +7,7 @@
  * beginner up to 1-10 master) and, apart, a 1 in 4 chance of a scroll box of its tier. A clue
  * contract's Teleport-to-clue spends one and goes to where the clue read last leads, in the
  * cache's own words when it cannot (league_relic_clue_direct_teleport_item); a step that asks
- * for a kill or a hot-cold spot is refused as the clue compass refuses it.
+ * for a kill is refused as the clue compass refuses it.
  */
 const Common = require("./Common.LeagueRelics");
 const Teleports = require("./Teleports.LeagueRelics");
@@ -67,13 +67,17 @@ function teleportToClue(event) {
   if (!active(player)) return false;
   event.handled = true;
   const [noClue, unreachable] = contractLines();
-  const step = { player, location: null, target: null, family: null };
+  const step = { player, location: null, target: null };
   Common.api.emitCustomEvent("treasure-trails:current-step", step);
+  if (step.combine) {
+    player.sendMessage(Common.message("combineClueParts"));
+    return true;
+  }
   if (!step.location) {
     player.sendMessage(noClue);
     return true;
   }
-  if (step.target === "kill" || step.family === "hotcold") {
+  if (step.target === "kill") {
     player.sendMessage(unreachable);
     return true;
   }

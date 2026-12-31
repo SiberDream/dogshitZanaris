@@ -4,8 +4,7 @@
  * goes to where the clue read last leads (not a step that asks for a kill); Last-destination
  * repeats the last; all in unlocked areas, from any Wilderness level. Used on Falo, it is the
  * item he asks for (Wiki). Not here: the Wiki's three Varlamore units left out near the Twilight
- * Temple (this server's units all count); beginner clues' steps (their trails are kept apart);
- * a hot-cold step (ours: its spot is the puzzle).
+ * Temple (this server's units all count).
  */
 const Common = require("./Common.LeagueRelics");
 const Teleports = require("./Teleports.LeagueRelics");
@@ -62,17 +61,20 @@ function stashes(player) {
 }
 
 function currentStep(player) {
-  const step = { player, location: null, target: null, family: null };
+  const step = { player, location: null, target: null };
   Common.api.emitCustomEvent("treasure-trails:current-step", step);
+  if (step.combine) {
+    player.sendMessage(Common.message("combineClueParts"));
+    return;
+  }
   if (!step.location) {
     player.sendMessage(Common.message("noClueStep"));
     return;
   }
-  // A hot-cold step's spot is the puzzle itself (ours: the compass does not give it away).
-  if (step.target === "kill" || step.family === "hotcold") {
+  if (step.target === "kill") {
     // An item box with the compass, as recorded (rsprox 1768 tick 611: objectbox 193, item 30363, "Click here to continue").
     player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
-      .add(new core.ItemStatementDialogue(0, core.ItemIdentifiers.CLUE_COMPASS, Common.message(step.target === "kill" ? "clueStepKill" : "clueStepHidden"))));
+      .add(new core.ItemStatementDialogue(0, core.ItemIdentifiers.CLUE_COMPASS, Common.message("clueStepKill"))));
     return;
   }
   const { x, y, z } = step.location;
