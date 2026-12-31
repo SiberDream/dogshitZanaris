@@ -27,7 +27,7 @@ function grantRunecraftExperience(api, player, _quest, options = {}) {
 }
 
 module.exports = function registerRuneMysteriesQuest(api) {
-  const { Animation, ItemIdentifiers, NpcIdentifiers } = api.core;
+  const { Animation, ItemIdentifiers, NpcIdentifiers, Skill } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
   /** Chat heads of the player's lines here, kept apart so they don't change other talks' heads. */
   const PLAYER_CHATHEADS = require("../data/rune-mysteries-chatheads.json").player;
@@ -675,7 +675,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
-    xpRewards: [{ amount: RUNECRAFT_EXPERIENCE, label: "Runecraft" }],
+    xpRewards: [{ skillId: Skill.RUNECRAFTING.getIndex(), amount: RUNECRAFT_EXPERIENCE, label: "Runecraft" }],
     onReward: grantRunecraftExperience.bind(null, api),
     completionJingleId: 154,
     completionJingleLengthMs: 5869,

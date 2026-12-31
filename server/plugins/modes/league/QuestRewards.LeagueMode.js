@@ -53,16 +53,7 @@ function finishReward({ player, quest, granted }) {
       if (amount > 0) items.push({ ...item, amount });
     }
   }
-  for (const { skillId, amount } of quest.xpRewards ?? []) {
-    if (!xp.has(skillId) && amount > 0) xp.set(skillId, amount);
-  }
-  const cacheXp = questMetadata(quest, Common.core.CacheDefinitions)?.stat_xp_awarded ?? [];
-  for (let i = 0; i + 1 < cacheXp.length; i += 2) {
-    const id = cacheXp[i], amount = cacheXp[i + 1];
-    const skill = Common.core.Skill.values().find(entry => entry.getClientId() === id);
-    // Cache rewards are recorded in tenths. Some quests hand these over outside the completion scroll.
-    if (skill && amount > 0 && !xp.has(skill.getIndex())) xp.set(skill.getIndex(), amount / 10);
-  }
+  fillMissingQuestXp(quest, xp);
   for (const item of quest.prestigeRewardItems ?? []) {
     if (!items.some(earned => earned.id === item.id)) items.push(item);
   }
@@ -70,6 +61,31 @@ function finishReward({ player, quest, granted }) {
     ...records(player),
     [quest.key]: { stage: quest.getStage(player), claimed: run(player), xp: [...xp], items },
   });
+}
+
+function fillMissingQuestXp(quest, xp) {
+  const { Skill, CacheDefinitions } = Common.core;
+  for (const { skillId, amount } of quest.xpRewards ?? []) {
+    if (Skill.values().some(skill => skill.getIndex() === skillId) && amount > 0 && !xp.has(skillId)) {
+      xp.set(skillId, amount);
+    }
+  }
+  const cacheXp = questMetadata(quest, CacheDefinitions)?.stat_xp_awarded ?? [];
+  for (let i = 0; i + 1 < cacheXp.length; i += 2) {
+    const id = cacheXp[i], amount = cacheXp[i + 1];
+    const skill = Skill.values().find(entry => entry.getClientId() === id);
+    // Cache rewards are recorded in tenths. Some quests hand these over outside the completion scroll.
+    if (skill && amount > 0 && !xp.has(skill.getIndex())) xp.set(skill.getIndex(), amount / 10);
+  }
+}
+
+function savedRewardXp(quest, entries) {
+  if (!entries.some(([id]) => id == null)) return entries;
+
+  // Older completions could store a reward without a skill ID. JSON saves that ID as null.
+  const xp = new Map(entries.filter(([id]) => id != null));
+  fillMissingQuestXp(quest, xp);
+  return [...xp];
 }
 
 /** Carry only the state of completed quests with recorded manual completion. */
@@ -150,7 +166,8 @@ function claim(player, starter, quest, extraXp = []) {
   const record = pending(player, quest);
   const { Inventory, Item, Skill, SkillManager, GameConstants } = Common.core;
   const skills = player.getSkillManager();
-  const awards = [...record.xp, ...extraXp].map(([id, amount]) => [Skill.values().find(skill => skill.getIndex() === id), amount]);
+  const xp = savedRewardXp(quest, record.xp);
+  const awards = [...xp, ...extraXp].map(([id, amount]) => [Skill.values().find(skill => skill.getIndex() === id), amount]);
   if (awards.some(([skill, amount]) => !skill || (!skills.canGainExperience(skill, amount) &&
     skills.getExperience(skill) < SkillManager.MAX_EXPERIENCE))) {
     return player.sendMessage("Enable experience gains for the reward skills before claiming.");
@@ -164,7 +181,7 @@ function claim(player, starter, quest, extraXp = []) {
   }
   const persistence = GameConstants.PLAYER_PERSISTENCE;
   persistence.checkSave(player);
-  player.setAttribute(QUESTS_ATTRIBUTE, { ...records(player), [quest.key]: { ...record, claimed: run(player) } });
+  player.setAttribute(QUESTS_ATTRIBUTE, { ...records(player), [quest.key]: { ...record, xp, claimed: run(player) } });
   inventory.setItems(planned.getCopiedItems());
   inventory.refreshItems();
   for (const [skill, amount] of awards) skills.addExperience(skill, amount);

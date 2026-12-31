@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Rune Mysteries",
+  "note": "2026-12-31, branch fix/prestige-quest-reward-xp. Duke Horacio can reissue the Rune Mysteries reward after League X prestige, including for saves with a missing XP skill ID. The claim restores the air talisman and awards the 500 base Runecraft XP once per prestige. Verified by server/tests/league-x-prestige-quests.test.cjs. This is a League X server mechanic based on a player report. Task statuses and existing parity evidence are unchanged."
+}

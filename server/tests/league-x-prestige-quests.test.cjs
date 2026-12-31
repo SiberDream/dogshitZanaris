@@ -8,18 +8,67 @@ const Prestige = require("../plugins/modes/league/PrestigeState.LeagueMode");
 const RELLEKKA = [2644, 3709, 0];
 const MORD_TILE = [2644, 3710, 0];
 const ISLES = "the_fremennik_isles";
+const DUKE_TILE = [3212, 3220, 1];
+const MANUAL_QUESTS = "league-x:manual-quests";
 
 before(async () => {
   h.key = "cooks_assistant";
-  await h.setup([RELLEKKA], { definitions: true });
+  await h.setup([RELLEKKA, DUKE_TILE], { definitions: true });
 });
 after(() => h.teardown());
 
-function actor(t) {
-  const f = h.actor(t, { at: RELLEKKA, done: [] });
+function actor(t, at = RELLEKKA) {
+  const f = h.actor(t, { at, done: [] });
   f.player.setProfile("league-x");
   f.player.setAttribute("league:type", Prestige.TYPE);
   return f;
+}
+
+for (const completion of ["new completion", "legacy save with captured XP", "legacy save without captured XP"]) {
+  test(`Rune Mysteries rewards pay once after prestige (${completion})`, async (t) => {
+    const { GameConstants, ItemIdentifiers, NpcIdentifiers, Skill, SkillManager } = h.core;
+    const f = actor(t, [3212, 3221, 1]);
+    const { player } = f;
+    const quest = h.quest("rune_mysteries");
+    const manager = player.getSkillManager();
+    const inventory = player.getInventory();
+    const xpBefore = manager.getExperience(Skill.RUNECRAFTING);
+    const runecraft = Skill.RUNECRAFTING.getIndex();
+    assert.equal(quest.complete(player, { scroll: false }), true);
+
+    const records = player.getAttribute(MANUAL_QUESTS);
+    const record = records[quest.key];
+    if (completion === "new completion") {
+      assert.deepEqual(record.xp, [[runecraft, 500]]);
+    } else {
+      const xp = completion === "legacy save with captured XP" ? [[runecraft, 500], [null, 500]] : [[null, 500]];
+      player.setAttribute(MANUAL_QUESTS, { ...records, [quest.key]: { ...record, xp } });
+    }
+    player.setAttribute(Prestige.ATTRIBUTE, { count: 1, relics: ["endless-harvest"] });
+    inventory.resetItems();
+    manager.setExperience(Skill.RUNECRAFTING, xpBefore);
+
+    const duke = h.spawn(f, NpcIdentifiers.DUKE_HORACIO, DUKE_TILE);
+    const claim = async () => {
+      await h.talk(f, duke);
+      await h.choose(f, "Claim rewards for Rune Mysteries");
+    };
+    player.setAttribute(SkillManager.XP_LOCKED_ATTRIBUTE, true);
+    await claim();
+    assert.ok(f.messages.some(({ text }) => text === "Enable experience gains for the reward skills before claiming."));
+    assert.equal(inventory.getAmount(ItemIdentifiers.AIR_TALISMAN), 0);
+    assert.equal(manager.getExperience(Skill.RUNECRAFTING), xpBefore);
+    assert.equal(player.getAttribute(MANUAL_QUESTS)[quest.key].claimed, 0);
+
+    player.setAttribute(SkillManager.XP_LOCKED_ATTRIBUTE, false);
+    await claim();
+    assert.ok(f.messages.some(({ text }) => text === "You claimed your Prestige 1 rewards for Rune Mysteries."));
+    assert.equal(inventory.getAmount(ItemIdentifiers.AIR_TALISMAN), 1);
+    assert.equal(manager.getExperience(Skill.RUNECRAFTING) - xpBefore, 500 * GameConstants.EXPERIENCE_MULTIPLIER * 6);
+    assert.deepEqual(player.getAttribute(MANUAL_QUESTS)[quest.key].xp, [[runecraft, 500]]);
+    await h.talk(f, duke);
+    assert.notEqual(h.shown(f)?.title, "Prestige quest rewards");
+  });
 }
 
 function setLevel(player, skill, level) {
