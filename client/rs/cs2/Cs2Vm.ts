@@ -678,9 +678,9 @@ export class Cs2Vm {
 
     constructor(context: Cs2Context) {
         this.context = context;
-        context.widgetManager?.interfaceClosedListeners?.add((groupId, _modalMode, unloaded) => {
-            // Closing a search interface through its X can bypass the script that releases keyboard focus.
-            if (!unloaded || (this.widgetKeyInputMode !== 2 && this.widgetKeyInputMode !== 3)) return;
+        context.widgetManager?.interfaceClosedListeners?.add((groupId, _modalMode, _unloaded, remainsOpen) => {
+            // A gameframe change can close a search interface while leaving its widgets cached.
+            if (remainsOpen || (this.widgetKeyInputMode !== 2 && this.widgetKeyInputMode !== 3)) return;
             const focusedGroup = this.widgetKeyInputMode === 2
                 ? this.widgetKeyInputTarget
                 : this.widgetKeyInputTarget >>> 16;

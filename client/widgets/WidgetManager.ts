@@ -429,7 +429,10 @@ export class WidgetManager {
      * mounted since: their first real open is still the load the listeners above hear about.
      */
     private readonly groupsLoadedForLookup = new Set<number>();
-    readonly interfaceClosedListeners = new Set<(groupId: number, modalMode: number, unload: boolean) => void>();
+    /** A group can close and stay cached when the gameframe changes. */
+    readonly interfaceClosedListeners = new Set<(
+        groupId: number, modalMode: number, unloaded: boolean, remainsOpen: boolean,
+    ) => void>();
 
     onLoadListener?: (scriptId: number, sourceWidget: WidgetNode) => void;
     /** Invoker for runtime-set onLoad handlers (set via IF_SETONLOAD/CC_SETONLOAD) */
@@ -475,7 +478,7 @@ export class WidgetManager {
         for (const groupId of groupIds) {
             if (retainedGroups.has(groupId)) continue;
             this.onInterfaceClose?.(groupId);
-            for (const listener of this.interfaceClosedListeners) listener(groupId, 0, includeLoadedGroups);
+            for (const listener of this.interfaceClosedListeners) listener(groupId, 0, includeLoadedGroups, false);
         }
     }
 
@@ -2125,7 +2128,7 @@ export class WidgetManager {
      */
     unloadGroup(groupId: number): void {
         if (!this.unloadGroupWidgets(groupId)) return;
-        for (const listener of this.interfaceClosedListeners) listener(groupId, 0, true);
+        for (const listener of this.interfaceClosedListeners) listener(groupId, 0, true, false);
     }
 
     /**
@@ -2712,11 +2715,9 @@ export class WidgetManager {
         this.groupToContainerUid.delete(parent.group);
         // Clear any widget flag overrides for the closed interface group.
         this.clearWidgetFlagsOverridesForGroup(parent.group);
-        const unloaded =
-            unload &&
-            parent.group !== this.rootInterface &&
-            ![...this.interfaceParents.values()].some((other) => other.group === parent.group) &&
-            this.unloadGroupWidgets(parent.group);
+        const remainsOpen = !unload || parent.group === this.rootInterface ||
+            [...this.interfaceParents.values()].some((other) => other.group === parent.group);
+        const unloaded = !remainsOpen && this.unloadGroupWidgets(parent.group);
 
         // Mark widgets dirty - sub-interface change requires redraw
         this.invalidateAll();
@@ -2734,7 +2735,7 @@ export class WidgetManager {
 
         // Notify listeners to clean up click targets for this interface
         this.onInterfaceClose?.(parent.group);
-        for (const listener of this.interfaceClosedListeners) listener(parent.group, parent.type, unloaded);
+        for (const listener of this.interfaceClosedListeners) listener(parent.group, parent.type, unloaded, remainsOpen);
     }
 
     /**

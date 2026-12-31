@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { InputManager } from "../game/InputManager";
 import { WidgetActionRouter } from "../game/widgets/WidgetActionRouter";
+import { loadGameframePaneRedirect } from "../game/widgets/gameframePanes";
 import { processWidgetKeyboardInput } from "../game/widgets/input/widgetKeyboardInput";
 import { Opcodes } from "../rs/cs2/Opcodes";
 import { Script } from "../rs/cs2/Script";
@@ -14,6 +15,8 @@ import { ClientState } from "../game/ClientState";
 import { SpellSelectionController } from "../game/widgets/SpellSelectionController";
 import { buildSelectedSpellPayload } from "../common/spells/selectedSpellPayload";
 import { createSelectedSpellOnNpcPacket } from "../game/selectedSpellPackets";
+import { setCustomInterface } from "../common/gamemode/GamemodeContentStore";
+import { CustomInterfaceRuntime } from "../widgets/custom/CustomInterfaceRuntime";
 
 const { vm } = createCacheVm();
 const wm = vm.context.widgetManager;
@@ -325,6 +328,84 @@ test("Escape closes the bank after the World Map is closed with search focused",
     } finally {
         wm.closeSubInterface(WORLD_MAP_TARGET_UID);
         wm.closeSubInterface(mainModalTarget);
+    }
+});
+
+test("Escape closes text and map clues after a root change drops the focused World Map", () => {
+    const mainModalTarget = (161 << 16) | 16;
+    wm.setRootInterface(161);
+    wm.openSubInterface(WORLD_MAP_TARGET_UID, 595, 1);
+    try {
+        const mapRoot = wm.getWidgetByUid(595 << 16)!;
+        vm.runScriptEvent({ args: mapRoot.onLoad!, widget: mapRoot });
+        vm.run(vm.context.loadScript(1736), [mapRoot.onLoad![12] as number, 0, 1]);
+        assert.equal(vm.lastError, null);
+        assert.equal(vm.widgetKeyInputMode, 3);
+
+        const classicFloater = loadGameframePaneRedirect(vm.context.enumTypeLoader, 164)?.get(WORLD_MAP_TARGET_UID & 0xffff);
+        assert.ok(classicFloater !== undefined && classicFloater >= 0);
+        wm.setRootInterface(164, new Map([[WORLD_MAP_TARGET_UID, (164 << 16) | classicFloater]]));
+        assert.equal(vm.widgetKeyInputMode, 3, "moving the map preserves an active search");
+        wm.setRootInterface(161);
+        assert.equal(wm.getInterfaceParentContainerUid(595), undefined);
+        assert.equal(wm.isGroupLoaded(595), true, "a dropped mount can stay cached");
+
+        vm.context.varManager.setVarbit(4681, 1);
+        for (const group of [203, 346]) { // trail_cluetext and trail_map01
+            wm.openSubInterface(mainModalTarget, group, 0);
+            packets.length = 0;
+            key(27, "Escape");
+            process();
+            assert.deepEqual(packets.map(p => p.packetType), [ClientPacket.IF_CLOSE], `clue interface ${group}`);
+            wm.closeSubInterface(mainModalTarget);
+            release();
+        }
+    } finally {
+        wm.closeSubInterface(WORLD_MAP_TARGET_UID);
+        wm.closeSubInterface(mainModalTarget);
+    }
+});
+
+test("closing the focused Teleports search gives Escape back to the next clue", () => {
+    const { GROUP_ID, COMPONENT, MAIN_MODAL_UID, buildInterface, uid } =
+        require("../../server/plugins/interface/teleportinterface/Layout.TeleportInterface.js");
+    assert.equal(setCustomInterface(buildInterface(["All"])), true);
+    const custom = new CustomInterfaceRuntime({ widgetManager: wm, getCacheSystem: () => undefined,
+        runWidgetScopedClientScript() {}, fetchContent: async () => ({}) });
+    const oldCustom = deps.getCustomInterfaces;
+    const oldClose = wm.onInterfaceClose;
+    deps.getCustomInterfaces = () => custom;
+    wm.onInterfaceClose = (group: number) => custom.onInterfaceClosed(group);
+    try {
+        wm.setRootInterface(161);
+        wm.openSubInterface(MAIN_MODAL_UID, GROUP_ID, 0);
+        custom.onInterfaceOpened(GROUP_ID);
+        assert.equal(custom.getSearchText(), "");
+        key(76, "l");
+        process();
+        assert.equal(custom.getSearchText(), "l");
+        release();
+
+        const frameUid = uid(COMPONENT.FRAME);
+        vm.run(vm.context.loadScript(227), [frameUid], ["Server Teleports"]);
+        assert.equal(vm.lastError, null);
+        const close = wm.getDynamicChildrenByParent(wm.getWidgetByUid(frameUid)!).find(
+            (widget: any) => widget.actions?.includes("Close"));
+        assert.ok(close, "the cache frame has a Close button");
+        router.handleWidgetAction({ widget: close, source: "primary", option: "Close", target: "", opIndex: 1 });
+        assert.equal(wm.getSubInterface(MAIN_MODAL_UID), undefined);
+        assert.equal(custom.isSearchFocused(), false);
+
+        wm.openSubInterface(MAIN_MODAL_UID, 203, 0);
+        vm.context.varManager.setVarbit(4681, 1);
+        packets.length = 0;
+        key(27, "Escape");
+        process();
+        assert.deepEqual(packets.map(p => p.packetType), [ClientPacket.IF_CLOSE]);
+    } finally {
+        wm.closeSubInterface(MAIN_MODAL_UID);
+        wm.onInterfaceClose = oldClose;
+        deps.getCustomInterfaces = oldCustom;
     }
 });
 
