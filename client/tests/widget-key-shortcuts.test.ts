@@ -8,6 +8,7 @@ import { Script } from "../rs/cs2/Script";
 import { getPacketWriter, ClientPacket } from "../network/packet";
 import { createCacheVm } from "../scripts/cache/cs2-sweep";
 import { decodeClientPacket } from "../../server/src/main/typescript/elvarg/net/protocol/ClientProtocol";
+import { WORLD_MAP_CLOSE_WIDGET_ID, WORLD_MAP_TARGET_UID } from "../../server/src/main/typescript/elvarg/net/protocol/WorldMapProtocol";
 import { getTransmitCycles } from "../game/TransmitCycles";
 import { ClientState } from "../game/ClientState";
 import { SpellSelectionController } from "../game/widgets/SpellSelectionController";
@@ -39,6 +40,7 @@ const deps: any = {
     getCustomInterfaces: () => ({ handleSearchKeyEvents: () => false, handleWidgetClick: () => false,
         rowIdAt: () => undefined, handleWidgetOp() {} }),
     getWidgetInteraction: () => ({ clickedWidgetHandled: false, isWidgetDraggable: () => false }),
+    getTradeState: () => undefined,
     getPlayerDesign: () => ({ handleWidgetAction: () => false }),
     executeScriptListener: (widget: any, args: any[], event: any) => vm.runScriptEvent({ args, widget, ...event }),
 };
@@ -294,6 +296,36 @@ test("real search onKey exits scoped search without closing the map on the same 
     assert.equal(packets.length, 0, "mode changed to all only after this press's shortcut scan");
     release(); key(27, "Escape"); process();
     assert.equal(packets.filter(p => p.packetType === ClientPacket.IF_BUTTON1).length, 1);
+});
+
+test("Escape closes the bank after the World Map is closed with search focused", () => {
+    const mainModalTarget = (161 << 16) | 16;
+    wm.rootInterface = 161;
+    wm.getGroup(161);
+    wm.openSubInterface(WORLD_MAP_TARGET_UID, 595, 1);
+    try {
+        const mapRoot = wm.getWidgetByUid(595 << 16)!;
+        vm.runScriptEvent({ args: mapRoot.onLoad!, widget: mapRoot });
+        vm.run(vm.context.loadScript(1736), [mapRoot.onLoad![12] as number, 0, 1]);
+        assert.equal(vm.lastError, null);
+        assert.equal(vm.widgetKeyInputMode, 3, "map search owns keyboard focus");
+
+        const close = wm.getWidgetByUid(WORLD_MAP_CLOSE_WIDGET_ID)!;
+        packets.length = 0;
+        router.handleWidgetAction({ widget: close, source: "primary", option: "Close", target: "", opIndex: 1 });
+        assert.deepEqual(packets.map(p => p.packetType), [ClientPacket.IF_BUTTON1]);
+        wm.closeSubInterface(WORLD_MAP_TARGET_UID); // The server's response to the close button.
+
+        wm.openSubInterface(mainModalTarget, 12, 0);
+        vm.context.varManager.setVarbit(4681, 1);
+        packets.length = 0;
+        key(27, "Escape");
+        process();
+        assert.deepEqual(packets.map(p => p.packetType), [ClientPacket.IF_CLOSE]);
+    } finally {
+        wm.closeSubInterface(WORLD_MAP_TARGET_UID);
+        wm.closeSubInterface(mainModalTarget);
+    }
 });
 
 test("a held cache Escape binding does not fall through to the generic modal closer", () => {

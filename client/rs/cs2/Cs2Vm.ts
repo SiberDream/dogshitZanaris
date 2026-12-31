@@ -678,6 +678,16 @@ export class Cs2Vm {
 
     constructor(context: Cs2Context) {
         this.context = context;
+        context.widgetManager?.interfaceClosedListeners?.add((groupId, _modalMode, unloaded) => {
+            // Closing a search interface through its X can bypass the script that releases keyboard focus.
+            if (!unloaded || (this.widgetKeyInputMode !== 2 && this.widgetKeyInputMode !== 3)) return;
+            const focusedGroup = this.widgetKeyInputMode === 2
+                ? this.widgetKeyInputTarget
+                : this.widgetKeyInputTarget >>> 16;
+            if (focusedGroup !== groupId) return;
+            this.widgetKeyInputMode = 0;
+            this.widgetKeyInputTarget = -1;
+        });
         this.intStack = new Int32Array(Cs2Vm.INITIAL_STACK_SIZE);
         this.stringStack = new Array(Cs2Vm.INITIAL_STACK_SIZE);
         this.longStack = new BigInt64Array(Cs2Vm.INITIAL_STACK_SIZE);
