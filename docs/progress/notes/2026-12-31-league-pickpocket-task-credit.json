@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Tasks",
+  "note": "2026-12-31, branch fix/league-pickpocket-task-credit. The Ardougne knight task counts only the five cache NPC IDs with Pickpocket, once per success, in all five stock catalogs and League X. Pickpocket loot tasks count the matching item quantity awarded. The guaranteed house key is rolled before loot bonuses, so it also doubles for Trickster. The Varrock-specific task completed alongside the general Guard task in a fresh League X session with Trickster at the south gate. An Edgeville guard credits only the general task. Sources: https://oldschool.runescape.wiki/w/Trailblazer_Reloaded_League/Tasks and https://oldschool.runescape.wiki/w/Trailblazer_Reloaded_League/Guide/Thieving. Verified through NPC option packets in server/tests/league-task-deeds.test.cjs. Implement tasks, points and rewards remains in progress. Previously missed pickpockets and bonus keys are not reconstructed from saved progress.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-task-triggers.json",
+    "server/plugins/modes/leaguetasks/Actions.LeagueTasks.js",
+    "server/tests/league-task-deeds.test.cjs"
+  ]
+}

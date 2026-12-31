@@ -345,7 +345,8 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1, ex
       // Wiki (Coin pouch): a doubled pouch gives one pouch plus its coins directly - "the normal amount", so a ranged
       // pouch's extra coins are rolled like an opened pouch's, not its minimum.
       let coins = 0;
-      for (let extra = 1; extra < times; extra++) coins += roll(target.coinPouch.coins, random);
+      const copies = times * (item.pouchMultiplier ?? 1);
+      for (let extra = 1; extra < copies; extra++) coins += roll(target.coinPouch.coins, random);
       if (coins > 0) inventory.forceAdd(player, new core.Item(core.ItemIdentifiers.COINS, coins));
       if (extraPouchCoins) {
         extraPouchCoins = false;
@@ -479,11 +480,11 @@ function dodgyNecklaceProtects(player, random = Math.random) {
 
 function succeed(player, npc, target, name, npcId) {
   player.performAnimation(new core.Animation(target.pickpocketAnimation ?? THIEVING_ANIMATION));
-  // Content may change the loot before it is handed over ("thieving:loot", a league relic's doubled or noted loot),
-  // or multiply it as the rogue outfit does (`multiplier`, a league fragment's double loot).
+  // Settle the loot roll (including guaranteed loot) before relics modify it or the rogue outfit doubles it.
   const coinOnly = onlyPouchLoot(target);
   const loot = { player, npc, target: target.name, loot: rollLoot(player, target), multiplier: 1,
     coinOnly, extraPouchCoins: false };
+  pluginApi.emitCustomEvent("thieving:loot-roll", loot);
   pluginApi.emitCustomEvent("thieving:loot", loot);
   // RuneLite snapshots the inventory when it sees the success message.
   say(player, target, target.successLine ?? `You pick ${name}'s pocket.`);

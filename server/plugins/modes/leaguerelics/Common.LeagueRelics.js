@@ -380,16 +380,20 @@ function multipliable(itemId) {
 
 /**
  * Pickpocket loot multiplied `times` and noted (league relics): coins come as coin pouches, so each
- * copy is another pouch; a clue, and an item that neither stacks nor notes, stay as they are (Wiki:
+ * copy is another pouch unless `coinsAsPouches` is false; a clue, and an item that neither stacks nor notes, stay as they are (Wiki:
  * Dodgy Deals, "unstackable/unnotable items are not multiplied").
  */
-function multipliedLoot(loot, times) {
+function multipliedLoot(loot, times, { coinsAsPouches = true } = {}) {
   const out = [];
   for (const entry of loot) {
     if (entry.clue || !multipliable(entry.id)) {
       out.push(entry);
     } else if (entry.id === core.ItemIdentifiers.COINS) {
-      for (let copy = 0; copy < times; copy++) out.push({ ...entry });
+      if (coinsAsPouches) {
+        for (let copy = 0; copy < times; copy++) out.push({ ...entry });
+      } else {
+        out.push({ ...entry, amount: entry.amount * times, pouchMultiplier: times });
+      }
     } else {
       out.push({ ...entry, id: noted(entry.id), amount: entry.amount * times });
     }

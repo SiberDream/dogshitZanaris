@@ -196,6 +196,12 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
 
   // ------------------------------------------------------------------ 3. the icicles
 
+  function passesObstacle(player, objectId, fallChance) {
+    const roll = { player, objectId, success: Math.random() >= fallChance };
+    api.emitCustomEvent("agility:roll", roll);
+    return roll.success;
+  }
+
   function icicle(event) {
     const { player } = event;
     if (event.objectId !== LOC.ICICLES) return false;
@@ -203,7 +209,7 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
     const y = event.location?.y;
     if (!PILLARS.get(x)?.includes(y)) return false;
     const west = [x - 1, y, 1];
-    if (Math.random() < ICICLE_FALL_CHANCE) {
+    if (!passesObstacle(player, event.objectId, ICICLE_FALL_CHANCE)) {
       run(player, [
         { walk: [[west[0], west[1]]] },
         { run: () => player.getPacketSender().sendGlobalGraphic(Graphic.atHeight(GFX.ICICLE_FALL, 2), new Location(x, y, 1)) },
@@ -244,7 +250,7 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
       return true;
     }
     const dir = ObstacleRunner.directionBetween(here.getX(), here.getY(), tx, ty);
-    if (Math.random() < SLIP_CHANCE) {
+    if (!passesObstacle(player, event.objectId, SLIP_CHANCE)) {
       const back = [here.getX() - dx, here.getY() - dy, 1];
       run(player, [
         { msg: "You slip on the ice!" },

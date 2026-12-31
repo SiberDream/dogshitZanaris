@@ -1,0 +1,11 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-31, branch fix/league-pickpocket-task-credit. In League X and Trailblazer Reloaded, Trickster puts pickpocket bonus coins directly in the pack with a single coin pouch and stacks with the rogue outfit for four shares. It prevents failed sandworm digs and the Penguin Agility course's icicle and ice failures. The Sage's greaves continue to pay XP after the Misthalin Mystery rowboat cancels player tasks. Wintertodt consumes up to nine bruma roots per feed and pays points and XP for each. Sources: the archived Leagues IV developer Q&A (https://www.reddit.com/r/2007scape/comments/17u9btz/all_jmod_questionsanswers_from_the_leagues_discord/), the Trickster description (https://oldschool.runescape.wiki/w/Trickster), and the Firemaking guide (https://oldschool.runescape.wiki/w/Trailblazer_Reloaded_League/Guide/Firemaking). Verified with League X fixtures for pickpockets, sandworm task credit, both Penguin hazards, the greaves watcher and Wintertodt. Implement tasks, points and rewards remains in progress. Trickster box-trap task multipliers, other chance rolls and Firemaking batching variants await parity evidence.",
+  "implementedIn": [
+    "server/plugins/modes/leaguerelics/Trickster.LeagueRelics.js",
+    "server/tests/league-task-deeds.test.cjs",
+    "server/tests/league-relics-greaves.test.cjs",
+    "server/tests/cold-war-play.test.cjs",
+    "server/tests/wintertodt.test.cjs"
+  ]
+}

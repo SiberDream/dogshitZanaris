@@ -343,7 +343,8 @@ relics are the first askers; nothing changes when nobody answers):
 | `minigame:chance` | the Motherlode Mine (`golden-nugget`), Hunter's drift nets and the Volcanic Mine (`fossil-island` `fossil`); the Fishing Trawler (`angler-outfit`), the Hallowed Sepulchre (`ring-of-endurance`), Pyramid Plunder (`pharaohs-sceptre`), Tai Bwo Wannai Cleanup (`gout-tuber`) and aerial fishing (`golden-tench`), which the league answers through `MINIGAME_FINDS`; also asked, with nothing in a league answering: the Hallowed Sepulchre's `strange-lockpick` and the Gnome Restaurant's hard tip (`unique`: the goggles and scarf rows) | `{ player, minigame, kind, multiplier }`: the find `multiplier` times as likely (below 1 counts as 1) |
 | `big-chompy-bird-hunting:kill-credit` | Big Chompy Bird Hunting's kill count | `{ player, kills }` a chompy kill counts for |
 | `thieving:pickpocket-target` (extended) | Thieving | now with `chanceBonus` (a percent more success, stacking as the gloves of silence do) and `painless` (a stun without the damage) |
-| `thieving:looted` | Thieving | `{ player, npc, target, loot }` after the loot is handed over, as given (every `thieving:loot` change applied); `pickpocket-loot` tasks count it |
+| `thieving:loot-roll` | Thieving | `{ player, npc, target, loot }` after the base roll, so guaranteed loot can be settled before bonuses |
+| `thieving:looted` | Thieving | `{ player, npc, target, loot }` after the loot is handed over. `pickpocket-loot` tasks count matching item quantities, including extra copies from relics and the rogue outfit. |
 | `thieving:loot` (extended) | Thieving | now with `multiplier`, applied with the rogue outfit's doubling as the loot is handed over |
 | `prayer:bury` (extended) | Prayer | now scatters demonic ashes too (never for the bonecrusher's `crushed`) |
 | `teleport:landed` | core `TeleportHandler`, as a teleport lands; the home teleport, fairy rings, spirit trees and Wilderness obelisks, which move the player themselves | `{ player, from, fromInstance, to }`: where it began, whether in an instance, and where it landed |
@@ -1302,16 +1303,17 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   Forestry bark, Volcanic Mine fragments and sulliusceps never pass through `storage:gather`, so
   the Wiki's exclusions hold by construction.
 - **Trickster** (tier 1): pickpockets always land and the pouch limit is tripled
-  (`thieving:pickpocket-target`), the loot is doubled and noted (`thieving:loot`; coins come as
-  pouches, so a second pouch stands for the double: ours; a clue, and an item that neither
-  stacks nor notes, once), the pickpocket repeats itself while neither the player nor the NPC
-  has moved (`thieving:done`), Agility rolls and fire lighting succeed (`agility:roll`,
-  `firemaking:light-roll`), Hunter catches never fail (`hunter:catch-chance`), box traps give
-  double loot and XP (`hunter:rewards`, whose `catches` also makes the catch count twice toward
-  Hunter tasks: rsprox 120's "Catch 50 Grey Chinchompas" rose by 2 a catch) and look for prey every 2 ticks instead of 3
+  (`thieving:pickpocket-target`), and the loot is doubled and noted (`thieving:loot`). A coin
+  drop that uses a pouch gives one pouch and its bonus loose, as described in the Leagues IV
+  developer Q&A. A clue or an item that neither stacks nor notes comes once. Pickpockets repeat
+  until interrupted or refused (`thieving:done`). Agility rolls, including the Penguin course's
+  pillars and ice, and fire lighting succeed (`agility:roll`, `firemaking:light-roll`). Hunter rolls
+  through `hunter:catch-chance` succeed, including sandworm digging. Box traps give double loot
+  and XP (`hunter:rewards`), count as one catch for tasks, and look for prey every 2 ticks instead of 3
   (`hunter:lure-interval`: the Wiki says "faster" and no more, so the number is ours), impling
-  jars never break (`hunter:jar-kept`), and up to nine logs burn in one action
-  (`firemaking:logs-per-action`, one fire, XP for each). It grants the Sage's greaves (see Corner Cutter). Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
+  jars never break (`hunter:jar-kept`), and up to nine logs or Wintertodt bruma roots burn in one
+  action (`firemaking:logs-per-action`, XP for each). It grants the Sage's greaves (see Corner Cutter),
+  whose running XP watch has its own task key so quest cleanup cannot stop it. Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
   Hunter, Thieving and Firemaking plugins roll themselves: Ape Atoll's stalls ask `thieving:stall-roll` (only the
   chance roll; the stall's level and inventory refusals stay); every other Thieving chance roll (blackjacking, H.A.M.
   trapdoor and cells, picklock and soul chests, locked, Ardougne Castle, Yanille dungeon and Port Sarim jail doors and

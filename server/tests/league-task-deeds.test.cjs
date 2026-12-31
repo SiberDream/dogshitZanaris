@@ -812,6 +812,83 @@ test("pickpocket-loot counts the loot as given: the wealthy citizen's 40th dry p
   await send(f, { type: "npc_option", index: npc.getIndex(), clickType }, 6);
   assert.equal(f.player.getInventory().getAmount(item("House keys")), 1, `the real Thieving gives the key: ${f.messages}`);
   assert.ok(done(f, "steal-a-house-key"));
+  assert.equal(taskProgress(f, "steal-15-house-keys"), 1);
+});
+
+function leagueXTrickster(t, at, skill) {
+  core.RegionManager.loadMapFiles(at[0], at[1]);
+  const f = pactsCharacter(t, at);
+  f.player.setProfile("league-x");
+  f.player.setAttribute("league:type", 9);
+  f.player.setAttribute("league:relics", { 0: 3 });
+  f.player.moveTo(new core.Location(...at));
+  f.player.needsPlacement = false;
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(skill, 99);
+  skills.setCurrentLevel(skill, 99);
+  return f;
+}
+
+function taskProgress(f, task) {
+  return f.player.getAttribute("league:task-progress")?.[task] ?? 0;
+}
+
+test("League X Trickster counts each Ardougne knight pickpocket, including repeats", async (t) => {
+  const f = leagueXTrickster(t, [2661, 3304, 0], core.Skill.THIEVING);
+  const { npc, clickType } = npcBeside(t, f, core.NpcIdentifiers.KNIGHT_OF_ARDOUGNE_10, "pickpocket");
+  const task = "pickpocket-a-knight-of-ardougne-50-times";
+  t.mock.method(Math, "random", () => 0.99);
+  await send(f, { type: "npc_option", index: npc.getIndex(), clickType }, 2);
+  assert.equal(taskProgress(f, task), 1, f.messages.join(" | "));
+  const items = f.player.getInventory();
+  assert.equal(items.getAmount(core.ItemIdentifiers.COIN_POUCH_11), 1);
+  assert.equal(items.getAmount(core.ItemIdentifiers.COINS), 50);
+  for (let n = 2; n <= 50; n++) {
+    await ticks(f, 2);
+    if (n < 50) assert.equal(taskProgress(f, task), n);
+  }
+  assert.ok(done(f, task), "the 50th successful pickpocket completes the task");
+  assert.equal(items.getAmount(core.ItemIdentifiers.COIN_POUCH_11), 50);
+  assert.equal(items.getAmount(core.ItemIdentifiers.COINS), 2500);
+});
+
+test("League X Trickster and a full rogue outfit give one pouch and three shares of loose coins", async (t) => {
+  const f = leagueXTrickster(t, [2661, 3304, 0], core.Skill.THIEVING);
+  const I = core.ItemIdentifiers;
+  const gear = f.player.getEquipment();
+  const pieces = [
+    [core.Equipment.HEAD_SLOT, I.ROGUE_MASK], [core.Equipment.BODY_SLOT, I.ROGUE_TOP],
+    [core.Equipment.LEG_SLOT, I.ROGUE_TROUSERS], [core.Equipment.HANDS_SLOT, I.ROGUE_GLOVES],
+    [core.Equipment.FEET_SLOT, I.ROGUE_BOOTS],
+  ];
+  for (const [slot, id] of pieces) gear.setItem(slot, new core.Item(id));
+  const { npc, clickType } = npcBeside(t, f, core.NpcIdentifiers.KNIGHT_OF_ARDOUGNE_10, "pickpocket");
+  t.mock.method(Math, "random", () => 0.99);
+  await send(f, { type: "npc_option", index: npc.getIndex(), clickType }, 2);
+  assert.equal(f.player.getInventory().getAmount(I.COIN_POUCH_11), 1);
+  assert.equal(f.player.getInventory().getAmount(I.COINS), 150);
+});
+
+test("League X Trickster counts both house keys from each double-loot pickpocket", async (t) => {
+  const f = leagueXTrickster(t, [1666, 3136, 0], core.Skill.THIEVING);
+  const { npc, clickType } = npcBeside(t, f, "Wealthy citizen", "pickpocket");
+  const task = "steal-15-house-keys";
+  let roll = 0.97; // no clue, and on the five-in-85 key interval
+  t.mock.method(Math, "random", () => roll);
+  await send(f, { type: "npc_option", index: npc.getIndex(), clickType }, 2);
+  const keys = () => f.player.getInventory().getAmount(item("House keys"));
+  assert.equal(keys(), 2, f.messages.join(" | "));
+  assert.equal(taskProgress(f, task), 2);
+  await ticks(f, 12);
+  assert.equal(keys(), 14);
+  assert.equal(taskProgress(f, task), 14);
+  assert.ok(!done(f, task));
+  const { KEY_DRY_STREAK_ATTRIBUTE } = require("../plugins/skills/thieving/WealthyCitizens.Thieving")._test;
+  f.player.setAttribute(KEY_DRY_STREAK_ATTRIBUTE, 40);
+  roll = 0.5; // a normal coin roll is replaced by the guaranteed key
+  await ticks(f, 2);
+  assert.equal(keys(), 16, "the guaranteed key also doubles");
+  assert.ok(done(f, task), "the eighth doubled drop takes the total past 15");
 });
 
 test("shortcut: an agility shortcut crossed, by its name (Take a Shortcut Across the Shilo Village River)", async (t) => {
@@ -1014,9 +1091,9 @@ test("deed: a bucket filled from a compost bin of supercompost (Fill a Bucket Wi
   assert.ok(done(f, "fill-a-bucket-with-supercompost"));
 });
 
-/** A cache NPC of the name with the option, beside the player; the option's click. */
-function npcBeside(t, f, name, option) {
-  const id = [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name && (core.CacheDefinitions.getNpc(each).actions ?? []).some((action) => action?.toLowerCase() === option));
+/** A cache NPC by ID or name, beside the player, and the click for its option. */
+function npcBeside(t, f, nameOrId, option) {
+  const id = typeof nameOrId === "number" ? nameOrId : [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === nameOrId && (core.CacheDefinitions.getNpc(each).actions ?? []).some((action) => action?.toLowerCase() === option));
   const at = f.player.getLocation();
   const npc = core.NPC.create(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
   core.World.getNpcs().add(npc);
@@ -6559,6 +6636,23 @@ test("deed (Raging Echoes): Capture 10 sandworms counts ten sandworm catches", (
   assert.ok(!done(f, "capture-10-sandworms"));
   catchOne("sandworms");
   assert.ok(done(f, "capture-10-sandworms"));
+});
+
+test("League X Trickster digs up ten sandworms and completes the task on rolls that would give sand", (t) => {
+  const f = leagueXTrickster(t, [1775, 3808, 0], core.Skill.HUNTER);
+  const task = "capture-10-sandworms";
+  const I = core.ItemIdentifiers;
+  const inventory = f.player.getInventory();
+  inventory.adds(I.SPADE, 1);
+  inventory.adds(I.BUCKET, 10);
+  const { dig } = require("../plugins/skills/hunter/Sandworms.Hunter");
+  t.mock.method(Math, "random", () => 0.99);
+  for (let pick = 1; pick <= 10; pick++) {
+    dig({ player: f.player });
+    assert.equal(inventory.getAmount(I.BUCKET_OF_SANDWORMS), pick);
+    if (pick < 10) assert.equal(taskProgress(f, task), pick);
+  }
+  assert.ok(done(f, task));
 });
 
 test("deed: Get a chair to follow you completes in Trailblazer Reloaded and Raging Echoes on chair:followed", (t) => {

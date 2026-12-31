@@ -160,8 +160,10 @@ function runWatch(rules) {
 
   function watch(player) {
     if (runners.has(player) || !owns(player)) return;
-    runners.set(player, { last: null, ticks: 0 });
-    const next = () => core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+    const watchState = { last: null, ticks: 0 };
+    runners.set(player, watchState);
+    // Quest and movement cleanup can cancel tasks keyed to the player.
+    const next = () => core.TaskManager.submit(new core.CountdownTask(watchState, 1, () => {
       if (!player.isRegistered?.() || !owns(player)) {
         runners.delete(player);
         return;

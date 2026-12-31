@@ -274,7 +274,7 @@ function setDryStreak(player, value) {
   if (varbit !== null) player.getPacketSender().sendVarbit(varbit, value);
 }
 
-/** "thieving:loot": the dry streak gives the key at its cap, and any key resets it. */
+/** The dry streak guarantees a key at its cap, before bonuses multiply the loot. */
 function keyDryStreak(loot) {
   if (loot.target !== "wealthy citizen") return;
   const key = keyItemId();
@@ -301,7 +301,7 @@ function register(api) {
   api.onPlayerLogin(syncDryStreak);
   api.onCustomEvent("thieving:pickpocket-target", distractedTarget);
   api.onCustomEvent("thieving:done", keepPickpocketing);
-  api.onCustomEvent("thieving:loot", keyDryStreak);
+  api.onCustomEvent("thieving:loot-roll", keyDryStreak);
 }
 
 module.exports = register;

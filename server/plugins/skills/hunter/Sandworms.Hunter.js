@@ -14,7 +14,9 @@ function dig(event) {
   if (skills.getMaxLevel(H.core.Skill.HUNTER) < LEVEL) { player.sendMessage(`You need level ${LEVEL} Hunter to do this.`); return; }
   if (!C.hasTool(player, I.SPADE)) { player.sendMessage("You need a spade to dig up the castings."); return; }
   if (!player.getInventory().contains(I.BUCKET)) { player.sendMessage("You need an empty bucket to hold what you dig up."); return; }
-  const worms = Math.random() < C.probability(148, 178, skills.getMaxLevel(H.core.Skill.HUNTER));
+  const attempt = { player, chance: C.probability(148, 178, skills.getMaxLevel(H.core.Skill.HUNTER)) };
+  H.api.emitCustomEvent("hunter:catch-chance", attempt);
+  const worms = Math.random() < attempt.chance;
   player.performAnimation(new H.core.Animation(DIG_ANIMATION));
   const slot = player.getInventory().getSlotForItemId(I.BUCKET);
   player.getInventory().setItem(slot, new H.core.Item(worms ? I.BUCKET_OF_SANDWORMS : I.BUCKET_OF_SAND, 1)).refreshItems();

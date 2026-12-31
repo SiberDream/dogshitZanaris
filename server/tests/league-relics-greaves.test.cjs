@@ -106,6 +106,33 @@ test("Trickster's greaves give Agility XP at level 1 after League X prestige", (
   }
 });
 
+test("League X Trickster's greaves keep granting XP after a quest cancels the player's tasks", (t) => {
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  t.mock.method(core.TaskManager, "submit", (task) => TaskManager.submit(task));
+  league = 4;
+  t.after(() => { league = 5; });
+  const player = runner();
+  player.getProfile = () => "league-x";
+  player.getAttribute = (key) => key === "league:relics" ? { 0: 3 } : undefined;
+  t.after(() => {
+    player.isRegistered = () => false;
+    TaskManager.process();
+  });
+  CornerCutter.watch({ player });
+  TaskManager.process();
+  const runTenTicks = () => {
+    for (let tick = 0; tick < 10; tick++) {
+      player.location = new Location(player.location.getX() + 2, 3200, 0);
+      TaskManager.process();
+    }
+  };
+  runTenTicks();
+  assert.deepEqual(player.gained, [66]);
+  TaskManager.cancelTasks(player); // the Misthalin Mystery rowboat's cleanup
+  runTenTicks();
+  assert.deepEqual(player.gained, [66, 66]);
+});
+
 test("pyramid tops, Hallowed marks, Brimhaven vouchers and Prifddinas shards come doubled", () => {
   const player = runner();
   const find = (course, name) => {

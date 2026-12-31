@@ -402,6 +402,23 @@ test("the course's jumps, falls, slips and slide make the capture's sounds", (t)
   assert.ok(slipped.slice(1).some(hurt));
 });
 
+test("League X Trickster crosses both Penguin course hazards on rolls that would fail", (t) => {
+  noFalls(t, 0);
+  const f = character(t, { stage: 105, at: [2643, 4084, 1], suit: true });
+  f.player.setProfile("league-x");
+  f.player.setAttribute("league:type", 9);
+  f.player.setAttribute("league:relics", { 0: 3 });
+  f.player.setAttribute("league:areas", [1, 2, 8]);
+  f.place(2643, 4084, 1);
+  assert.equal(f.object(21134, 2644, 4084), true);
+  f.turn(8);
+  assert.deepEqual(f.where(), [2645, 4084, 1]);
+  f.place(2665, 4077, 1);
+  assert.equal(f.object(21149, 2665, 4076), true);
+  f.turn(8);
+  assert.deepEqual(f.where(), [2665, 4076, 1]);
+});
+
 test("Larry offers another clockwork book only to a player with none in any bank tab", async (t) => {
   const LOST = "I've lost the clockwork book, could I have another?";
   const offered = async (tab) => {

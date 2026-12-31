@@ -21,9 +21,9 @@ function pickpocketTarget(request) {
   request.pouchLimit *= effect.pouchLimitMultiplier;
 }
 
-/** Doubled and noted (coins as a second pouch: ours; a clue, or an item that neither stacks nor notes, once). */
+/** Doubled and noted. A coin-pouch drop pays its bonus coins loose (Leagues IV developer Q&A). */
 function loot(request) {
-  if (active(request.player)) request.loot = Common.multipliedLoot(request.loot, effect.lootMultiplier);
+  if (active(request.player)) request.loot = Common.multipliedLoot(request.loot, effect.lootMultiplier, { coinsAsPouches: false });
 }
 
 function pickpocketAgain(request) {

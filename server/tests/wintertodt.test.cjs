@@ -553,6 +553,48 @@ test('feeding burns kindling first, then roots, one every 3 ticks, until they ru
   assert.equal(player.xp, 99 * 3.8 + 99 * 3);
 });
 
+test('League X Trickster feeds up to nine bruma roots and earns the points and XP for each', (t) => {
+  const api = fakeApi();
+  const player = fighter('Trickster');
+  player.isPlayer = () => true;
+  player.getProfile = () => 'league-x';
+  player.setAttribute('league:relics', { 0: 3 });
+  const listeners = {};
+  const relicApi = {
+    ...api,
+    onCustomEvent: (name, handler) => { listeners[name] = handler; },
+    emitCustomEvent(name, payload) {
+      if (name === 'league:profile' && payload.player === player) {
+        Object.assign(payload, { league: 4, leagueType: 9 });
+      }
+    },
+  };
+  require('../plugins/modes/leaguerelics/Common.LeagueRelics').init(relicApi);
+  require('../plugins/modes/leaguerelics/Trickster.LeagueRelics')(relicApi);
+  t.mock.method(Shared.api(), 'emitCustomEvent', (name, payload) => {
+    api.emitCustomEvent(name, payload);
+    listeners[name]?.(payload);
+  });
+  startRound();
+  Corners.setBrazier(SW, Shared.BRAZIER.LIT);
+  Round.addPoints(player, 410);
+  player.inventory.adds(Shared.ITEM.BRUMA_ROOT, 11);
+  hooks.objects['Burning brazier'].Feed({ player, object: swBrazier });
+  const feedTick = () => {
+    for (let tick = 0; tick < 3; tick++) TaskManager.process();
+  };
+  feedTick();
+  assert.equal(player.inventory.getAmount(Shared.ITEM.BRUMA_ROOT), 2);
+  assert.equal(Round.pointsOf(player), 500);
+  assert.equal(player.xp, 9 * 99 * 3);
+  assert.equal(player.messages.at(-1), 'You have helped enough to earn a supply crate.');
+  feedTick();
+  assert.equal(player.inventory.getAmount(Shared.ITEM.BRUMA_ROOT), 0);
+  assert.equal(Round.pointsOf(player), 520);
+  assert.equal(player.xp, 11 * 99 * 3);
+  assert.equal(player.messages.at(-1), 'You have run out of bruma roots.');
+});
+
 test("a small attack puts a brazier out and tells whoever was feeding it", () => {
   startRound();
   Corners.setBrazier(SW, Shared.BRAZIER.LIT);

@@ -1,6 +1,7 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "2": {
+    "pickpocket-a-knight-of-ardougne-50-times": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [3297, 3300, 8854, 11902, 11936]}, "count": 50},
     "craft-a-toxic-blowpipe": {"kind": "produce", "items": ["Toxic blowpipe (empty)"], "count": 1},
     "trailblazer-boon": {"kind": "deed", "event": "league:task-list-opened", "count": 1},
     "convert-2-000-daeyalt-shards-into-essence": {"kind": "deed", "event": "daeyalt:converted", "atLeast": {"amount": 2000}, "count": 1},
@@ -708,7 +709,7 @@
     "obtain-800-coins-from-coin-pouches-at-once": {"kind":"coin-pouch","coins":800,"count":1},
     "pickpocket-a-ranarr-seed": {"kind":"pickpocket-loot","npcs":["Master Farmer"],"items":["Ranarr seed"],"count":1},
     "pickpocket-a-bullseye-lantern-from-a-cave-goblin": {"kind":"pickpocket-loot","npcs":["Cave goblin"],"items":["Bullseye lantern"],"count":1},
-    "pickpocket-a-knight-of-ardougne-50-times": {"kind":"pickpocket","npcs":["Knight of Ardougne"],"count":50},
+    "pickpocket-a-knight-of-ardougne-50-times": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [3297, 3300, 8854, 11902, 11936]}, "count": 50},
     "complete-room-3-of-pyramid-plunder": {"kind":"plunder-chest","room":3,"count":1},
     "complete-room-4-of-pyramid-plunder": {"kind":"plunder-chest","room":4,"count":1},
     "complete-room-5-of-pyramid-plunder": {"kind":"plunder-chest","room":5,"count":1},
@@ -1550,6 +1551,7 @@
     "all-grandmaster-combat-achievements": {"kind": "ca-tier", "tier": "Grandmaster", "all": true}
   },
   "4": {
+    "pickpocket-a-knight-of-ardougne-50-times": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [3297, 3300, 8854, 11902, 11936]}, "count": 50},
     "catch-a-wild-kebbit": {"kind": "hunt", "npcs": ["Wild kebbit"], "count": 1},
     "craft-a-celestial-signet": {"kind": "produce", "items": ["Celestial signet", "Celestial signet (uncharged)"], "count": 1},
     "equip-every-dagannoth-king-ring": {"kind": "equip-each", "items": ["Archers ring", "Berserker ring", "Seers ring", "Warrior ring"]},
@@ -1927,6 +1929,7 @@
     "equip-a-full-prospector-outfit": {"kind": "equip-all", "items": [["Prospector helmet", "Golden prospector helmet"], ["Prospector jacket", "Golden prospector jacket"], ["Prospector legs", "Golden prospector legs"], ["Prospector boots", "Golden prospector boots"]]}
   },
   "5": {
+    "pickpocket-a-knight-of-ardougne-50-times": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [3297, 3300, 8854, 11902, 11936]}, "count": 50},
     "create-100-jugs-of-blessed-sunfire-wine": {"kind": "produce", "items": ["Jug of sunfire wine"], "count": 100},
     "catch-50-moonlight-antelopes": {"kind": "hunt", "npcs": ["Moonlight antelope"], "count": 50},
     "catch-25-sunlight-antelopes": {"kind": "hunt", "npcs": ["Sunlight antelope"], "count": 25},
@@ -2336,6 +2339,7 @@
     "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
   },
   "6": {
+    "pickpocket-a-knight-of-ardougne-50-times": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [3297, 3300, 8854, 11902, 11936]}, "count": 50},
     "drink-a-strength-potion": {"kind": "drink", "items": ["Strength potion", "Moonlight potion"], "count": 1},
     "pickpocket-a-knight-of-varlamore-20-times": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [13114, 13115, 13116, 13117, 13118, 13119]}, "count": 20},
     "create-100-jugs-of-blessed-sunfire-wine": {"kind": "produce", "items": ["Jug of sunfire wine"], "count": 100},

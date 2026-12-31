@@ -218,19 +218,29 @@ function startFeeding(player) {
   Shared.sound(player, Shared.SOUND.FIRE, FEED_SOUND_DELAY);
 }
 
-/** Burns one root or kindling; false when that was the last, or there was none. */
-function feedOne(player) {
+/** Burns the fuel for one feeding action. Returns false once the player runs out. */
+function burnFuel(player) {
   const fuel = fuelOf(player);
   if (fuel < 0) {
     player.sendMessage("You have run out of bruma roots.");
     return false;
   }
   const kindling = fuel === Shared.ITEM.BRUMA_KINDLING;
-  player.getInventory().delete(fuel, 1);
-  player.getInventory().refreshItems();
+  const inventory = player.getInventory();
+  let amount = 1;
+  // Trailblazer Reloaded's Firemaking guide also counts bruma roots for Trickster's batch.
+  if (!kindling) {
+    const batch = { player, logId: fuel, amount: 1 };
+    Shared.api().emitCustomEvent("firemaking:logs-per-action", batch);
+    amount = Math.min(inventory.getAmount(fuel), Math.max(1, batch.amount | 0));
+  }
+  inventory.delete(fuel, amount);
+  inventory.refreshItems();
   Shared.sound(player, Shared.SOUND.FIRE);
-  Round.addPoints(player, kindling ? POINTS.KINDLING : POINTS.ROOT);
-  Shared.addXp(player, "FIREMAKING", firemakingXp(player, kindling ? XP.KINDLING : XP.ROOT));
+  Round.addPoints(player, amount * (kindling ? POINTS.KINDLING : POINTS.ROOT));
+  for (let burned = 0; burned < amount; burned++) {
+    Shared.addXp(player, "FIREMAKING", firemakingXp(player, kindling ? XP.KINDLING : XP.ROOT));
+  }
   if (fuelOf(player) < 0) {
     player.sendMessage("You have run out of bruma roots.");
     return false;
@@ -257,7 +267,7 @@ function feed(event) {
   Shared.startAction(player, `feed:${index}`, (ticks) => {
     if (!Round.isActive() || Corners.corner(index).brazier !== Shared.BRAZIER.LIT) return false;
     if ((ticks + spent) % FEED_TICKS !== 0) return true;
-    return feedOne(player);
+    return burnFuel(player);
   });
   startFeeding(player);
   return true;

@@ -264,8 +264,8 @@ test("Trickster: sure thieving, agility, hunter and firemaking, tripled pouches,
     { id: I.LOGS, amount: 3 }, { id: I.COINS, amount: 40 }, { id: I.CLUE_SCROLL_EASY_, amount: 1, clue: true }, { id: unnotable, amount: 1 },
   ] });
   assert.deepEqual(loot.loot, [
-    { id: notedLogs, amount: 6 }, { id: I.COINS, amount: 40 }, { id: I.COINS, amount: 40 }, { id: I.CLUE_SCROLL_EASY_, amount: 1, clue: true }, { id: unnotable, amount: 1 },
-  ], "doubled and noted; coins a second pouch; a clue and an unnotable item once");
+    { id: notedLogs, amount: 6 }, { id: I.COINS, amount: 80, pouchMultiplier: 2 }, { id: I.CLUE_SCROLL_EASY_, amount: 1, clue: true }, { id: unnotable, amount: 1 },
+  ], "doubled and noted, bonus coins loose, and single loot unchanged");
   assert.equal(emit("thieving:done", { player: who.relic, kind: "pickpocket", npc: null, succeeded: true, again: false }).again, true);
   assert.equal(emit("thieving:done", { player: who.relic, kind: "stall", object: null, succeeded: true, again: false }).again, false, "stalls are not repeated");
   assert.equal(emit("thieving:roll", { player: who.relic, success: false }).success, true);

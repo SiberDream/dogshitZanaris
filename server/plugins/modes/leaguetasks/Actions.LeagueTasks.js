@@ -81,7 +81,7 @@
  *   `tob { modes, count }` (`tob:completed`, a raid of one of the modes), `emote { slots, count }`
  *   (`player:emote`, by the emote tab's slot), `take { items, source, count }` (`ground-items:taken`,
  *   picked up by hand, "pickup", or by Telekinetic Grab, "telegrab"), `pickpocket-loot { npcs, items,
- *   count }` (`thieving:looted`, the loot handed over holding one of the items), `bird-nest { count }`
+ *   count }` (`thieving:looted`, the quantity of matching items handed over), `bird-nest { count }`
  *   (`woodcutting:nest-drop` or `woodcutting:clue-nest`, a nest from a tree), `buy { items, shops, count }` (`shop:purchase`, that
  *   item bought from one of those shops, by their names), `alch { coins, count }`
  *   (`magic:alchemy-completed`, an alchemy paying at least that many coins), `bank { place, count }`
@@ -186,7 +186,7 @@ function indexOf(type) {
     else if (trigger?.kind === "obtain") for (const item of trigger.items ?? []) add(entry.obtain, item, task);
     else if (trigger?.kind === "obtain-all") entry.obtainAll.push(task);
     else if (trigger?.kind === "deed") entry.deeds.set(trigger.event, (entry.deeds.get(trigger.event) ?? []).concat(task));
-    else if (EVENT_KINDS.has(trigger?.kind)) add(entry.events, trigger.kind, task);
+    else if (trigger?.kind === "pickpocket-loot" || EVENT_KINDS.has(trigger?.kind)) add(entry.events, trigger.kind, task);
     else if (trigger?.kind === "prayer" && trigger.any) entry.prayerAny.push(task);
     else if (trigger?.kind === "prayer" && trigger.all) for (const prayer of trigger.all) add(entry.prayerAll, prayer, task);
     else if (trigger?.kind === "prayer") for (const prayer of trigger.prayers ?? []) add(entry.prayer, prayer, task);
@@ -534,6 +534,22 @@ function stole({ player, method, target, stall, itemId, objectId }) {
   countTasks(player, type, tasks);
 }
 
+/** Loot goals count the matching items handed over, including any bonus copies. */
+function pickpocketLoot({ player, target, loot }) {
+  const type = player ? Common.leagueOf(player) : null;
+  if (type === null || !loot?.length) return;
+  for (const task of indexOf(type).events.get("pickpocket-loot") ?? []) {
+    const { npcs, items } = task.trigger;
+    if (!npcs.some((npc) => key(npc) === key(target))) continue;
+    const amount = loot.reduce((total, entry) => {
+      const id = Number(entry?.id ?? entry?.itemId);
+      const name = key(itemName(id));
+      return items.some((item) => key(item) === name) ? total + Math.max(0, Number(entry.amount ?? 1) || 0) : total;
+    }, 0);
+    if (amount > 0) countTasks(player, type, [task], amount);
+  }
+}
+
 function casket({ player, tier }) {
   if (player) count(player, "clue", tier);
 }
@@ -840,8 +856,6 @@ const EVENT_KINDS = new Map([
   ["alch", (trigger, event) => Number(event.coins) >= Number(trigger.coins)],
   ["prayer-restore", (trigger, event) => Number(event.restored) >= Number(trigger.amount)],
   ["buy", (trigger, event) => trigger.shops.includes(event.shopName) && trigger.items.some((each) => key(each) === key(itemName(event.itemId)))],
-  ["pickpocket-loot", (trigger, event) => trigger.npcs.some((npc) => key(npc) === key(event.target))
-    && (event.loot ?? []).some((entry) => trigger.items.some((each) => key(each) === key(itemName(Number(entry?.id ?? entry?.itemId)))))],
   ["take", (trigger, event) => trigger.source === event.source && trigger.items.some((each) => key(each) === key(itemName(event.itemId)))],
   ["emote", (trigger, event) => trigger.slots.includes(Number(event.slot))],
   // Any logs chopped ("Chop any kind of logs"): a woodcutting success that gave logs, by the item's name.
@@ -1112,8 +1126,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("league:food-cooked", produced);
   api.onCustomEvent("league:food-cooked", onEvent("cook"));
   api.onCustomEvent("ground-items:taken", onEvent("take"));
-  // The loot as given, not as rolled: "thieving:loot" listeners may still replace it (the 40-pick house key).
-  api.onCustomEvent("thieving:looted", onEvent("pickpocket-loot"));
+  // Use the final loot after guaranteed drops and bonus copies.
+  api.onCustomEvent("thieving:looted", pickpocketLoot);
   api.onCustomEvent("woodcutting:nest-drop", onEvent("bird-nest"));
   // A clue nest counts too (rsprox 237/01098: the empty nest on the ground completed "Obtain a Bird Nest").
   api.onCustomEvent("woodcutting:clue-nest", onEvent("bird-nest"));
