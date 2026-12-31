@@ -15,6 +15,12 @@
       "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 }
     },
     "taskCompletionVarps": [6398, 6400, 6401],
+    "taskOverrides": {
+      "build-a-demonic-throne": {
+        "area": 0,
+        "loginCheck": { "event": "construction:has-built-furniture", "key": "DEMONIC_THRONE" }
+      }
+    },
     "echoEquipmentTypes": [6, 5],
     "echoWeaknessSourceType": 6,
     "echoBosses": {

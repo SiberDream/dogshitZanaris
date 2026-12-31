@@ -1,0 +1,7 @@
+{
+  "item": "Leagues/Tasks",
+  "note": "2026-12-31, branch fix/league-x-demonic-throne: by the project owner's request, League X's Build a Demonic Throne is General and awards its existing 400 points without Fremennik. Its task ID and completion bit stay fixed. Login recovers a prior blocked build from persisted task progress (even after removal) or paid furniture in the owner's saved house, including legacy hotspot saves; creative furniture is excluded. Existing awards remain idempotent. Trailblazer Reloaded retains its original region. Verification: build passed; server/tests/league-tasks.test.cjs and server/tests/construction-creative.test.cjs passed 81 tests. The regression fails with the variant correction removed. On the isolated League X server, persisted logout/login awarded 400 points from blocked progress, modern paid furniture and legacy furniture with areas 1/2/21 only; creative furniture and an empty house awarded zero; a second logout/login preserved every total. The client catalog regression verifies General and the original completion bit. This is a custom League X change, not an OSRS parity claim. Task statuses remain done/done/in-progress/done; broader task trigger coverage remains in progress, and a removed throne without saved build progress cannot be inferred.",
+  "implementedIn": [
+    "server/tests/construction-creative.test.cjs"
+  ]
+}

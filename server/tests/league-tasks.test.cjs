@@ -313,7 +313,13 @@ test("League X preserves its existing positions and appends distinct regional an
     const regional = custom.tasks.slice(firstRegionalPosition, firstGeneralPosition);
     const general = custom.tasks.slice(firstGeneralPosition, 1984);
     const echo = custom.tasks.slice(1984, 1995);
-    assert.deepEqual(custom.tasks.slice(0, reloaded.tasks.length), reloaded.tasks);
+    assert.deepEqual(custom.tasks.slice(0, reloaded.tasks.length).filter(task => task.id !== "build-a-demonic-throne"),
+      reloaded.tasks.filter(task => task.id !== "build-a-demonic-throne"));
+    const throne = custom.byId.get("build-a-demonic-throne");
+    assert.equal(throne.area, 0);
+    assert.equal(throne.index, reloaded.byId.get(throne.id).index);
+    assert.equal(throne.points, 400);
+    assert.equal(reloaded.byId.get(throne.id).area, 8);
     assert.equal(imported.length, 160);
     assert.ok(imported.every((task) => task.area === 21 && !task.pactTask && task.trigger));
     assert.ok(imported.filter((task) => task.tier === 2).every((task) => task.points === 40));
@@ -432,6 +438,52 @@ test("League X preserves its existing positions and appends distinct regional an
   } finally {
     worldLeague = previous;
   }
+});
+
+test("League X credits demonic thrones without Fremennik and recovers earlier builds once on login", (t) => {
+  const previous = worldLeague;
+  const savedAreas = custom["league:areas"];
+  const savedFurniture = custom["construction:has-built-furniture"];
+  worldLeague = 9;
+  custom["league:areas"] = [query => Object.assign(query, { league: 4, leagueType: 9, areas: [1, 2, 8, 21], unlocked: [1, 2, 21] })];
+  custom["construction:has-built-furniture"] = [query => { query.complete = query.player.getAttribute("test:has-throne") === true; }];
+  t.after(() => {
+    worldLeague = previous;
+    if (savedAreas) custom["league:areas"] = savedAreas; else delete custom["league:areas"];
+    if (savedFurniture) custom["construction:has-built-furniture"] = savedFurniture; else delete custom["construction:has-built-furniture"];
+  });
+  const id = "build-a-demonic-throne";
+  const fresh = character("throne-new", "league-x");
+  const index = require("../plugins/modes/leaguetasks/Common.LeagueTasks").task(9, id).index;
+  const row = dataset(fresh, "dbRowOverrides").find(row => row.rowId === 390000 + index);
+  assert.deepEqual(row.columns[list.columns.area], [0], "the client lists the task as General");
+  const before = points(fresh);
+  api.emitCustomEvent("construction:furniture-built", { player: fresh, key: "CRYSTAL_THRONE" });
+  assert.ok(!completed(fresh).includes(id));
+  api.emitCustomEvent("construction:furniture-built", { player: fresh, key: "DEMONIC_THRONE" });
+  assert.ok(completed(fresh).includes(id));
+  assert.equal(points(fresh), before + 400);
+  assert.ok(fresh.sent.varps.get(bitVarp(index)) & (1 << (index % 32)));
+
+  for (const evidence of ["progress", "furniture", "none"]) {
+    const player = character(`throne-${evidence}`, "league-x", { login: false });
+    if (evidence === "progress") player.setAttribute("league:task-progress", { [id]: 1, unrelated: 3 });
+    if (evidence === "furniture") player.setAttribute("test:has-throne", true);
+    hooks.onPlayerLogin({ player, profile: "league-x", isNewAccount: false });
+    assert.equal(completed(player).includes(id), evidence !== "none", evidence);
+    assert.equal(player.getAttribute("league:tasks")?.[id] ?? 0, evidence === "none" ? 0 : 400);
+    const total = points(player);
+    hooks.onPlayerLogin({ player, profile: "league-x", isNewAccount: false });
+    assert.equal(points(player), total, "repeat login cannot award twice");
+    if (evidence === "progress") assert.deepEqual(player.getAttribute("league:task-progress"), { unrelated: 3 });
+  }
+  worldLeague = 4;
+  const original = character("throne-original", "league", { login: false });
+  original.setAttribute("league:task-progress", { [id]: 1 });
+  original.setAttribute("test:has-throne", true);
+  hooks.onPlayerLogin({ player: original, profile: "league", isNewAccount: false });
+  api.emitCustomEvent("construction:furniture-built", { player: original, key: "DEMONIC_THRONE" });
+  assert.ok(!completed(original).includes(id), "Trailblazer Reloaded still requires Fremennik");
 });
 
 test("League X appends the Raging Echoes tasks with their gates and restores all three completion words", (t) => {

@@ -2509,6 +2509,19 @@ function loginHouse({ player }) {
     player.sendMessage("Returned from your house after the instance closed.");
   }
 }
+
+/** Saved owner furniture, including the old hotspot-only format. Creative pieces never prove a build. */
+function hasBuiltFurniture(query) {
+  if (!query?.player || !query.key) return;
+  const house = query.player.getAttribute(HOUSE_ATTRIBUTE);
+  query.complete = (house?.rooms ?? []).flat(2).some(room => {
+    if (!room) return false;
+    const placed = Object.values(room.furnitureByLocation ?? {});
+    return placed.some(piece => piece.buildableKey === query.key && !piece.free)
+      || Object.entries(room.furniture ?? {}).some(([hotspot, key]) => key === query.key
+        && !placed.some(piece => piece.hotspotKey === hotspot));
+  });
+}
 /** rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 1255, rev 242, world 330: a mesbox, then the guest leaves. */
 const HOUSE_OWNER_LOGGED_OUT = "The house owner has logged out.";
 
@@ -2680,6 +2693,7 @@ function attach(api) {
   api.onCustomEvent("construction:house-tablet", houseTablet);
   api.onCustomEvent("construction:group-house", groupHouse);
   api.onCustomEvent("construction:owns-house", ownsHouse);
+  api.onCustomEvent("construction:has-built-furniture", hasBuiltFurniture);
   // "poh:owner" { player, owner }: whose house `player` stands in (the League hall's scroll).
   api.onCustomEvent("poh:owner", (query) => { query.owner = houseFor(query.player)?.owner ?? query.owner; });
   api.onCustomEvent("construction:grant-house", grantHouse);

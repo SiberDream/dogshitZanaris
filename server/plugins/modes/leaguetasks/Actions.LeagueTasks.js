@@ -1069,6 +1069,21 @@ function login(event) {
   if (!Common.catalog(league)) return;
   checkWorn(player);
   checkCollectionLog(player, league);
+  checkLoginTasks(player, league);
+}
+
+/** Variant corrections: recover a blocked deed's saved count or ask its content for saved evidence. */
+function checkLoginTasks(player, type) {
+  const done = new Set(Common.completedIds(player));
+  for (const task of Common.catalog(type).tasks) {
+    if (!task.loginCheck || done.has(task.id)) continue;
+    const progress = Number(progressOf(player)[task.id]) || 0;
+    const query = { ...task.loginCheck, player, complete: false };
+    if (progress < (Number(task.trigger?.count) || 1)) Common.api.emitCustomEvent(query.event, query);
+    if (progress >= (Number(task.trigger?.count) || 1) || query.complete === true) {
+      completeAndClear(player, type, [task], PROGRESS_ATTRIBUTE);
+    }
+  }
 }
 
 /** An area unlocked: what is worn and logged is checked again for the tasks its lock refused (Complete). */

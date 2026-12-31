@@ -54,8 +54,10 @@ function init(pluginApi) {
   for (const [type, variant] of Object.entries(variants)) {
     if (!variant.taskImports?.length) continue;
     const base = catalogs.get(variant.baseType);
-    const tasks = [...base.tasks];
-    const byId = new Map(base.byId);
+    // Variant metadata can change a task's region without moving its saved completion bit.
+    const tasks = base.tasks.map(task => variant.taskOverrides?.[task.id]
+      ? { ...task, ...variant.taskOverrides[task.id] } : task);
+    const byId = new Map(tasks.map(task => [task.id, task]));
     const pointsByTier = new Map(base.tasks.map(({ tier, points }) => [tier, points]));
     let slots = base.slots;
     for (const { sourceType, area, idsFile, includeEchoEquipment } of variant.taskImports) {

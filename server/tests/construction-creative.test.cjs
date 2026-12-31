@@ -91,3 +91,21 @@ test("creative does not let a level-1 player make level-99 workbench flatpacks",
   assert.deepEqual(messages, ["You need Construction level 99 to build that."]);
   assert.equal(p.getSkillManager().getExperience(core.Skill.CONSTRUCTION), before);
 });
+
+test("saved furniture proves a paid build, including legacy rooms, but never a creative piece's mirror", (t) => {
+  const player = newbie(t);
+  const check = (room, expected) => {
+    player.setAttribute("construction:house", { rooms: [[[room]]] });
+    const query = { player, key: "DEMONIC_THRONE", complete: false };
+    PM.emitCustomEvent("construction:has-built-furniture", query);
+    assert.equal(query.complete, expected);
+  };
+  check(null, false);
+  check({ furniture: { THRONE: "CRYSTAL_THRONE" } }, false);
+  check({ furniture: { THRONE: "DEMONIC_THRONE" } }, true);
+  for (const free of [false, true]) {
+    check({ furniture: { THRONE: "DEMONIC_THRONE" }, furnitureByLocation: {
+      "1,1,10": { buildableKey: "DEMONIC_THRONE", hotspotKey: "THRONE", free },
+    } }, !free);
+  }
+});
