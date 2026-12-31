@@ -161,8 +161,9 @@ The reset logs you out and starts the League X character at combat level 3 in Lu
 with the retained items in the backpack. Fresh League X characters receive the
 Tutorial Island kit in their backpack, with the tutorial's 25 coins in the bank.
 After prestige, the full kit goes directly to the bank. The reset clears current-run
-progress and item storage, including the old bank. Preferences such as roof visibility,
-keybinds, and layout carry over. Other character profiles are unaffected.
+progress and item storage, including the old bank and the doses and vials in Potion
+Storage. Preferences such as roof visibility, keybinds, layout, and Potion Storage
+favourites and withdrawal sizes carry over. Other character profiles are unaffected.
 
 Manual quest completions recorded since this feature was enabled carry over with their
 quest points. Area grants, starter grants and developer completions do not earn prestige

@@ -24,7 +24,7 @@ const PLAYER_PREFERENCES = new Set([
 function keepAcrossPrestige(key) {
   if (key === PermanentAreas.ATTRIBUTE) return true;
   return PLAYER_PREFERENCES.has(key) || /^keybind_\d+$/.test(key) ||
-    ["account-summary:", "bank-pin:", "bank-settings:", "settings:"].some(prefix => key.startsWith(prefix));
+    ["account-summary:", "bank-pin:", "settings:"].some(prefix => key.startsWith(prefix));
 }
 
 function skills() {
@@ -99,6 +99,7 @@ function saveReset(player, items, current, relic) {
   items.forEach((item, slot) => inventory.setItem(slot, item.clone()));
   const banks = new Map([[0, starterBank(Common.api)]]);
   const retained = Object.fromEntries(Object.entries(original.attributes).filter(([key]) => keepAcrossPrestige(key)));
+  Common.api.emitCustomEvent("league:prestige-bank-preferences", { attributes: original.attributes, retained });
   const next = current.count + 1;
   original.resetProgress(new Location(3222, 3218, 0), inventory.getCopiedItems(), banks, {
     ...retained,

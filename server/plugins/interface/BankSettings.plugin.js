@@ -245,6 +245,20 @@ function fillerOp(event) {
   else if (event.op === FILLER_CLEAR_ALL_OP) confirm(event.player, TEXT.clearFillers, () => clearFillers(event.player));
 }
 
+/** Copy bank UI preferences into the prestige save. Potion quantities belong to the old bank. */
+function preserveOnPrestige({ attributes, retained }) {
+  const preferences = [
+    ...SAVED.map(attribute), DepositLocks.LOCKS_ATTRIBUTE, DepositLocks.IGNORE_LOCKS_ATTRIBUTE, DepositLocks.SHOW_OPS_ATTRIBUTE,
+  ];
+  for (const key of preferences) {
+    if (Object.hasOwn(attributes, key)) retained[key] = attributes[key];
+  }
+  const { sizes = {}, favourites = [] } = attributes[PotionStorage.STORAGE_ATTRIBUTE] ?? {};
+  if ((sizes && Object.keys(sizes).length) || favourites?.length) {
+    retained[PotionStorage.STORAGE_ATTRIBUTE] = { sizes, favourites };
+  }
+}
+
 function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -257,6 +271,7 @@ module.exports = {
   register(pluginApi) {
     init(pluginApi);
     pluginApi.onPlayerLogin(restoreSettings);
+    pluginApi.onCustomEvent("league:prestige-bank-preferences", preserveOnPrestige);
     pluginApi.onCustomEvent("player:widget-action", menuClick);
     pluginApi.onCustomEvent("bank:item-op", fillerOp);
     PotionStorage.attach(pluginApi);

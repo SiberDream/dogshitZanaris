@@ -12,6 +12,7 @@ const Collect = require("../plugins/modes/leaguerelics/Collect.LeagueRelics");
 const RelicInterface = require("../plugins/modes/leaguerelics/Interface.LeagueRelics");
 const Sage = require("../plugins/modes/leaguerelics/Sage.LeagueRelics");
 const Prestige = require("../plugins/modes/league/Prestige.LeagueMode");
+const PotionStorage = require("../plugins/interface/banksettings/PotionStorage.BankSettings");
 const Areas = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
 const AreaUnlock = require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks");
 const Permanent = require("../plugins/modes/leagueareas/PermanentState.LeagueAreaUnlocks");
@@ -56,6 +57,7 @@ before(async () => {
   require("../plugins/modes/leagueareas/Permanent.LeagueAreaUnlocks")(api);
   require("../plugins/modes/leaguetasks/Common.LeagueTasks").init(api);
   require("../plugins/modes/leaguetasks/Complete.LeagueTasks")(api);
+  require("../plugins/interface/BankSettings.plugin").register(api);
   api.persistAttribute("prestige-test:vault");
   api.persistAttribute("bank-pin:hash");
   api.persistAttribute("settings:values");
@@ -184,6 +186,14 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 3]);
   p.setAttribute("prestige-test:vault", [{ id: Items.COINS, amount: 50 }]);
   p.setAttribute("bank-pin:hash", "preserved-test-pin");
+  p.setAttribute("bank-settings:deposit-locks", 5);
+  const potionStorage = {
+    doses: { potionstore_agility_potion: 16 },
+    sizes: { potionstore_vile_size_agility_potion: 3 },
+    vials: 4,
+    favourites: [0],
+  };
+  p.setAttribute(PotionStorage.STORAGE_ATTRIBUTE, potionStorage);
   p.setAttribute("settings:values", { 7: 1 });
   p.setAttribute("keybind_4668", 2);
   p.setAttribute("client-layout-root", 164);
@@ -217,6 +227,7 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   assert.deepEqual(stored.attributes[Permanent.ATTRIBUTE], permanent);
   assert.equal(stored.attributes["prestige-test:vault"], undefined);
   assert.equal(stored.attributes["bank-pin:hash"], "preserved-test-pin");
+  assert.equal(stored.attributes["bank-settings:deposit-locks"], 5);
   assert.deepEqual(stored.attributes["settings:values"], { 7: 1 });
   assert.equal(stored.attributes.keybind_4668, 2);
   assert.equal(stored.attributes["client-layout-root"], 164);
@@ -236,6 +247,8 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   assert.equal(oldRun.allow, true);
   const { p: returned, messages, varbits, varps } = player();
   stored.applyToPlayer(returned);
+  assert.deepEqual(PotionStorage.storage(returned), { ...potionStorage, doses: {}, vials: 0 });
+  assert.deepEqual(PotionStorage.storage(p), potionStorage, "building the reset save leaves the live store intact");
   const login = { player: returned, league: 4, leagueType: 9 };
   api.emitCustomEvent("league:login", login);
   assert.deepEqual(returned.getAttribute("league:tasks"), { "complete-the-leagues-tutorial": 10 });
