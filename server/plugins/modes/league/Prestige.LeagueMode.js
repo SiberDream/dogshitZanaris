@@ -110,6 +110,12 @@ function saveReset(player, items, current, relic) {
     [Tutorial.BANK_COINS_ATTRIBUTE]: true,
   });
 
+  // The first trainable herb requires level 3; resetting to level 1 soft-locks Herblore.
+  const herblore = Common.core.Skill.HERBLORE.getIndex();
+  const skills = original.getSkills();
+  skills.level[herblore] = skills.maxLevel[herblore] = 3;
+  skills.experience[herblore] = Common.core.SkillManager.getExperienceForLevel(3);
+
   // The logout save uses the same snapshot, so an old live inventory cannot overwrite it.
   PlayerSave.saveAs(player, original);
   try {
@@ -119,6 +125,17 @@ function saveReset(player, items, current, relic) {
     PlayerSave.saveAs(player, null);
     throw error;
   }
+}
+
+function repairStartingHerblore({ player, leagueType }) {
+  if (Prestige.state(player, leagueType).count === 0) return;
+  const { Skill, SkillManager } = Common.core;
+  const skills = player.getSkillManager();
+  if (skills.getMaxLevel(Skill.HERBLORE) >= 3) return;
+  skills.setExperiences(Skill.HERBLORE,
+    Math.max(skills.getExperience(Skill.HERBLORE), SkillManager.getExperienceForLevel(3)), false);
+  skills.setMaxLevels(Skill.HERBLORE, 3, false);
+  skills.setCurrentLevels(Skill.HERBLORE, 3, true);
 }
 
 function atSage(player, npc) {
@@ -297,6 +314,7 @@ function showRate({ player }) {
 
 module.exports = function attach(api) {
   api.persistAttribute(Prestige.ATTRIBUTE, null);
+  api.onCustomEvent("league:login", repairStartingHerblore);
   api.onCustomEvent("league-x:prestige-open", open);
   api.onCustomEvent("ground-items:take", refusePreviousRunDrop);
   api.registerCommand("rate", showRate, api.core.PlayerRights.NONE, "Show your effective League X XP rate");

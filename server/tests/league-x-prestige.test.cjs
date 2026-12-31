@@ -239,6 +239,9 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   assert.ok(bank.some(item => item.getId() === Items.BRONZE_AXE));
   assert.equal(stored.getSkills().maxLevel[Skill.ATTACK.getIndex()], 1);
   assert.equal(stored.getSkills().maxLevel[Skill.HITPOINTS.getIndex()], 10);
+  assert.equal(stored.getSkills().maxLevel[Skill.HERBLORE.getIndex()], 3);
+  assert.equal(stored.getSkills().level[Skill.HERBLORE.getIndex()], 3);
+  assert.equal(stored.getSkills().experience[Skill.HERBLORE.getIndex()], core.SkillManager.getExperienceForLevel(3));
   assert.equal(core.SkillManager.calculateCombatLevel(stored.getSkills().maxLevel), 3);
   assert.deepEqual([stored.getPosition().getX(), stored.getPosition().getY()], [3222, 3218]);
   assert.equal(remove.mock.callCount(), 0, "old floor items stay until the write commits");
@@ -251,6 +254,8 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   assert.deepEqual(PotionStorage.storage(p), potionStorage, "building the reset save leaves the live store intact");
   const login = { player: returned, league: 4, leagueType: 9 };
   api.emitCustomEvent("league:login", login);
+  assert.equal(returned.getSkillManager().getMaxLevel(Skill.HERBLORE), 3);
+  assert.equal(returned.getSkillManager().getCurrentLevel(Skill.HERBLORE), 3);
   assert.deepEqual(returned.getAttribute("league:tasks"), { "complete-the-leagues-tutorial": 10 });
   api.emitCustomEvent("league:login", login);
   const points = require("../plugins/modes/data/leagues.json");
@@ -266,6 +271,39 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   finishWrite();
   await write;
   assert.equal(remove.mock.callCount(), 1);
+});
+
+test("login repairs legacy prestige Herblore levels once and saves the repaired skills", () => {
+  for (const level of [1, 2]) {
+    const { p } = player();
+    p.setAttribute(ATTRIBUTE, { count: 1, relics: ["endless-harvest"] });
+    p.getSkillManager().setLevel(Skill.HERBLORE, level);
+    api.emitCustomEvent("league:login", { player: p, leagueType: 9 });
+    const skills = p.getSkillManager();
+    assert.equal(skills.getMaxLevel(Skill.HERBLORE), 3);
+    assert.equal(skills.getCurrentLevel(Skill.HERBLORE), 3);
+    assert.equal(skills.getExperience(Skill.HERBLORE), core.SkillManager.getExperienceForLevel(3));
+    const saved = PlayerSave.fromPlayer(p);
+    const { p: returned } = player();
+    saved.applyToPlayer(returned);
+    assert.equal(returned.getSkillManager().getMaxLevel(Skill.HERBLORE), 3);
+    assert.equal(returned.getSkillManager().getExperience(Skill.HERBLORE), core.SkillManager.getExperienceForLevel(3));
+    skills.setLevel(Skill.HERBLORE, 20);
+    skills.setCurrentLevels(Skill.HERBLORE, 18, false);
+    const before = JSON.stringify(PlayerSave.fromPlayer(p).getSkills());
+    api.emitCustomEvent("league:login", { player: p, leagueType: 9 });
+    assert.equal(JSON.stringify(PlayerSave.fromPlayer(p).getSkills()), before);
+  }
+});
+
+test("legacy Herblore repair excludes unprestiged characters and other profiles and leagues", () => {
+  for (const [profile, type, count] of [["league-x", 9, 0], ["main", 9, 1], ["league", 4, 1]]) {
+    const { p } = player(profile, type);
+    if (count) p.setAttribute(ATTRIBUTE, { count, relics: ["endless-harvest"] });
+    const before = JSON.stringify(PlayerSave.fromPlayer(p).getSkills());
+    api.emitCustomEvent("league:login", { player: p, leagueType: type });
+    assert.equal(JSON.stringify(PlayerSave.fromPlayer(p).getSkills()), before);
+  }
 });
 
 test("Sage rejects changed inventory, and a failed save leaves the original character intact", t => {

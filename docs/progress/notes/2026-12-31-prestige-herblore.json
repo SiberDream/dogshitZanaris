@@ -1,0 +1,5 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2026-12-31, fix/prestige-herblore: League X prestige now saves level 3 Herblore and its matching XP, preventing the level 1 training soft lock. Login also repairs already-prestiged League X characters below base level 3 without lowering XP; higher levels and other profiles are untouched. Verified through the Sage confirmation, legacy login repair, repeated login and reloaded saves in server/tests/league-x-prestige.test.cjs; the added assertions fail with level 1 before the fixes. Existing task statuses remain done. This is a requested League X rule, not a recorded OSRS parity claim. Offline characters receive the repair on their next login.",
+  "implementedIn": ["server/plugins/modes/league/Prestige.LeagueMode.js", "server/tests/league-x-prestige.test.cjs"]
+}

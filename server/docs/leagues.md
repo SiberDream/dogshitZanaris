@@ -168,7 +168,11 @@ unlocking an area during play keep their usual inventory delivery.
 The reset clears current-run
 progress and item storage, including the old bank and the doses and vials in Potion
 Storage. Preferences such as roof visibility, keybinds, layout, and Potion Storage
-favourites and withdrawal sizes carry over. Other character profiles are unaffected.
+favourites and withdrawal sizes carry over. Herblore starts at level 3 with the
+matching XP after every prestige so it can be trained immediately. Previously
+prestiged characters below level 3 Herblore are repaired automatically on login.
+Higher base levels and their XP are preserved. Other character
+profiles are unaffected.
 
 Manual quest completions recorded since this feature was enabled carry over with their
 quest points. Area grants, starter grants and developer completions do not earn prestige
