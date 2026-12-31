@@ -22,6 +22,7 @@ const AUBURY = 2886;
 const CROMPERTY = 5314;
 const DISTENTOR = 11400;
 const AIR_TALISMAN = 1438;
+const ANTI_DRAGON_SHIELD = 1540;
 const PACKAGE = 290;
 const NOTES = 291;
 const VARBITS = [13720, 13721, 13722, 13723, 13724, 13725, 13726, 13728, 13735];
@@ -124,6 +125,51 @@ async function start(f) {
 async function toPackage(f, ...extra) {
   await f.converse(SEDRIDOR, 'Okay, here you are.', ...(extra.length ? extra : ['Go ahead.', 'Yes, certainly.']));
 }
+
+test('the shared Dragon Slayer Duke menu starts Rune Mysteries after refusal or cancellation', async (t) => {
+  const f = harness(t);
+  f.player.setAttribute('quest.dragon_slayer_i.stage', 1);
+  await f.converse(DUKE, 'Have you any quests for me?', 'No.');
+  assert.equal(f.stage(), 0);
+  assert.equal(f.has(AIR_TALISMAN), 0);
+
+  await f.talk(DUKE);
+  await f.choose('Have you any quests for me?');
+  assert.ok((await f.menu()).includes('Yes.'));
+  f.player.getDialogueManager().reset();
+  assert.equal(f.stage(), 0);
+
+  await start(f);
+  assert.equal(f.stage(), 1);
+  assert.equal(f.has(AIR_TALISMAN), 1);
+  assert.equal(f.said("You've started a new quest"), 1);
+  await f.talk(DUKE);
+  assert.ok((await f.menu()).includes('Have you any quests for me?'));
+  await f.choose('Have you any quests for me?');
+  assert.equal(await f.menu(), null);
+  assert.equal(f.stage(), 1);
+  assert.equal(f.has(AIR_TALISMAN), 1);
+  f.player.getInventory().deleteNumber(AIR_TALISMAN, 1);
+  await f.converse(DUKE, 'Have you any quests for me?');
+  assert.equal(f.stage(), 1);
+  assert.equal(f.has(AIR_TALISMAN), 1);
+});
+
+test('the shared Duke menu still offers the Dragon Slayer shield', async (t) => {
+  const f = harness(t);
+  f.player.setAttribute('quest.dragon_slayer_i.stage', 1);
+  await f.talk(DUKE);
+  assert.ok((await f.menu()).includes('I seek a shield that will protect me from dragonbreath.'));
+  await f.choose('I seek a shield that will protect me from dragonbreath.');
+  await f.choose('Elvarg, the dragon of Crandor island!');
+  const yes = (await f.menu()).find(option => option.startsWith('Yes'));
+  assert.ok(yes);
+  await f.choose(yes);
+  await f.choose('So, are you going to give me the shield or not?');
+  assert.equal(await f.menu(), null);
+  assert.equal(f.has(ANTI_DRAGON_SHIELD), 1);
+  assert.equal(f.stage(), 0);
+});
 
 test('a whole run follows the captures: stages, items, flags, tea, scroll and teleport menu', async (t) => {
   const f = harness(t);

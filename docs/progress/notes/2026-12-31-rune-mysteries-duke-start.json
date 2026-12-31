@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Rune Mysteries",
+  "note": "2026-12-31, branch fix/rune-mysteries-duke-start: when Dragon Slayer I owns Duke Horacio's shared menu, asking about quests now enters the canonical Rune Mysteries confirmation and grants the talisman on acceptance. Refusal and cancellation leave the quest unstarted, and the shield conversation remains available. Verified by server/tests/rune-mysteries.test.cjs. The existing transcript and https://oldschool.runescape.wiki/w/Rune_Mysteries describe the start. Task statuses unchanged. This fixes the shared-menu entry point; it adds no new live capture or full quest parity assessment.",
+  "implementedIn": [
+    "server/tests/rune-mysteries.test.cjs"
+  ]
+}

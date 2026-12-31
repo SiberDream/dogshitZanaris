@@ -419,7 +419,24 @@ module.exports = function registerRuneMysteriesQuest(api) {
     if (npcId === DUKE_HORACIO_NPC_ID && hook === "quest:rune-mysteries:start" && quest.getStage(player) === 0) pendingStart.add(player);
   }
 
-  function handleChoice({ player, npcId, option }) {
+  function handleChoice(event) {
+    const { player, npcId, option, playing, npc } = event;
+    // Dragon Slayer owns the Duke's shared menu while a shield is available.
+    // Continue the quest question through Rune Mysteries' canonical dialogue,
+    // including its confirmation hook or replacement talisman.
+    if (npcId === DUKE_HORACIO_NPC_ID && playing?.page === "Dragon Slayer I" &&
+      option === "Have you any quests for me?") {
+      const stage = quest.getStage(player);
+      if (stage !== STAGE_NOT_STARTED && stage !== STAGE_STARTED) return;
+      const variant = stage === STAGE_NOT_STARTED ? VARIANT_DUKE_STARTING : VARIANT_DUKE_AGAIN;
+      const question = stage === STAGE_NOT_STARTED ? option : "What did you want me to do again?";
+      const started = startTranscript(api, player, npcId, PAGE_RUNE_MYSTERIES, variant,
+        steps => steps.find(step => step.type === "choice")?.options?.find(
+          entry => entry.text === question
+        )?.steps, npc);
+      if (started) event.end = true;
+      return;
+    }
     if (!SEDRIDOR_NPC_IDS.has(npcId)) return;
     if (String(option).startsWith("No,") && String(option).includes("Sedridor")) player.setAttribute(DOUBTED_ATTRIBUTE, 1);
     if (option === "Okay, here you are." && quest.getStage(player) === STAGE_STARTED && hasItem(player, AIR_TALISMAN_ITEM_ID)) {
