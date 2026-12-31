@@ -102,6 +102,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
+    SkillManager,
     TaskManager,
   } = api.core;
   const { loadTranscripts, registerQuest, questStartMessage, startTranscript } = require("../QuestRuntime");
@@ -1451,30 +1452,29 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function grantTraining(player, stepId) {
     if (stageOf(player) < STAGE_COMPLETE) return;
+    if (quest.experienceWithheld(player)) {
+      // Quest packs still let the training count towards Duke's prerequisite.
+      setStage(player, STAGE_TRAINING);
+      player.sendMessage("Daero's training gives no experience if the quest was completed automatically.");
+      return;
+    }
     if (flag(player, TRAINING_CLAIMED_ATTRIBUTE)) {
       // Ours: the Wiki keeps the option on Daero's menu and gives no words for a second claim.
       player.sendMessage("Daero has already trained you.");
       return;
     }
-    player.setAttribute(TRAINING_CLAIMED_ATTRIBUTE, true);
     const skills = player.getSkillManager();
-    // Completed without experience (a league quest pack): the training happens but pays nothing.
-    if (quest.experienceWithheld(player)) {
-      player.sendMessage("Several hours later...");
-      setStage(player, STAGE_TRAINING);
+    const attack = [Skill.ATTACK, Skill.DEFENCE];
+    const strength = [Skill.STRENGTH, Skill.HITPOINTS];
+    const [primary, secondary] = stepId === "KpGxV1" ? [strength, attack] : [attack, strength];
+    const awards = [...primary.map(skill => [skill, 35000]), ...secondary.map(skill => [skill, 20000])];
+    if (awards.some(([skill, xp]) => skills.getExperience(skill) < SkillManager.MAX_EXPERIENCE &&
+      !skills.canGainExperience(skill, xp))) {
+      player.sendMessage("Enable combat experience gains before training with Daero.");
       return;
     }
-    if (stepId === "KpGxV1") {
-      skills.addExperiences(Skill.STRENGTH, 35000);
-      skills.addExperiences(Skill.HITPOINTS, 35000);
-      skills.addExperiences(Skill.ATTACK, 20000);
-      skills.addExperiences(Skill.DEFENCE, 20000);
-    } else {
-      skills.addExperiences(Skill.ATTACK, 35000);
-      skills.addExperiences(Skill.DEFENCE, 35000);
-      skills.addExperiences(Skill.STRENGTH, 20000);
-      skills.addExperiences(Skill.HITPOINTS, 20000);
-    }
+    player.setAttribute(TRAINING_CLAIMED_ATTRIBUTE, true);
+    for (const [skill, xp] of awards) skills.addExperiences(skill, xp);
     player.sendMessage("Several hours later...");
     setStage(player, STAGE_TRAINING);
   }

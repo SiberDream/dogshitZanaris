@@ -13,6 +13,11 @@ h.key = "monkey_madness_i";
 const VARBITS = { 121: "narnode", 122: "caranock", 123: "daero", 124: "waydar", 125: "lumdo", 126: "garkor", 127: "zooknock" };
 const VARP_MAIN = 365;
 const PLAQUE_COLOURS = /^Monkey Madness: Chapter/;
+const DAERO_AT = [2482, 3485, 1];
+const DAERO_SIGN_UP = "I want to sign up for the training programme.";
+const DAERO_STRENGTH = "Focus on increasing strength and stamina...";
+const DAERO_ATTACK = "Focus on improving attack and defence techniques...";
+const DAERO_CLAIMED = "quest.monkey_madness_i.training-claimed";
 const ITEM = { seal: 4004, orders: 4005, dentures: 4006, bar: 2357, enchanted: 4007, mould: 4020, unstrung: 4022, amulet: 4021,
   talisman: 4023, greegree: 4031, monkey: 4033, sigil: 4035, corpse: 3183 };
 
@@ -50,6 +55,51 @@ async function talk(f, id, at, picks, quiet) {
   h.core.World.getNpcs().remove(npc);
   return lines;
 }
+
+const trainWithDaero = (f, focus) => talk(f, h.core.NpcIdentifiers.DAERO, null, [DAERO_SIGN_UP, focus]);
+
+for (const focus of [DAERO_STRENGTH, DAERO_ATTACK]) {
+  test(`Daero keeps training available while XP is locked and pays once for ${focus}`, async (t) => {
+    const f = h.actor(t, { at: DAERO_AT, stage: 9 });
+    const { GameConstants, Skill, SkillManager } = h.core;
+    const manager = f.player.getSkillManager();
+    const skills = [Skill.ATTACK, Skill.DEFENCE, Skill.STRENGTH, Skill.HITPOINTS];
+    const beforeXp = skills.map(skill => manager.getExperience(skill));
+    const gains = () => skills.map((skill, index) => manager.getExperience(skill) - beforeXp[index]);
+    f.player.setAttribute(SkillManager.XP_LOCKED_ATTRIBUTE, true);
+    await trainWithDaero(f, focus);
+    assert.deepEqual(gains(), [0, 0, 0, 0]);
+    assert.equal(h.stage(f), 9);
+    assert.notEqual(f.player.getAttribute(DAERO_CLAIMED), true);
+    assert.ok(f.messages.some(({ text }) => text === "Enable combat experience gains before training with Daero."));
+
+    f.player.setAttribute(SkillManager.XP_LOCKED_ATTRIBUTE, false);
+    await trainWithDaero(f, focus);
+    const awards = focus === DAERO_STRENGTH ? [20000, 20000, 35000, 35000] : [35000, 35000, 20000, 20000];
+    const expected = awards.map(xp => xp * GameConstants.EXPERIENCE_MULTIPLIER);
+    assert.deepEqual(gains(), expected);
+    assert.equal(h.stage(f), 10);
+
+    await trainWithDaero(f, focus);
+    assert.ok(f.messages.some(({ text }) => text === "Daero has already trained you."));
+    assert.deepEqual(gains(), expected);
+  });
+}
+
+test("Daero explains why training pays no XP after automatic quest completion, including on repeat", async (t) => {
+  const f = h.actor(t, { at: DAERO_AT });
+  const { Skill } = h.core;
+  const xp = () => [Skill.ATTACK, Skill.DEFENCE, Skill.STRENGTH, Skill.HITPOINTS]
+    .map(skill => f.player.getSkillManager().getExperience(skill));
+  const beforeXp = xp();
+  assert.equal(h.quest().complete(f.player, { experience: false, scroll: false }), true);
+  await trainWithDaero(f, DAERO_ATTACK);
+  assert.equal(h.stage(f), 10, "the XP-free training still qualifies for Duke's training");
+  f.player.setAttribute(DAERO_CLAIMED, true); // Saves that already took the old XP-free training path.
+  await trainWithDaero(f, DAERO_ATTACK);
+  assert.deepEqual(xp(), beforeXp);
+  assert.equal(f.messages.filter(({ text }) => text === "Daero's training gives no experience if the quest was completed automatically.").length, 2);
+});
 
 /** The quest's variables as the client was sent them, only where one changed. */
 function variables(f) {

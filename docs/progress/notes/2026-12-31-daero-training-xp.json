@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monkey Madness I",
+  "note": "2026-12-31, branch fix/daero-training-xp. Daero leaves the training reward available if any uncapped reward skill cannot gain XP. Both focus choices still give 35,000 base XP in the chosen pair and 20,000 in the other, once. If the quest was completed automatically, Daero explains why the training gives no XP, including on repeat visits. Verified through dialogue packets in server/tests/monkey-madness-i-capture.test.cjs. The focus amounts follow the OSRS Wiki's Daero page, and the Trailblazer Reloaded quest guide documents the auto-completion rule. Previously consumed claims are not recoverable from the saved claim flag alone. Task statuses unchanged."
+}
