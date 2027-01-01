@@ -176,7 +176,7 @@ test("every destination lands on a free tile, with a known icon, type and tab", 
   assert.equal(Destinations.wildernessLevel(Destinations.byKey("corporeal-beast")), 0, "Corp's cave is not PvP ground");
 });
 
-test("one catalog and a layout per tab; the client switches tabs, the server remembers", () => {
+test("one catalog and a layout per tab; reopening shows Saved, explicit searches show All", () => {
   const p = player();
   run(p);
   // Widget text travels in a packet with a 16-bit length; every part stays well inside it.
@@ -185,7 +185,7 @@ test("one catalog and a layout per tab; the client switches tabs, the server rem
     assert.ok(bytes < 48000, `a catalog part is ${bytes} bytes, too close to the 65535-byte packet limit`);
   }
   assert.equal(catalog(p).length, Destinations.DESTINATIONS.length, "every destination is sent once");
-  assert.equal(layout(p).active, Destinations.TAB_ORDER.indexOf(TAB.ALL), "a first open shows All");
+  assert.equal(layout(p).active, Destinations.TAB_ORDER.indexOf(TAB.SAVED), "a first open shows Saved");
   assert.equal(layout(p).tabs.length, Destinations.TAB_ORDER.length);
   assert.equal(rows(p, TAB.ALL).filter((row) => !row.header).length, Destinations.DESTINATIONS.length, "All lists everything once");
   const bosses = rows(p, TAB.BOSSES);
@@ -204,7 +204,7 @@ test("one catalog and a layout per tab; the client switches tabs, the server rem
   assert.equal(p.texts.size, sent, "a tab click sends nothing");
   assert.equal(p.texts.get(uid(COMPONENT.DATA)), data);
   run(p);
-  assert.equal(layout(p).active, Destinations.TAB_ORDER.indexOf(TAB.WILDERNESS), "reopening returns to the last tab");
+  assert.equal(layout(p).active, Destinations.TAB_ORDER.indexOf(TAB.SAVED), "reopening returns to Saved");
   run(p, "god", "wars");
   assert.equal(p.texts.get(uid(COMPONENT.SEARCH_INPUT)), "god wars", "a search opens All with the query");
   assert.equal(layout(p).active, Destinations.TAB_ORDER.indexOf(TAB.ALL));

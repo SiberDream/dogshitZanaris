@@ -6,6 +6,8 @@
  */
 const { FLAG_OP1, FLAG_OP2, FLAG_OP3, TYPE_GRAPHIC, TYPE_RECTANGLE, TYPE_TEXT, createWidgetGroup } = require("../widgetGroup");
 
+const { TAB, TAB_ORDER } = require("./Destinations.TeleportInterface");
+
 const GROUP_ID = 30007;
 const MAIN_MODAL_UID = (161 << 16) | 16;
 const COMPONENT = {
@@ -133,7 +135,7 @@ function buildInterface(tabLabels) {
       labelComponents: tabLabels.map((_, index) => COMPONENT.TAB_LABEL_START + index),
       labels: tabLabels,
       activeTemplate: "<col=ffffff>%s</col>", inactiveTemplate: "<col=ffd27f>%s</col>",
-      layoutComponent: COMPONENT.LAYOUT, clearQuery: true,
+      layoutComponent: COMPONENT.LAYOUT, clearQuery: true, searchTab: TAB_ORDER.indexOf(TAB.ALL),
     },
   };
 }

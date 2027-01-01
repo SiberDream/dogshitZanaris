@@ -490,7 +490,9 @@ internal class NativeWindows(
     private fun rows(state: Open): List<JsonObject> {
         val ordered = state.layout.search?.data.orEmpty().flatMap { state.parts[it].orEmpty() }
         val catalog = ordered.associateBy { it.number("id") }
-        val source = state.tabs.getOrNull(state.tab)?.mapNotNull { row ->
+        val searchTab = state.layout.tabs?.get("searchTab")?.asInt
+        val tab = if (state.query.isNotBlank() && searchTab != null) searchTab else state.tab
+        val source = state.tabs.getOrNull(tab)?.mapNotNull { row ->
             if (row is Int) catalog[row] else JsonObject().apply {
                 addProperty("header", true)
                 addProperty("name", row.toString())

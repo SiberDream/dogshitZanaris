@@ -140,7 +140,8 @@ ports; do not substitute the main checkout's defaults.
 ## Existing in-game tools
 
 `::commands` or Ctrl+/ searches the actual command registry and only shows commands
-the player may run. `::teleports` or Ctrl+; opens named teleport destinations.
+the player may run. `::teleports`, Ctrl+T or Ctrl+; opens Saved teleports (favourites and recent destinations).
+Typing in the search box searches all destinations; clearing it restores the selected tab.
 World configuration can override command permissions; these are the default ranks:
 
 | Capability | Existing command | Default rank |

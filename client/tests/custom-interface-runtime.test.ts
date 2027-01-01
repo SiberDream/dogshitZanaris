@@ -385,7 +385,7 @@ async function main(): Promise<void> {
         tabs: {
             components: [50, 51], labelComponents: [60, 61], labels: ["Bosses", "Saved"],
             activeTemplate: "<col=ffffff>%s</col>", inactiveTemplate: "<col=ffd27f>%s</col>",
-            layoutComponent: 4, clearQuery: true,
+            layoutComponent: 4, clearQuery: true, searchTab: 0,
         },
     });
     for (const component of [1, 2, 3, 4, 10, 11, 12, 20, 21, 22, 30, 31, 32, 40, 50, 51, 60, 61]) {
@@ -411,6 +411,16 @@ async function main(): Promise<void> {
     assert.equal(widgets.get(tabUid(1)).text, "", "and clears the search");
     assert.equal(widgets.get(tabUid(20)).text, "Zulrah");
     assert.equal(widgets.get(tabUid(21)).hidden, true, "only that tab's rows show");
+    runtime.handleSetText(tabUid(1), "nex");
+    assert.equal(widgets.get(tabUid(21)).text, "Nex", "Saved search finds an unsaved destination in the search tab");
+    assert.equal(runtime.rowIdAt(TAB_GROUP, 21), 1, "the result keeps its catalog id for actions");
+    assert.equal(widgets.get(tabUid(61)).text, "<col=ffffff>Saved</col>", "search keeps the selected tab");
+    runtime.handleSetText(tabUid(1), "no such destination");
+    assert.equal(widgets.get(tabUid(20)).hidden, true, "no matches leaves an empty list");
+    runtime.handleSetText(tabUid(1), "   ");
+    assert.equal(widgets.get(tabUid(20)).text, "Zulrah", "clearing search restores Saved");
+    assert.equal(widgets.get(tabUid(21)).hidden, true);
+    runtime.handleSetText(tabUid(1), "");
     runtime.handleRowOp(2, 1);
     assert.equal(widgets.get(tabUid(40)).text, "Zulrah");
     runtime.handleSetText(tabUid(4), JSON.stringify({ tabs: [[1, 2, 3], [2, 3]] }));

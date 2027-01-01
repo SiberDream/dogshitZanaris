@@ -241,6 +241,8 @@ export type CustomInterfaceDeclaration = {
         activeLabelIndices?: Record<number, number>;
         layoutComponent: number;
         clearQuery?: boolean;
+        /** Use this tab's layout for nonempty searches, keeping the selected tab when cleared. */
+        searchTab?: number;
         /** Wait for an authoritative layout commit before showing the next view. */
         serverDriven?: boolean;
         /** Content masked while a server-driven tab's rows and widget state arrive. */
@@ -839,9 +841,9 @@ export class CustomInterfaceRuntime {
     }
 
     /** The active tab's rows from the catalog, with its section headers. */
-    private tabRows(): CustomInterfaceRow[] {
+    private tabRows(tab = this.activeTab): CustomInterfaceRow[] {
         const rows: CustomInterfaceRow[] = [];
-        (this.tabLayouts[this.activeTab] ?? []).forEach((entry, index) => {
+        (this.tabLayouts[tab] ?? []).forEach((entry, index) => {
             if (typeof entry === "number") {
                 const row = this.catalog.get(entry);
                 if (row) rows.push(row);
@@ -1409,15 +1411,17 @@ export class CustomInterfaceRuntime {
         if (search.dataComponent !== undefined) {
             const list = this.declaration?.list;
             const term = query.trim();
+            const searchTab = this.declaration?.tabs?.searchTab;
+            const sourceRows = term && searchTab !== undefined ? this.tabRows(searchTab) : this.sourceRows;
             const exactNumericMatch = search.exactNumericTerms && /^\d+$/.test(term);
             const { matchSectionAndInfo } = search;
             this.rows = exactNumericMatch
-                ? this.sourceRows.filter(row => row.terms === term)
-                : filterRows(this.sourceRows, query, list?.collapsible ? this.expansion : undefined,
+                ? sourceRows.filter(row => row.terms === term)
+                : filterRows(sourceRows, query, list?.collapsible ? this.expansion : undefined,
                     { expandSearch: list?.searchExpandsGroups !== false, matchSectionAndInfo });
             if (list?.headerSpan) this.rows = spanHeaders(this.rows, Math.max(1, list.columns));
             this.total = exactNumericMatch ? this.rows.length
-                : filterRows(this.sourceRows, query, undefined, { revealAll: true, matchSectionAndInfo })
+                : filterRows(sourceRows, query, undefined, { revealAll: true, matchSectionAndInfo })
                     .filter(row => !row.header && !row.expandable).length;
             this.version++;
             this.renderRows(resetScroll);

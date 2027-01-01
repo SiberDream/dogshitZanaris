@@ -29,11 +29,6 @@ const favourites = (player) => [...(player.getAttribute(FAVOURITES_ATTRIBUTE) ??
 const recent = (player) => [...(player.getAttribute(RECENT_ATTRIBUTE) ?? [])];
 const isOpen = (player) => player.getInterfaceId?.() === GROUP_ID;
 
-function selectedTab(player) {
-  const tab = player.getAttribute(TAB_ATTRIBUTE);
-  return TAB_ORDER.includes(tab) ? tab : TAB.ALL;
-}
-
 /** Rows in order, in parts that each fit a widget text packet with room to spare. */
 function splitRows(rows) {
   const parts = [[]];
@@ -119,7 +114,7 @@ function open(player, query = "") {
     postScripts: [{ scriptId: 227, args: [uid(COMPONENT.FRAME), "Server Teleports"] }],
   });
   player.setAttribute(SELECTED_ATTRIBUTE, undefined);
-  const tab = query ? TAB.ALL : selectedTab(player);
+  const tab = query ? TAB.ALL : TAB.SAVED;
   player.setAttribute(TAB_ATTRIBUTE, tab);
   sendRows(player, tab);
   player.getPacketSender().sendString(query.slice(0, SEARCH_MAX_LENGTH), uid(COMPONENT.SEARCH_INPUT));
@@ -225,7 +220,7 @@ function openTeleports({ player, parts = [] }) {
   return true;
 }
 
-/** The client has already switched; this tab is where ::teleports reopens. */
+/** Keep track of the tab the client is currently displaying. */
 function clickTab({ player, buttonId }) {
   if (!isOpen(player)) return false;
   player.setAttribute(TAB_ATTRIBUTE, TAB_ORDER[TAB_UIDS.indexOf(buttonId)]);
@@ -270,7 +265,7 @@ module.exports = {
     api.persistAttribute(FAVOURITES_ATTRIBUTE, []);
     api.persistAttribute(RECENT_ATTRIBUTE, []);
     api.persistAttribute(SKIP_WILDERNESS_WARNING_ATTRIBUTE, false);
-    api.registerCommand("teleports", openTeleports, api.core.PlayerRights.NONE, "Browse teleport destinations (Ctrl+;, optional search text, or 'last')");
+    api.registerCommand("teleports", openTeleports, api.core.PlayerRights.NONE, "Browse teleport destinations (Ctrl+T or Ctrl+;, optional search text, or 'last')");
     api.onCustomEvent("teleports:open", openTeleports);
     api.onInterfaceActionButton(TAB_UIDS, clickTab);
     api.onInterfaceActionButton(ROW_UIDS, clickRow);

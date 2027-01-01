@@ -38,14 +38,14 @@ const shortcut = (key: string, overrides: Partial<KeyboardEvent> = {}, loggedIn 
     } as KeyboardEvent, loggedIn);
     return { handled, prevented, stopped };
 };
-for (const [key, command] of [[";", "teleports"], ["/", "commands"], ["h", "home"], ["H", "home"]]) {
+for (const [key, command] of [["t", "teleports"], ["T", "teleports"], [";", "teleports"], ["/", "commands"], ["h", "home"], ["H", "home"]]) {
     assert.deepEqual(shortcut(key), { handled: true, prevented: true, stopped: true });
     assert.ok(sentPacket);
     assert.deepEqual(decodeClientPacket(Buffer.from(sentPacket!)), {
         type: "chat", text: `::${command}`, messageType: "public",
     });
 }
-for (const key of ["/", "h"]) {
+for (const key of ["/", "h", "t"]) {
     assert.ok(shortcut(key, { repeat: true }).handled);
     assert.equal(sentPacket, undefined, "holding a shortcut does not send more commands");
     for (const overrides of [{ ctrlKey: false }, { altKey: true }, { shiftKey: true }, { metaKey: true },
@@ -55,7 +55,7 @@ for (const key of ["/", "h"]) {
     }
     assert.equal(shortcut(key, {}, false).handled, false, "no shortcut before login");
 }
-for (const key of ["t", "c", "a", "; "]) {
+for (const key of ["c", "a", "; "]) {
     assert.equal(shortcut(key).handled, false, "browser and ordinary keys keep their behavior");
 }
 

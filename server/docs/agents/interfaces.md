@@ -46,6 +46,8 @@ Rules for both:
   once, and `tabs.layoutComponent` gets `{ active?, tabs: [[rowId | { header }]] }`. A tab
   click shows that tab's rows at once (still telling the server, which can remember it);
   only send `active` when opening, so a later refresh doesn't pull the player back.
+  Optional `tabs.searchTab` selects a layout for nonempty local searches; clearing the
+  query restores the selected tab. Teleports uses All for searches and opens on Saved.
   A widget text packet carries at most 64 KB, so a long list can arrive in parts:
   `search.extraDataComponents` lists more hidden components whose rows follow
   `dataComponent`'s, and each part can be replaced on its own.
