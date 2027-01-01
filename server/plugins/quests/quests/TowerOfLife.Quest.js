@@ -1476,6 +1476,10 @@ module.exports = function registerTowerOfLifeQuest(api) {
     varbitValue: (stage) => stage,
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
+    // Effigy disappears after completion. The dungeon Homunculus remains available.
+    prestigeClaimNpcs: [NpcIdentifiers.HOMUNCULUS],
+    prestigeStartRequirements: (player) => player.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) >= CONSTRUCTION_REQUIREMENT
+      ? [] : [`Construction level ${CONSTRUCTION_REQUIREMENT}`],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: 1000, label: "Construction" },

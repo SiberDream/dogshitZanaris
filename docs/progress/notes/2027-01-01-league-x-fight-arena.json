@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fight Arena",
+  "note": "2027-01-01, branch fix/league-x-quest-prestige: League X players can claim recorded Fight Arena rewards from the visible Lady Servil after prestige. Starter lookup follows the cache NPC transforms, including 1203 to 12029. Verified with the real cache, client interaction and reset/save harness in server/tests/league-x-prestige-quests.test.cjs. All four task statuses remain done. Full quest gameplay and live-client presentation were not replayed."
+}

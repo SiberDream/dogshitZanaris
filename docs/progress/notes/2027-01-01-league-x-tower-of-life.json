@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2027-01-01, branch fix/league-x-quest-prestige: League X players can claim recorded Tower of Life rewards from the dungeon Homunculus after prestige, with the Construction requirement retained. Verified with real cache interactions and reset/save tests in server/tests/league-x-prestige-quests.test.cjs. All four task statuses remain done. The alternative claim interaction is League X behavior; live-client presentation and a full quest replay remain unchecked."
+}

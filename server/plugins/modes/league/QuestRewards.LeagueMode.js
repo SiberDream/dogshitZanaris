@@ -112,8 +112,12 @@ function acrossPrestige(player, attributes) {
 function restore({ player }) {
   if (!isLeagueX(player)) return;
   const prestige = run(player);
-  if (!prestige || player.getAttribute(RESTORE_ATTRIBUTE) === prestige) return;
+  if (!prestige) return;
   const saved = records(player);
+  for (const quest of Runtime.getRegisteredQuests()) {
+    if (saved[quest.key]?.claimed === prestige) quest.restorePrestigeReward?.(player, prestige);
+  }
+  if (player.getAttribute(RESTORE_ATTRIBUTE) === prestige) return;
   for (const quest of Runtime.getRegisteredQuests()) {
     const record = saved[quest.key];
     if (record && !quest.isComplete(player)) quest.setStage(player, record.stage);
@@ -182,6 +186,7 @@ function claim(player, starter, quest, extraXp = []) {
   const persistence = GameConstants.PLAYER_PERSISTENCE;
   persistence.checkSave(player);
   player.setAttribute(QUESTS_ATTRIBUTE, { ...records(player), [quest.key]: { ...record, xp, claimed: run(player) } });
+  quest.onPrestigeReward?.(player, run(player));
   inventory.setItems(planned.getCopiedItems());
   inventory.refreshItems();
   for (const [skill, amount] of awards) skills.addExperience(skill, amount);
@@ -209,7 +214,14 @@ function indexStarters() {
   };
   for (const quest of Runtime.getRegisteredQuests()) {
     const row = questMetadata(quest, Common.core.CacheDefinitions);
-    add(npcs, row?.startnpc, quest);
+    const seen = new Set();
+    const visit = (id) => {
+      if (id < 0 || seen.has(id)) return;
+      seen.add(id);
+      for (const variant of Common.core.CacheDefinitions.getNpc(id)?.transforms ?? []) visit(variant);
+    };
+    for (const id of [...(row?.startnpc ?? []), ...(quest.prestigeClaimNpcs ?? [])]) visit(id);
+    add(npcs, seen, quest);
     add(objects, row?.startloc, quest);
   }
   starters = { npcs, objects };

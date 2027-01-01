@@ -70,6 +70,7 @@ module.exports = function registerDaddysHomeQuest(api) {
   const FURNITURE_ATTRIBUTE = "daddys-home:furniture";
   // Before rev 242's status 14, the opened crate was this flag; a save that has it moves to 14 at login.
   const CRATE_OPENED_ATTRIBUTE = "daddys-home:crate-opened";
+  const PRESTIGE_CRATE_ATTRIBUTE = "daddys-home:prestige-crate";
   const LECTURE_EXIT_ATTRIBUTE = "daddys-home:lecture-exit";
   // A built piece's Construction XP, saved with the piece the tick its materials go and paid the tick after (as
   // captured); a save in between keeps it owed, and login pays it.
@@ -1189,6 +1190,7 @@ module.exports = function registerDaddysHomeQuest(api) {
 
   api.persistAttribute(FURNITURE_ATTRIBUTE, [0, 0, 0, 0, 0, 0, 0]);
   api.persistAttribute(CRATE_OPENED_ATTRIBUTE, 0);
+  api.persistAttribute(PRESTIGE_CRATE_ATTRIBUTE, 0);
   api.persistAttribute(QP_CREDITED_ATTRIBUTE, false);
   api.persistAttribute(PENDING_XP_ATTRIBUTE, 0);
 
@@ -1205,11 +1207,27 @@ module.exports = function registerDaddysHomeQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     rewardItemId: MARLOS_CRATE,
+    onPrestigeReward: preparePrestigeCrate,
+    restorePrestigeReward: restorePrestigeCrate,
     scrollItemId: Items.SAW, // poh_saw 8794 on the scroll
     otherRewards: scrollRewards,
     onReward,
     buildJournal,
   });
+
+  // A prestige pays a new crate even when the previous run's crate was opened.
+  function preparePrestigeCrate(player, prestige) {
+    player.setAttribute(PRESTIGE_CRATE_ATTRIBUTE, prestige);
+    if (stage(player) >= STAGE_CRATE_OPENED) quest.setStage(player, STAGE_COMPLETE);
+    player.setAttribute(CRATE_OPENED_ATTRIBUTE, 0);
+  }
+
+  function restorePrestigeCrate(player, prestige) {
+    if (Number(player.getAttribute(PRESTIGE_CRATE_ATTRIBUTE)) === prestige) return;
+    // Older prestige claims did not record whether the new crate was opened or discarded.
+    // Rearm once so Marlo can replace a discarded crate, then retain the normal opened state.
+    preparePrestigeCrate(player, prestige);
+  }
 
   api.onBeforeNpcInteraction(marloTalk);
   api.onBeforeNpcInteraction(yarloTalk);
