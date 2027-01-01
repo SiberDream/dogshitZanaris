@@ -77,6 +77,23 @@ const held = (f, id) => f.player.getInventory().getAmount(id);
 const START = ["I was wondering what was down those stairs?", "Why not?", "If you were my friend I wouldn't mind it.",
   "Well, let's be friends!", "Yes."];
 
+test("a Kandarin-only league character can receive the pass from Vestri", async (t) => {
+  const { NpcIdentifiers: N, ItemIdentifiers: I } = h.core;
+  const f = actor(t, { at: [2820, 3486, 0] });
+  f.player.setProfile("league");
+  f.player.setAttribute("league:type", 4);
+  f.player.setAttribute("league:areas", [1, 2, 4]);
+  const regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  assert.equal(regions.isOpen(4, f.player, 2820, 3486), true);
+  assert.equal(regions.isOpen(4, f.player, 2820, 3487), true);
+  assert.equal(regions.isOpen(4, f.player, 2845, 3483), false);
+  const npc = h.spawn(f, N.VESTRI, [2820, 3487, 0]);
+  await openPassBox(f, npc);
+  await h.continueLine(f);
+  assert.equal(held(f, I.FISHING_PASS), 1);
+  assert.equal(h.stage(f), 1);
+});
+
 test("the chat box names the dwarf spoken to, in every talk of the quest", async (t) => {
   const { NpcIdentifiers: N, ItemIdentifiers: I } = h.core;
   for (const [id, name] of [[N.VESTRI, "Vestri"], [N.AUSTRI, "Austri"]]) {

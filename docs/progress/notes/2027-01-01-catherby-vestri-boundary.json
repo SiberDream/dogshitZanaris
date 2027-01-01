@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2027-01-01, branch fix/catherby-vestri-boundary: Kandarin now includes the western approach to Vestri, so a character with Kandarin unlocked can reach the dwarf to start Fishing Contest or hand in the trophy. White Wolf Mountain remains Asgarnia. The outline is a local approximation from the cache spawn and default roaming radius. All four task statuses remain done."
+}

@@ -2283,6 +2283,44 @@ test("Edgeville and Catherby keep their shops, with nearby locked areas still en
   }
 });
 
+test("Catherby connects to Vestri without opening White Wolf Mountain", (t) => {
+  for (const league of [2, 4, 5, 6, 9]) {
+    for (const [x, y, owner] of [
+      [2820, 3473, KANDARIN], [2820, 3487, KANDARIN],
+      [2816, 3482, KANDARIN], [2825, 3492, KANDARIN],
+      [2826, 3487, ASGARNIA], [2845, 3483, ASGARNIA],
+      [2820, 3493, ASGARNIA],
+    ]) assert.equal(areaAt(x, y, { league }), owner, `league ${league}, ${x},${y}`);
+  }
+
+  const walker = movingCharacter(t, "vestri-approach", 2820, 3473, "league");
+  walker.setAttribute("league:areas", [MISTHALIN, KANDARIN]);
+  // Find a route using the same collision map as the movement queue. The field
+  // contains solid scenery, so a straight line north is not walkable.
+  const paths = [[[2820, 3473]]], seen = new Set(["2820,3473"]);
+  let route;
+  while (paths.length) {
+    const path = paths.shift(), [x, y] = path.at(-1);
+    if (x === 2820 && y === 3487) { route = path; break; }
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      const key = `${nx},${ny}`;
+      if (seen.has(key) || nx < 2816 || nx > 2825 || ny < 3473 || ny > 3492) continue;
+      if (!core.RegionManager.canMovestart(at(x, y), at(nx, ny), 1, 1, walker.getWalkClipArea())) continue;
+      seen.add(key);
+      paths.push([...path, [nx, ny]]);
+    }
+  }
+  assert.ok(route, "the cache has a walkable route from Catherby to Vestri");
+  for (const [x, y] of route.slice(1)) {
+    step(walker, x, y);
+    assert.ok(walker.getLocation().equals(at(x, y)), `ordinary walk to Vestri at ${x},${y}`);
+  }
+  const before = walker.getLocation().clone();
+  walker.setLocation(at(2826, 3487));
+  assert.ok(walker.getLocation().equals(before), "the mountain remains locked");
+  assert.equal(walker.sent.messages.at(-1), "You haven't unlocked that area yet.");
+});
+
 test("the border audit keeps the Salve banks and two Kandarin dungeon approaches in their own areas", () => {
   for (const league of [2, 4, 5, 6, 9]) {
     for (const [name, x, y, owner] of [

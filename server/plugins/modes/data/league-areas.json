@@ -258,9 +258,9 @@
       "_clueSource": "Squares 35,55 and 36,55 are surface ground the rects missed: Eagles' Peak and the Piscatoris Hunter area (master hot/cold targets, a medium coordinate). 41,79 and 42,79, 45,73 are off the surface map: the Shadow Dungeon (elite emote, Damis's master cryptic) and the Watchtower's top floor (master emote). OSRS Wiki leagueRegion, raw pages retrieved 2026-12-16: Eagles'_Peak_(mountain), Piscatoris_Hunter_area, Shadow_Dungeon, Watchtower_(building).",
       "_instancedSource": "Squares 47,87, off the surface map: the Ourania Cave (Wiki leagueRegion; #7198). 30,140: the Corsair Cove / Myths' Guild dungeon with its black dragons (Wiki Black_dragon LocLine leagueRegion = Kandarin). 21,66 and 23,66-67: the Poison Waste Dungeon with its warped creatures (Wiki leagueRegion = Kandarin on Poison_Waste_Dungeon, Warped_Terrorbird and Warped_Tortoise; the Poison Waste above it, with the sewer entrance, is Tirannwn).",
       "tilePolygons": [{
-        "_source": "Catherby’s farming shop and wheat field extend into Asgarnia square 44,54. The cache puts Vanessa at (2820,3463), shop scenery from y 3459, and wheat through y 3472. The outline keeps the shop’s west and south approaches and field with Catherby, stopping before the wooded mountain slope to the east. It is a local fit to the cache, since #6563 found no published tile outline.",
+        "_source": "Catherby’s farming shop, wheat field and the western tunnel approach extend into Asgarnia square 44,54. The cache puts Vanessa at (2820,3463) and Vestri at (2820,3487); his default five-tile roaming radius reaches y 3492. Keep the connected western approach in Kandarin while the wooded mountain to the east remains Asgarnia. This is a local fit to the cache, since #6563 found no published tile outline.",
         "squares": [[44, 54]],
-        "outline": [[2816, 3456], [2826, 3456], [2826, 3474], [2816, 3474]]
+        "outline": [[2816, 3456], [2826, 3456], [2826, 3493], [2816, 3493]]
       }, {
         "_source": "The cache and loc-teleports.json place the Smoky cave at (2411,3061) and its guard Breive at (2410,3060). Keep the cave clearing connected to Kandarin immediately north and east while leaving the Poison Waste to the west in Tirannwn.",
         "squares": [[37, 47]],
