@@ -26,6 +26,9 @@ function unlocked(player, form) {
   const list = player.getAttribute(UNLOCKS_ATTRIBUTE);
   return Array.isArray(list) && list.includes(form.varbit);
 }
+function preserveOnPrestige({ attributes, retained }) {
+  if (Object.hasOwn(attributes, UNLOCKS_ATTRIBUTE)) retained[UNLOCKS_ATTRIBUTE] = attributes[UNLOCKS_ATTRIBUTE];
+}
 function current(player, npc = player?.getAttribute?.(services.currentAttribute)) {
   if (player?.isRegistered?.() !== true || npc?.isRegistered?.() !== true
       || npc.isPet?.() !== true || npc.isVisible?.() !== true || npc.getOwner?.() !== player
@@ -82,6 +85,7 @@ function interact(event) {
 function attach(pluginApi, helpers) {
   api = pluginApi; services = helpers;
   api.onCustomEvent("pets:interact", interact);
+  api.onCustomEvent("league:prestige-reset", preserveOnPrestige);
   api.onInterfaceActionClick(chooseForm);
   api.onCustomEvent("interface:close", closeMenu);
   api.onCustomEvent("interface:closed", closedInterface);

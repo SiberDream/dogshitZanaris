@@ -1,0 +1,15 @@
+{
+  "item": "Leagues/League mode foundations",
+  "note": "2027-01-01, branch fix/prestige-pets: League X prestige retains pet ownership/Probita reclaim records, active follower descriptors, chosen forms and morph unlocks, including ToA remnants and previously earned activity-gated forms. Inventory, bank and menagerie pets transfer to the new bank without using keep slots; arena/list overlap is transferred once. Pet collection log slots retain their original obtain counts and recent dates; unrelated slots and kill counts reset. This is requested custom League X behavior, not an OSRS parity claim. Verified by 141 focused tests in league-x-prestige, pets, pet-follower-persistence, pet-recovery-interface, collection-log and menagerie-extra-pets; both new prestige regressions fail against the unchanged production sources. A native Sage interaction on the isolated worktree confirmed prestige with coins plus an inventory Beaver in one keep slot; its SQLite save retained owned pets and the active Olmlet descriptor, and banked the Beaver and Phoenix. Active follower restoration is covered by the real PlayerSave/login-hook integration test. Independent review passed after covering ToA unlocks and menagerie extras. All four foundations task statuses remain done; existing parity evidence gaps remain unchanged. Prior prestige resets cannot recover already deleted pet records.",
+  "implementedIn": [
+    "server/docs/leagues.md",
+    "server/plugins/modes/league/Prestige.LeagueMode.js",
+    "server/plugins/npcs/Pets.plugin.js",
+    "server/plugins/npcs/pets/TombsOfAmascut.Pets.js",
+    "server/plugins/skills/construction/Menagerie.Construction.js",
+    "server/plugins/achievements/collectionlog/Progress.CollectionLog.js",
+    "server/tests/league-x-prestige.test.cjs",
+    "server/tests/pet-follower-persistence.test.cjs",
+    "server/tests/menagerie-extra-pets.test.cjs"
+  ]
+}

@@ -51,6 +51,48 @@ test("an active-follower autosave is self-contained without a temporary inventor
   const f = actor(t); pet(f); const save = PlayerSave.fromPlayer(f.p), g = restored(t, save);
   assertFollower(g); assert.equal(g.p.getInventory().getAmount(core.ItemIdentifiers.OLMLET), 0);
 });
+
+test("a Sage prestige restores the active follower once and keeps pet items in the new bank", t => {
+  const f = actor(t), id = core.ItemIdentifiers.OLMLET;
+  f.p.setProfile("league-x");
+  f.p.setAttribute("league:type", 9);
+  f.p.setAttribute("league:tasks", { "test-fixture": 4000 });
+  pet(f);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BEAVER));
+  f.p.getBank(1).add(new core.Item(core.ItemIdentifiers.PHOENIX));
+  let save;
+  const persistence = core.GameConstants.PLAYER_PERSISTENCE;
+  t.mock.method(persistence, "checkSave", () => {});
+  t.mock.method(persistence, "save", player => { save = PlayerSave.fromPlayer(player); });
+  t.mock.method(persistence, "flush", async () => {});
+  t.mock.method(f.p, "requestLogout", () => {});
+  const npc = { isRegistered: () => true, getLocation: () => new core.Location(3223, 3215, 0) };
+  PM.emitCustomEvent("league-x:prestige-open", { player: f.p, npc });
+  const dialogues = f.p.getDialogueManager();
+  function advanceToOptions() {
+    for (let step = 0; step < 10 && !dialogues.getCurrent()?.getOptions; step++) dialogues.advance();
+    assert.ok(dialogues.getCurrent()?.getOptions);
+  }
+  advanceToOptions();
+  dialogues.handleOption(3);
+  dialogues.handleOption(1);
+  advanceToOptions();
+  dialogues.handleOption(2);
+  assert.ok(save, JSON.stringify(f.messages));
+  assert.deepEqual(save.attributes["pets.owned"], [id]);
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  const g = restored(t, save);
+  assertFollower(g);
+  assert.equal(g.p.getInventory().getAmount(id), 0);
+  assert.equal(g.p.getBank(0).getAmount(id), 0);
+  assert.equal(g.p.getBank(0).getAmount(core.ItemIdentifiers.BEAVER), 1);
+  assert.equal(g.p.getBank(0).getAmount(core.ItemIdentifiers.PHOENIX), 1);
+  const Progress = require("../plugins/achievements/collectionlog/Progress.CollectionLog");
+  assert.equal(Progress.obtained(g.p, id), 1);
+  PM.emitPlayerLogin({ player: g.p, username: g.p.getUsername(), isNewAccount: false });
+  assertFollower(g);
+  assert.equal(Progress.obtained(g.p, id), 1);
+});
 test("a snapshot with an active main-drop pet preserves its separate duplicate inventory item", t => {
   const f = actor(t), id = core.ItemIdentifiers.ABYSSAL_ORPHAN; const n = pet(f, id); pet(f, id);
   assert.equal(f.p.getInventory().getAmount(id), 1); const g = restored(t, PlayerSave.fromPlayer(f.p));

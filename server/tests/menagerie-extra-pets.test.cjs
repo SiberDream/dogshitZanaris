@@ -233,3 +233,31 @@ test('saved extras that are not extras are dropped', async t => {
   const [, , , items] = f.log.find(([kind, id]) => kind === 'inventory' && id === core.CacheDefinitions.getInventoryId('poh_menagerie_pets'));
   assert.deepEqual(items.slice(0, 4), [null, {id: cat, amount: 1}, null, null]);
 });
+
+test('prestige banks menagerie pets and arena pets once without changing the old house', async t => {
+  const f = menagerie(t);
+  const pet = await use(f, 'zamorakpet');
+  const cat = await use(f, 'growncatobject_black');
+  const rock = core.ItemIdentifiers.PET_ROCK;
+  const toy = core.ItemIdentifiers.TOY_CAT;
+  f.p.getInventory().add(new core.Item(rock));
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 50));
+  f.p.getBank(1).add(new core.Item(toy));
+  // A cat also appears in Pets' follower catalog; neither hook may duplicate it.
+  f.p.getBank(1).add(new core.Item(cat));
+  const Prestige = require('../plugins/modes/league/Prestige.LeagueMode');
+  assert.deepEqual(Prestige.inventoryFor(f.p, 1).items.map(item => item.getId()), [core.ItemIdentifiers.COINS]);
+  f.p.setAttribute('construction:menagerie-arena', [pet]);
+  const original = core.PlayerSave.fromPlayer(f.p);
+  const retained = {}, banks = new Map([[0, []]]);
+  PM.emitCustomEvent('league:prestige-reset', {
+    player: f.p, attributes: original.attributes, retained, banks,
+    inventory: original.getInventory(), previousBanks: original.getBanks(),
+  });
+  assert.deepEqual(banks.get(0).map(item => [item.getId(), item.getAmount()]).sort(), [[pet, 1], [cat, 2], [rock, 1], [toy, 1]].sort());
+  assert.ok(!Object.hasOwn(retained, 'construction:menagerie'));
+  const current = core.PlayerSave.fromPlayer(f.p).attributes;
+  for (const key of Object.keys(original.attributes).filter(key => key.startsWith('construction:menagerie'))) {
+    assert.deepEqual(current[key], original.attributes[key], key);
+  }
+});

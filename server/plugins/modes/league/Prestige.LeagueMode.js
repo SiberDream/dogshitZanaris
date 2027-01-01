@@ -77,7 +77,10 @@ function loaded(player, item) {
 
 function inventoryFor(player, next) {
   if (player.getEquipment().getValidItems().length > 0) return { error: "Unequip everything before prestiging." };
-  const items = player.getInventory().getValidItems();
+  const backpack = player.getInventory().getValidItems();
+  const query = { player, items: backpack };
+  Common.api.emitCustomEvent("league:prestige-inventory", query);
+  const items = query.items;
   if (items.some(item => item.getDefinition().isNoted())) {
     return { error: "You cannot keep noted items when prestiging. Unnote them or put them away." };
   }
@@ -87,7 +90,7 @@ function inventoryFor(player, next) {
   }
   const container = items.find(item => loaded(player, item));
   if (container) return { error: `Empty your ${container.getDefinition().getName()} before prestiging.` };
-  const fingerprint = JSON.stringify(items.map(item => [item.getId(), item.getAmount(), item.getMeta()]));
+  const fingerprint = JSON.stringify(backpack.map(item => [item.getId(), item.getAmount(), item.getMeta()]));
   return { items, fingerprint };
 }
 
@@ -100,6 +103,10 @@ function saveReset(player, items, current, relic) {
   const banks = new Map([[0, starterBank(Common.api)]]);
   const retained = Object.fromEntries(Object.entries(original.attributes).filter(([key]) => keepAcrossPrestige(key)));
   Common.api.emitCustomEvent("league:prestige-bank-preferences", { attributes: original.attributes, retained });
+  Common.api.emitCustomEvent("league:prestige-reset", {
+    player, attributes: original.attributes, retained, banks,
+    inventory: original.getInventory(), previousBanks: original.getBanks(),
+  });
   const next = current.count + 1;
   original.resetProgress(new Location(3222, 3218, 0), inventory.getCopiedItems(), banks, {
     ...retained,
@@ -233,7 +240,8 @@ function review(player, npc, current, relic) {
   }
   chain.add(new Common.core.StatementDialogue(chain.getDialogues().size,
     `Prestige ${next} permanently unlocks ${relic.name} and adds +1x XP.<br>` +
-    `Keep ${lines.length} backpack slots and your recorded manual quest completions. Other items and current-run progress reset.`));
+    `Keep ${lines.length} backpack slots, your pets and recorded manual quest completions.<br>` +
+    "Inventory and bank pets go to your new bank without using keep slots. Other items and current-run progress reset."));
   menu(player, `Reset your League X character for Prestige ${next}?`, ["Cancel.", "Prestige and reset my character."], index => {
     if (index === 1) confirm(player, npc, current.count, relic, kept.fingerprint);
   }, chain);

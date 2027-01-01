@@ -288,6 +288,15 @@ function reset(player) {
   pluginApi?.emitCustomEvent("collection-log:reset", { player });
 }
 
+/** Retain selected slots in a detached reset save, including their original obtain counts/dates. */
+function retainItems({ attributes, retained, itemIds }) {
+  const ids = new Set(itemIds.map(id => Data.logItemId(id)).filter(id => id != null));
+  retained[ITEMS_ATTRIBUTE] = Object.fromEntries(Object.entries(attributes[ITEMS_ATTRIBUTE] ?? {})
+    .filter(([id, amount]) => ids.has(Number(id)) && amount > 0));
+  retained[RECENT_ATTRIBUTE] = (attributes[RECENT_ATTRIBUTE] ?? [])
+    .filter(([id]) => ids.has(id));
+}
+
 module.exports = function attachProgress(api) {
   pluginApi = api;
   core = api.core;
@@ -299,6 +308,7 @@ module.exports = function attachProgress(api) {
   api.onPlayerLogin(restore);
   api.onCustomEvent("settings:setting-clicked", handleSettingClicked);
   api.onCustomEvent("player:varp-transmit", handleVarpTransmit);
+  api.onCustomEvent("collection-log:retain-items", retainItems);
 };
 
 Object.assign(module.exports, {

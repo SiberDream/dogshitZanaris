@@ -27,6 +27,10 @@ const api = new Proxy({
   core,
   getPluginConfig: (_name, fallback) => fallback,
   getSkillManager: () => core.SkillManager,
+  getWorld: () => core.World,
+  getRegionManager: () => core.RegionManager,
+  getItemOnGroundManager: () => core.ItemOnGroundManager,
+  getTaskManager: () => ({ submit() {} }),
   log() {},
   persistAttribute: (key, value) => PlayerSave.persistAttribute(key, value),
   onCustomEvent: (name, handler) => events.set(name, [...(events.get(name) ?? []), handler]),
@@ -58,6 +62,10 @@ before(async () => {
   require("../plugins/modes/leaguetasks/Common.LeagueTasks").init(api);
   require("../plugins/modes/leaguetasks/Complete.LeagueTasks")(api);
   require("../plugins/interface/BankSettings.plugin").register(api);
+  require("../plugins/npcs/Pets.plugin").register(api);
+  require("../plugins/achievements/collectionlog/Data.CollectionLog")(api);
+  require("../plugins/achievements/collectionlog/Progress.CollectionLog")(api);
+  api.persistAttribute("toa:pet-morphs", []);
   api.persistAttribute("prestige-test:vault");
   api.persistAttribute("bank-pin:hash");
   api.persistAttribute("settings:values");
@@ -271,6 +279,80 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   finishWrite();
   await write;
   assert.equal(remove.mock.callCount(), 1);
+});
+
+test("pets do not use prestige keep slots, but changes to them invalidate the preview", () => {
+  const { p } = player();
+  p.getInventory().add(new Item(Items.COINS, 20), false);
+  p.getInventory().add(new Item(Items.OLMLET), false);
+  p.getInventory().add(new Item(Items.BEAVER), false);
+  const kept = Prestige.inventoryFor(p, 1);
+  assert.deepEqual(kept.items.map(item => item.getId()), [Items.COINS]);
+  p.getInventory().deleteNumber(Items.BEAVER, 1);
+  assert.notEqual(Prestige.inventoryFor(p, 1).fingerprint, kept.fingerprint);
+  p.getInventory().add(new Item(Items.BRONZE_AXE), false);
+  assert.match(Prestige.inventoryFor(p, 1).error, /at most 1/);
+});
+
+test("prestige preserves pet records and log counts and banks physical pets without changing the old save", t => {
+  const { p } = player();
+  goalPoints(p, 4000);
+  p.getInventory().add(new Item(Items.COINS, 200000), false);
+  p.getInventory().add(new Item(Items.OLMLET).setMetaValue("test:pet", 7), false);
+  p.getBank(0).add(new Item(Items.BEAVER, 2), false);
+  p.getBank(1).add(new Item(Items.PHOENIX), false);
+  p.getBank(1).add(new Item(Items.DRAGON_SCIMITAR), false);
+  const petState = {
+    "pets.owned": [Items.OLMLET, Items.BEAVER, Items.PHOENIX, Items.LIL_ZIK],
+    "pets:active-item": Items.LIL_ZIK,
+    "pets:last": Items.LIL_ZIK,
+    "pets:variant": { [`item:${Items.LIL_ZIK}`]: core.NpcIdentifiers.LIL_MAIDEN },
+    "pets:morph-unlocks": [`item:${Items.LIL_ZIK}`],
+    "pets:beaver-unlocks": [1, 2],
+    "pets:giant-squirrel-unlocks": [1],
+    "pets:phoenix-unlocks": [1],
+    "pets:rift-colours": [1, 2],
+    "toa:pet-morphs": [14498, 14501, 14503],
+  };
+  for (const [key, value] of Object.entries(petState)) p.setAttribute(key, value);
+  p.setAttribute("gauntlet:stats", { completions: { corrupted: 1 } });
+  p.setAttribute("tzhaar-ket-rak:challenge-6", true);
+  const logged = { [Items.OLMLET]: 3, [Items.BEAVER]: 2, [Items.LIL_ZIK]: 1, [Items.ABYSSAL_WHIP]: 4 };
+  p.setAttribute("clog.items", logged);
+  p.setAttribute("clog.counts", { 123: 40 });
+  p.setAttribute("clog.recent", [[Items.BEAVER, 9000], [Items.ABYSSAL_WHIP, 9001]]);
+  let stored;
+  const persistence = GameConstants.PLAYER_PERSISTENCE;
+  t.mock.method(persistence, "checkSave", character => {
+    validateSerializedSave(JSON.stringify(PlayerSave.fromPlayer(character)), character.getUsername(), core.SkillManager.AMOUNT_OF_SKILLS);
+  });
+  t.mock.method(persistence, "save", character => { stored = PlayerSave.fromPlayer(character); });
+  t.mock.method(persistence, "flush", async () => {});
+  t.mock.method(core.ItemOnGroundManager, "ownedBy", () => []);
+  const dialogues = chooseThroughSage(p);
+  dialogues.handleOption(2);
+  assert.ok(stored);
+  for (const [key, value] of Object.entries(petState)) assert.deepEqual(stored.attributes[key], value, key);
+  const { PETS, checkMorphUnlock } = require("../plugins/npcs/Pets.plugin").__internals;
+  const activityForms = PETS.filter(pet => ["CORRUPTED_YOUNGLLEF", "JALREK_JAD"].includes(pet.enumName));
+  const { p: returned } = player();
+  stored.applyToPlayer(returned);
+  assert.equal(returned.getAttribute("gauntlet:stats"), undefined);
+  assert.ok(returned.getAttribute("tzhaar-ket-rak:challenge-6") !== true);
+  for (const pet of activityForms) assert.equal(checkMorphUnlock(returned, pet).ok, true, pet.enumName);
+  assert.deepEqual(stored.getInventory().filter(item => item.getId() >= 0).map(item => item.getId()), [Items.COINS]);
+  const bank = stored.getBanks().get(0);
+  assert.equal(bank.find(item => item.getId() === Items.OLMLET).getMetaValue("test:pet"), 7);
+  assert.equal(bank.find(item => item.getId() === Items.BEAVER).getAmount(), 2);
+  assert.ok(bank.some(item => item.getId() === Items.PHOENIX));
+  assert.ok(!bank.some(item => item.getId() === Items.DRAGON_SCIMITAR));
+  assert.ok(!bank.some(item => item.getId() === Items.LIL_ZIK), "active follower is not duplicated into bank");
+  assert.deepEqual(stored.attributes["clog.items"], { [Items.OLMLET]: 3, [Items.BEAVER]: 2, [Items.LIL_ZIK]: 1 });
+  assert.deepEqual(stored.attributes["clog.recent"], [[Items.BEAVER, 9000]]);
+  assert.equal(stored.attributes["clog.counts"], undefined);
+  assert.deepEqual(p.getAttribute("clog.items"), logged);
+  assert.equal(p.getInventory().getAmount(Items.OLMLET), 1);
+  assert.equal(p.getBank(1).getAmount(Items.PHOENIX), 1);
 });
 
 test("login repairs legacy prestige Herblore levels once and saves the repaired skills", () => {

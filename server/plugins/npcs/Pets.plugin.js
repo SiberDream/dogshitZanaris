@@ -51,6 +51,8 @@ const ACTIVE_PET_ATTRIBUTE = "pets:active-item";
 const VARIANT_ATTRIBUTE = "pets:variant";
 /** Pet families whose Metamorphosis forms the player has permanently unlocked. */
 const MORPH_UNLOCK_ATTRIBUTE = "pets:morph-unlocks";
+/** Activity-gated forms earned before a League X prestige reset. */
+const MORPH_FORMS_ATTRIBUTE = "pets:morph-forms";
 /** The kitten/cat growth, hunger and attention record; see the cat section. */
 const CAT_ATTRIBUTE = "pets:cat";
 /** How many fish the player has fed Gull toward its Gulliver metamorphosis (Wiki). */
@@ -701,6 +703,40 @@ function syncCollectionLog(player, { silent = true } = {}) {
   }
 }
 
+/** Pets are permanent League X possessions, independent of the prestige keep-slot limit. */
+function prestigeInventory(event) {
+  event.items = event.items.filter(item => !getPetForItemId(item.getId()));
+}
+
+function preserveOnPrestige({ player, attributes, retained, banks, inventory, previousBanks }) {
+  // Only persisted pet state is in the snapshot: never copy the live pets:current NPC.
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key === OWNED_ATTRIBUTE || key.startsWith("pets:")) retained[key] = value;
+  }
+  const forms = new Set(attributes[MORPH_FORMS_ATTRIBUTE] ?? []);
+  for (const pet of PETS) {
+    const req = pet.morphUnlock;
+    if ((req?.attribute || req?.unlockFlag) && checkMorphUnlock(player, pet).ok) forms.add(pet.petId);
+  }
+  if (forms.size) retained[MORPH_FORMS_ATTRIBUTE] = [...forms];
+  const bank = banks.get(0);
+  const held = [...inventory];
+  for (const [tab, items] of previousBanks) {
+    if (tab !== Bank.BANK_SEARCH_TAB_INDEX) held.push(...items);
+  }
+  for (const item of held) {
+    if (!item || item.getAmount() <= 0 || !getPetForItemId(item.getId())) continue;
+    const stack = bank.find(other => other.getId() === item.getId() &&
+      JSON.stringify(other.getMeta()) === JSON.stringify(item.getMeta()) &&
+      other.getAmount() + item.getAmount() <= 0x7fffffff);
+    if (stack) stack.incrementAmountBy(item.getAmount());
+    else bank.push(item.clone());
+  }
+  pluginApi.emitCustomEvent("collection-log:retain-items", {
+    attributes, retained, itemIds: PETS.map(collectionLogItemId),
+  });
+}
+
 /** One pet item into the backpack, or the ground when there is no space. */
 function deliverPetItem(player, itemId) {
   if (!player.getInventory().isFull()) {
@@ -1059,6 +1095,7 @@ function unlockMorphFamily(player, family) {
 function checkMorphUnlock(player, next) {
   const req = next?.morphUnlock;
   if (!req) return { ok: true };
+  if ((req.attribute || req.unlockFlag) && player.getAttribute?.(MORPH_FORMS_ATTRIBUTE)?.includes(next.petId)) return { ok: true };
   const family = petFamily(next);
   if (req.permanent && getMorphUnlocks(player).includes(family)) return { ok: true };
   if (req.unlockFlag && player.getAttribute?.(req.unlockFlag) === true) return { ok: true };
@@ -2650,6 +2687,8 @@ module.exports = {
     RegionManager = api.getRegionManager();
     ItemOnGroundManager = api.getItemOnGroundManager();
     pluginApi = api;
+    api.onCustomEvent("league:prestige-inventory", prestigeInventory);
+    api.onCustomEvent("league:prestige-reset", preserveOnPrestige);
     Recovery.attach(api, {pets: PETS, getOwnedPetItems, getPetForItemId, petFamily, getPetDisplayName, syncCollectionLog});
     Acquisition.attach(api);
     Dust.attach(api, {getPetByNpcId, petFamily, getMorphUnlocks, unlockMorphFamily});
@@ -2679,6 +2718,7 @@ module.exports = {
     api.persistAttribute(ACTIVE_PET_ATTRIBUTE, null);
     api.persistAttribute(VARIANT_ATTRIBUTE);
     api.persistAttribute(MORPH_UNLOCK_ATTRIBUTE);
+    api.persistAttribute(MORPH_FORMS_ATTRIBUTE, []);
     api.persistAttribute(CAT_ATTRIBUTE);
     api.persistAttribute(GULL_FED_ATTRIBUTE);
 

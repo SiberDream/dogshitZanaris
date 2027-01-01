@@ -165,6 +165,12 @@ Bring at most as many occupied backpack slots as the prestige you are starting.
 Full stacks of unnoted items count as one slot. Unequip everything and empty any
 containers you are keeping. The Sage previews the exact items and quantities before
 the final confirmation.
+Pets never use a keep slot: inventory pets, pets in any bank tab, and menagerie pets
+move to the new bank. Pet ownership and Probita reclaim records, the active follower,
+stored forms and morph unlocks carry over, along with pet collection log slots and obtain counts.
+This includes ToA remnant forms and activity-gated forms earned before the reset;
+the activities' completion progress still resets.
+Other collection log entries and kill counts reset with the run.
 The reset logs you out and starts the League X character at combat level 3 in Lumbridge,
 with the retained items in the backpack. Fresh League X characters receive the
 Tutorial Island kit in their backpack, with the tutorial's 25 coins in the bank.

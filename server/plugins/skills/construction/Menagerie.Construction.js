@@ -1017,6 +1017,42 @@ function heldInMenagerie(request) {
   if (arenaItems(request.player).includes(request.itemId)) request.held = true;
 }
 
+/** The house resets at prestige; return its pets to the new bank, including arena pets. */
+function prestigeInventory(event) {
+  event.items = event.items.filter(item => !EXTRA_NPC_BY_ITEM.has(item.getId()));
+}
+
+function preservePetsOnPrestige({ player, banks, inventory, previousBanks }) {
+  const ids = [...held(player)].map(slot => storedPet(player, slot)?.itemId).filter(Number.isInteger);
+  const represented = [...ids];
+  for (const id of arenaItems(player)) {
+    const index = represented.indexOf(id);
+    if (index >= 0) represented.splice(index, 1);
+    else ids.push(id); // Legacy arenas did not always have a corresponding list entry.
+  }
+  const bank = banks.get(0);
+  for (const id of ids) {
+    const stack = bank.find(item => item.getId() === id && item.getMeta() == null && item.getAmount() < 0x7fffffff);
+    if (stack) stack.incrementAmountBy(1);
+    else bank.push(new Item(id));
+  }
+  // Some extras (cats/dogs) are also follower pets; the Pets owner already transfers those.
+  const definitions = { pets: [] };
+  api.emitCustomEvent("pets:definitions", definitions);
+  const followers = new Set(definitions.pets.map(pet => pet.itemId));
+  const physical = [...inventory];
+  for (const [tab, items] of previousBanks) {
+    if (tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX) physical.push(...items);
+  }
+  for (const item of physical) {
+    if (!item || item.getAmount() <= 0 || !EXTRA_NPC_BY_ITEM.has(item.getId()) || followers.has(item.getId())) continue;
+    const stack = bank.find(other => other.getId() === item.getId() &&
+      JSON.stringify(other.getMeta()) === JSON.stringify(item.getMeta()) && other.getAmount() + item.getAmount() <= 0x7fffffff);
+    if (stack) stack.incrementAmountBy(item.getAmount());
+    else bank.push(item.clone());
+  }
+}
+
 function attachMenagerie(api) {
   api.persistAttribute(STORED_ATTRIBUTE, []);
   api.persistAttribute(EXTRAS_ATTRIBUTE, []);
@@ -1036,6 +1072,8 @@ function attachMenagerie(api) {
   // A plain hook: roaming pets are told apart by the house's roaming map, not by name.
   api.onNpcInteraction(pickUp);
   api.onCustomEvent("pets:held-elsewhere", heldInMenagerie);
+  api.onCustomEvent("league:prestige-reset", preservePetsOnPrestige);
+  api.onCustomEvent("league:prestige-inventory", prestigeInventory);
   api.onPlayerLogout(clearPending);
   api.onPlayerDisconnect(clearPending);
 }
