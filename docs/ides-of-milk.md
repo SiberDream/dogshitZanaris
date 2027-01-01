@@ -44,7 +44,7 @@ The boss temporarily owns coordinate facing through `combat:keep-facing`, cleari
 
 Charges check the bull's swept 3x3 footprint against the cache's walls, including diagonal fences, and keep it inside its existing private field. The bull holds its position during the charge windup even if the player sidesteps. A blocked charge is rejected in full: adjacent players get a stomp, while a distant player brings ordinary melee pursuit back into range. Interior scenery remains passable during a charge, as the Wiki describes; the Plant at (3257,3289) is a regression control. The private field's southern boundary remains an instance constraint, not a claimed OSRS fence location.
 
-Quest kills suppress normal loot, return the player from the private field, and show the Brutus tag once as both game message and continued statement. Postquest kills retain the field and its loot; canonical respawn is 36 ticks and ringing the cowbell restarts the wait at 13 ticks. Cancelled timers cannot spawn duplicates after a subsequent kill. The reported RuneLite respawn-overlay mismatch is tracked separately in [issue 2164](https://github.com/RSPSApp/tsps/issues/2164); retest after the charge visibility repair before assuming a separate integration defect. Brutus grants double normal combat XP, his infobox's +100% (rsprox 4153 shows it); Demonic Brutus' infobox gives no value, so he gets the formula's 32.5% ([combat-xp-bonus.md](combat-xp-bonus.md)). Leaving or logging out clears private actors, tasks and busy flags.
+Quest kills suppress normal loot, return the player from the private field, and show the Brutus tag once as both game message and continued statement. Postquest kills retain the field and its loot; the custom server respawn is 13 ticks (7.8 seconds) for both regular and Demonic Brutus, and ringing the cowbell restarts the wait at 13 ticks. Cancelled timers cannot spawn duplicates after a subsequent kill. The reported RuneLite respawn-overlay mismatch is tracked separately in [issue 2164](https://github.com/RSPSApp/tsps/issues/2164); retest after the charge visibility repair before assuming a separate integration defect. Brutus grants double normal combat XP, his infobox's +100% (rsprox 4153 shows it); Demonic Brutus' infobox gives no value, so he gets the formula's 32.5% ([combat-xp-bonus.md](combat-xp-bonus.md)). Leaving or logging out clears private actors, tasks and busy flags.
 
 Cowbell charging, worn actions, Ring sounds and milking are documented in [the Lumbridge/Vampyre evidence notes](f2p-lumbridge-vampyre.md#cowbell-amulet-follow-up).
 
@@ -116,7 +116,7 @@ his death animation:
 
 Respawn timing: the captures show 35 ticks from the kill-count message to the next bull and 12
 from a ring, against the Wiki's 36 and 13. Those may count from different ticks, so the Wiki's
-figures stay.
+figures remain reference data. The encounter now intentionally uses a custom 13-tick wait without requiring the cowbell.
 
 ## 2026-11-02 audit
 

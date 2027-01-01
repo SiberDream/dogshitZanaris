@@ -271,7 +271,7 @@ test('Demonic Brutus is a post-quest, Desert Treasure II-gated potato upgrade in
 
   h.hooks.onNpcDeath[0]({ killer: p, npc: demonic, npcId: N.DEMONIC_BRUTUS });
   assert.equal(h.eventCounts.get('combat-achievements:kill') ?? 0, 0, 'the hard variant does not report a standard Brutus kill');
-  h.tick(35);
+  h.tick(12);
   assert.equal(h.npcs.length, 2, 'the hard variant uses the encounter respawn timer');
   h.tick(1);
   assert.equal(h.npcs.at(-1).getId(), N.BRUTUS, 'the standard encounter returns for the next attempt');
@@ -575,8 +575,9 @@ test('postquest kills preserve the private field and Ring restarts respawn witho
   assert.equal(h.npcs.length, 1);
   h.tick(1); assert.equal(h.npcs.length, 2);
   h.hooks.onNpcDeath[0]({ killer: p, npc: h.npcs[1] });
-  h.tick(23); assert.equal(h.npcs.length, 2, 'cancelled original respawn cannot replace a later kill');
-  h.tick(13); assert.equal(h.npcs.length, 3);
+  h.tick(12); assert.equal(h.npcs.length, 2, 'ordinary respawn waits the full 13 ticks');
+  h.tick(1); assert.equal(h.npcs.length, 3);
+  h.tick(23); assert.equal(h.npcs.length, 3, 'cancelled original respawn cannot spawn a duplicate');
   h.hooks.onPlayerLogout[0]({ player: p });
   assert.equal(arena.isDestroyed(), true);
 });

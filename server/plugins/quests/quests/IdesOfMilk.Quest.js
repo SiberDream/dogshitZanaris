@@ -11,6 +11,8 @@ const ANIMATION = { eat: 829, cough: 11267, attack: 13783, charge: 13778, stomp:
 const WIND_UP = { stomp: 4, charge: 4, chargeAfterQuest: 3 };
 /** Tiles he charges. */
 const CHARGE_TILES = 4;
+/** Custom server timing: every post-quest return uses the cowbell's 13-tick wait. */
+const BRUTUS_RESPAWN_TICKS = 13;
 
 module.exports = function registerIdesOfMilkQuest(api) {
   const {
@@ -809,8 +811,8 @@ module.exports = function registerIdesOfMilkQuest(api) {
       bullsByPlayer.delete(player);
       arena.detach(npc);
       api.removeNpc(npc);
-      // Keep the field and its loot until the player leaves; Ring can bring the next bull early.
-      arena.respawnTask = later(arena, npc.getDefinition().getRespawn(), () => spawnArenaBull(arena));
+      // Keep the field and its loot until the player leaves; Ring restarts the same wait.
+      arena.respawnTask = later(arena, BRUTUS_RESPAWN_TICKS, () => spawnArenaBull(arena));
       return;
     }
     countBrutusKill(player, 0, false);
@@ -860,7 +862,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     if (arena && quest.isComplete(player) && !arena.bull && arena.respawnTask) {
       request.approaching = true;
       arena.respawnTask.stop();
-      arena.respawnTask = later(arena, 13, () => spawnArenaBull(arena));
+      arena.respawnTask = later(arena, BRUTUS_RESPAWN_TICKS, () => spawnArenaBull(arena));
     }
   }
 

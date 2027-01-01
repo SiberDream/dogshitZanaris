@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Ides of Milk",
+  "note": "2026-12-31: user-requested custom server timing makes regular and Demonic Brutus return after 13 ticks without requiring the cowbell; ringing still restarts the 13-tick wait. This intentionally differs from the canonical 36-tick reference definition. Verified by all 34 tests in server/tests/ides-of-milk-parity.test.cjs, including normal and Demonic return timing and duplicate-spawn prevention. All four quest task statuses remain done; no additional quest scope or parity credit claimed. Live in-game timing was not verified. See docs/ides-of-milk.md and server/plugins/quests/quests/IdesOfMilk.Quest.js.",
+  "implementedIn": [
+    "server/plugins/quests/quests/IdesOfMilk.Quest.js",
+    "server/tests/ides-of-milk-parity.test.cjs",
+    "docs/ides-of-milk.md"
+  ]
+}
