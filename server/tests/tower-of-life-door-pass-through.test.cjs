@@ -16,6 +16,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const DOOR = [21814, 2649, 3225];
@@ -120,4 +121,63 @@ test("without the outfit the door stays shut and the player is told why", (t) =>
   assert.match(messages.join("\n"), /hard hat/);
   assert.ok(doorClosed());
   assert.deepEqual(at(player), OUTSIDE);
+});
+
+// Real connection dispatch exercises the input hooks before the movement queue processes its step.
+for (const door of [
+  { name: "Tower of Life", id: 21814, x: 2649, y: 3225, startY: 3225, endY: 3224, outfit: true },
+  { name: "Champions' Guild", id: 1805, x: 3191, y: 3363, startY: 3364, endY: 3362 },
+]) {
+  for (const packet of [
+    { type: "move", worldX: door.x, worldY: door.endY, modifierFlags: 0, run: false },
+    // A second click sent before the client receives the door's open swap.
+    { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 },
+    { type: "interaction_stop" },
+    { type: "movement_input", seq: 1, dx: 1, dy: 0, rotation: 0, duration: 1, active: true, running: false },
+  ]) {
+    test(`${door.name} keeps its crossing when ${packet.type} arrives`, async (t) => {
+      core.RegionManager.loadMapFiles(door.x, door.y);
+      const { player } = actor(t, { stage: STAGE_ADMITTED, outfit: door.outfit });
+      player.setLocation(new core.Location(door.x, door.startY, 0));
+      player.setAttribute(QuestRuntime.QUEST_POINTS_ATTRIBUTE, 32);
+      const connection = new ClientConnection({ isOpen: () => true, send: () => true, onData() {}, onError() {}, onClose() {} });
+      connection.player = player;
+      new ObjectActionPacketListener().executeAction(player, door.id, door.x, door.y, 1);
+      const queue = player.getMovementQueue();
+      assert.ok(until(() => queue.size() > 0 && player.hasFlag("movement:ignore-clipping")), "crossing is queued");
+      const size = queue.size();
+      await connection.dispatch([packet]);
+      await connection.processTurnPackets();
+      assert.equal(queue.size(), size, "input did not replace the queued crossing");
+      assert.ok(until(() => at(player)[1] === door.endY), `crossed to ${door.endY}`);
+      // Once across, a fresh stop is accepted even if the cleanup task had not yet run.
+      queue.addSteps(new core.Location(door.x, door.endY - 1, 0));
+      await connection.dispatch([{ type: "interaction_stop" }]);
+      await connection.processTurnPackets();
+      assert.equal(queue.size(), 0, "routing input is accepted after crossing");
+      tick(3);
+      assert.equal(player.hasFlag("movement:ignore-clipping"), false, "clipping restored");
+    });
+  }
+}
+
+test("a teleport releases the borrowed clipping and non-routing input remains available", async (t) => {
+  const { player } = actor(t, { stage: STAGE_ADMITTED, outfit: true });
+  click(player);
+  const queue = player.getMovementQueue();
+  assert.ok(until(() => queue.size() > 0 && player.hasFlag("movement:ignore-clipping")));
+  for (const packet of [
+    { type: "inventory_action", slot: 0, itemId: 385 },
+    { type: "inventory_use_on", target: { kind: "inventory", slot: 1, itemId: 385 } },
+    { type: "widget_action" },
+    { type: "movement_input", active: false },
+  ]) {
+    const event = { player, packet, handled: false };
+    PluginManager.emitCustomEvent("player:input", event);
+    assert.equal(event.handled, false, packet.type);
+  }
+  player.moveTo(new core.Location(3200, 3200, 0));
+  assert.equal(player.hasFlag("movement:ignore-clipping"), false);
+  tick(3);
+  assert.deepEqual(at(player), [3200, 3200]);
 });

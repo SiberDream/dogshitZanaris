@@ -2519,7 +2519,7 @@ const PENDING_PASS_THROUGH_GATES = new Set();
 const STAND_STEPPING = new WeakSet();
 // The world clicks that route the player, so would replace that step. Inventory clicks (Eat, prayer) still run.
 const STEP_REPLACING_INPUT = new Set([
-  "move", "world_map_click", "npc_option", "object_option", "world_entity_option", "player_option",
+  "move", "pathfind", "teleport", "interaction_stop", "world_map_click", "npc_option", "object_option", "world_entity_option", "player_option",
   "ground_item_action", "item_on_player", "item_on_npc", "item_on_object", "item_on_ground",
   "spell_on_player", "spell_on_npc", "spell_on_object", "spell_on_ground",
 ]);
@@ -3638,6 +3638,10 @@ function settleWalkOver({ player }) {
   endWalkOver(player);
 }
 
+function interruptWalkOver(mobile) {
+  if (WALKING_OVER.has(mobile)) endWalkOver(mobile);
+}
+
 /**
  * A gate that keeps a blocker on its doorway while open, crossed with an ordinary walk: the opener's
  * one step ignores clipping and the flag ends once they are across (at most WALK_OVER_MAX_TICKS),
@@ -3654,7 +3658,7 @@ function walkOverGate(player, destination, doorLocation = null, strict = false) 
   const token = {};
   const previous = player.hasFlag?.(IGNORE_CLIPPING_FLAG) === true;
   const task = new core.Task(1, false);
-  WALKING_OVER.set(player, { token, previous, task });
+  WALKING_OVER.set(player, { token, previous, task, destination });
   // An autosave during the borrowed step must be recoverable without clearing unrelated flags.
   player.setAttribute(WALK_OVER_ATTRIBUTE, previous);
   player.setFlag?.(IGNORE_CLIPPING_FLAG, true);
@@ -3840,12 +3844,26 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   return true;
 }
 
-/** "player:world-input": a standOnRow opener's routing clicks during the stand step are ignored. */
-function holdStandStepInput(event) {
+/** The queued crossing owns routing until it reaches its destination or is cancelled. */
+function crossingWalkPending(player) {
+  const state = WALKING_OVER.get(player);
+  if (!state) return false;
+  const here = player.getLocation();
+  if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0 ||
+      here.equals(state.destination) || (player.getMovementQueue().size?.() ?? 0) === 0) {
+    endWalkOver(player, state.token);
+    return false;
+  }
+  return true;
+}
+
+/** Ignore routing clicks while the opener takes the stand step or crosses the gate. */
+function holdDoorStepInput(event) {
   const packet = event?.packet;
-  if (!event?.player || !STAND_STEPPING.has(event.player)) return;
+  if (!event?.player || !(STAND_STEPPING.has(event.player) || crossingWalkPending(event.player))) return;
   // The web client sends every item-on-world click as inventory_use_on with a target kind; item-on-item still runs.
-  if (STEP_REPLACING_INPUT.has(packet?.type) || (packet?.type === "inventory_use_on" && packet.target?.kind !== "inventory")) {
+  if (STEP_REPLACING_INPUT.has(packet?.type) || (packet?.type === "movement_input" && packet.active) ||
+      (packet?.type === "inventory_use_on" && packet.target?.kind !== "inventory")) {
     event.handled = true;
   }
 }
@@ -4171,13 +4189,14 @@ module.exports = {
     api.onObjectInteraction("Tree", { Pass: passTreegate });
     api.onRegionLoaded(({ regionId }) => reapplyOpenDoorsForRegion(regionId));
     api.onServerStartup(registerWallDoorRoutes);
-    api.onCustomEvent("player:world-input", holdStandStepInput);
+    api.onCustomEvent("player:input", holdDoorStepInput);
     api.onCustomEvent("door:open", requestDoorOpen);
     api.onCustomEvent("door:state", readDoorState);
     api.persistAttribute(WALK_OVER_ATTRIBUTE, null);
     api.onPlayerLogout(settleWalkOver);
     api.onPlayerDeath(settleWalkOver);
     api.onPlayerLogin(settleWalkOver);
+    api.core.Mobile.onBeforeTeleport(interruptWalkOver);
   },
   __internals: { OPEN_OBJECT_STATES, RUNTIME_DOUBLE_DOOR_RECORDS },
 };

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2027-01-01, branch fix/door-crossing-input: the Tower entrance now finishes its automatic crossing when a movement or world click arrives during the step. The shared pass-through handler also protects the Champions' Guild door. Verified with real connection dispatch in server/tests/tower-of-life-door-pass-through.test.cjs. Task statuses unchanged. The interrupted-input case has no public OSRS recording identified; this is an engine regression fix. Further live comparison remains open.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/tower-of-life-door-pass-through.test.cjs"
+  ]
+}
