@@ -65,6 +65,9 @@ before(async () => {
   require("../plugins/modes/leagueareas/Permanent.LeagueAreaUnlocks")(api);
   require("../plugins/modes/leaguetasks/Common.LeagueTasks").init(api);
   require("../plugins/modes/leaguetasks/Complete.LeagueTasks")(api);
+  require("../plugins/modes/leaguetasks/Commands.LeagueTasks")(api);
+  require("../plugins/modes/leaguerelics/Commands.LeagueRelics")(api);
+  require("../plugins/modes/leagueareas/Commands.LeagueAreaUnlocks")(api);
   require("../plugins/interface/BankSettings.plugin").register(api);
   require("../plugins/npcs/Pets.plugin").register(api);
   require("../plugins/achievements/collectionlog/Data.CollectionLog")(api);
@@ -102,6 +105,61 @@ function player(profile = "league-x", type = 9) {
 function goalPoints(p, points) {
   p.setAttribute("league:tasks", { "test-fixture": points });
 }
+
+test("leagueunlock tops up real saved tasks to 300, retains every area and allows fresh area picks after areareset", () => {
+  const { p, messages, varbits, varps } = player();
+  const Tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+  const totalTasksVarbit = require("../plugins/modes/data/leagues.json").varbits.totalTasks;
+  commands.get("leagueunlock")({ player: p });
+  const tasks = p.getAttribute("league:tasks");
+  assert.equal(Object.keys(tasks).length, 300);
+  assert.equal(varbits.get(totalTasksVarbit), 300);
+  assert.deepEqual(new Set(Areas.unlocked(p)), new Set(Areas.league(9).areas));
+  assert.ok(Relics.points(p) >= Math.max(...Relics.catalog(Relics.leagueOf(p)).tiers.map(tier => tier.cost)));
+  assert.ok(messages.at(-1).includes("300 completed tasks"));
+  const ranges = Tasks.data.completionVarps.flatMap(([first, last]) => Array.from({ length: last - first + 1 }, (_, i) => first + i));
+  const completionVarps = [...ranges, ...Tasks.extraCompletionVarps(9)];
+  for (const [id, points] of Object.entries(tasks)) {
+    const task = Tasks.task(9, id);
+    if (!task) {
+      assert.ok(id.startsWith("dev-unlock-all-"), "only the existing relic-point award is outside the catalog");
+      continue;
+    }
+    assert.equal(points, task.points);
+    assert.ok(varps.get(completionVarps[Math.floor(task.index / 32)]) & (1 << (task.index % 32)), id);
+  }
+  const saved = PlayerSave.fromPlayer(p);
+  commands.get("leagueunlock")({ player: p });
+  assert.deepEqual(p.getAttribute("league:tasks"), tasks, "repeat adds no tasks or points");
+  const { p: restored } = player();
+  saved.applyToPlayer(restored);
+  assert.deepEqual(restored.getAttribute("league:tasks"), tasks, "task completions survive save/load");
+  commands.get("areareset")({ player: restored });
+  assert.deepEqual(Areas.runAreas(restored), [1, 2]);
+  for (const id of [3, 4, 5]) {
+    assert.equal(Areas.available(9, restored), true);
+    assert.equal(AreaUnlock.unlock(restored, id), true);
+  }
+  assert.deepEqual(Areas.runAreas(restored), [1, 2, 3, 4, 5]);
+  assert.equal(Areas.available(9, restored), false);
+  assert.equal(commandRights.get("leagueunlock"), core.PlayerRights.DEVELOPER);
+});
+
+test("leagueunlock preserves a task total above 300 and refuses main characters", () => {
+  const { p } = player();
+  const Tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+  p.setAttribute("league:tasks", {
+    ...Object.fromEntries(Tasks.catalog(9).tasks.slice(0, 310).map(task => [task.id, task.points])),
+    "dev-unlock-all-fixture": 24000,
+  });
+  const original = { ...p.getAttribute("league:tasks") };
+  commands.get("leagueunlock")({ player: p });
+  assert.deepEqual(p.getAttribute("league:tasks"), original);
+  const { p: main } = player("main", 9);
+  commands.get("leagueunlock")({ player: main });
+  assert.equal(main.getAttribute("league:tasks"), undefined);
+  assert.equal(main.getAttribute(Areas.AREAS_ATTRIBUTE), undefined);
+});
 
 test("leaguereset replaces all gameplay progress, preserves credentials and rank, and starts the same league fresh", async t => {
   const { p } = player();

@@ -3,8 +3,8 @@
  * `::leaguetask <id> [points] [name]` completes a catalog task by its id (LeagueTasks answers
  * `league:complete-task`), or awards an ad-hoc task with the points given, through the real award
  * path (LeaguePoints). `::leagueunlock` gives a character everything a test needs at once: the
- * points for every relic tier, every area, and pact points to the spending cap (each league unit
- * answers `league:dev-unlock-all` { player, done } with its part).
+ * points for every relic tier, every area, pact points to the spending cap and at least 300
+ * completed tasks (each league unit answers the developer events with its part).
  */
 const Common = require("./Common.LeagueMode");
 
@@ -60,7 +60,7 @@ function leagueTaskCommand({ player, parts }) {
   return true;
 }
 
-/** Every relic tier's points, every area and the pact points, from the units that own them. */
+/** Unlocks first, then tops up tasks after any relic-point award has counted its own task. */
 function leagueUnlockCommand({ player }) {
   if (Common.leagueOf(player) === null) {
     player.sendMessage(Common.message("notLeague", { name: player.getDisplayName() }));
@@ -68,6 +68,7 @@ function leagueUnlockCommand({ player }) {
   }
   const request = { player, done: [] };
   Common.api.emitCustomEvent("league:dev-unlock-all", request);
+  Common.api.emitCustomEvent("league:dev-complete-tasks", { ...request, minimum: 300 });
   player.sendMessage(request.done.length ? `Unlocked: ${request.done.join("; ")}.` : "Nothing to unlock.");
   return true;
 }
@@ -75,7 +76,7 @@ function leagueUnlockCommand({ player }) {
 module.exports = function attach(api) {
   const { PlayerRights } = api.core;
   api.registerCommand("league", leagueCommand, PlayerRights.DEVELOPER, "Show a character's league and League Points: ::league [player]");
-  api.registerCommand("leagueunlock", leagueUnlockCommand, PlayerRights.DEVELOPER, "Unlock every relic tier, area and pact point for testing: ::leagueunlock");
+  api.registerCommand("leagueunlock", leagueUnlockCommand, PlayerRights.DEVELOPER, "Unlock every relic tier, area and pact point and reach 300 completed tasks for testing: ::leagueunlock");
   api.registerCommand("leaguereset", require("./Reset.LeagueMode").reset, PlayerRights.DEVELOPER, "Completely reset your league character, including prestige, and log out: ::leaguereset");
   api.registerCommand("leaguetask", leagueTaskCommand, PlayerRights.DEVELOPER, "Complete a league task by id, or award an ad-hoc one: ::leaguetask <id> [points] [name]");
 };

@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Tasks",
+  "note": "2027-01-01, branch fix/leagueunlock-task-credit: at the owner's request, the developer-only ::leagueunlock retains its area, relic-tier and pact unlocks and tops up the completed-task total to at least 300 through real catalog completions. The existing relic-point award is counted before the top-up. Completed IDs, normal task points and client completion bits agree; repeats add no further tasks once the threshold is reached. ::areareset keeps the completed tasks so all three regular League X area choices can then be selected normally. Regression coverage uses the actual command handlers, task award/completion modules, PlayerSave save/load and area unlock checks; the build and 111 tests in league-mode, league-tasks and league-x-prestige passed. The new task-count regression fails without the top-up handler (1 rather than 300). Live VPS and rendered-client verification remain pending. This is developer tooling, not an OSRS parity claim. Recorded task statuses stay done/done/in-progress/done; broader gameplay-trigger coverage remains in progress.",
+  "implementedIn": [
+    "server/plugins/modes/league/Commands.LeagueMode.js",
+    "server/plugins/modes/leaguetasks/Commands.LeagueTasks.js",
+    "server/tests/league-x-prestige.test.cjs"
+  ]
+}

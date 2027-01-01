@@ -3597,6 +3597,11 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 ## Developer commands
 
 - `::league [player]` - the character's league and points.
+- `::leagueunlock` - unlock every area, make every relic tier affordable and grant pact points
+  to the spending cap. Complete additional catalog tasks until the total is at least 300,
+  retaining their normal points and task-list completion bits. Repeating it does not add tasks
+  once the total is 300 or higher. To choose the regular areas yourself afterward, use
+  `::areareset`, then make your choices through the area interface; completed tasks are kept.
 - `::leaguereset` - completely reset your current league character and log out. The next login
   runs the league's normal new-character setup. Skills, items and storage, quests, tasks, pets,
   relics, permanent areas and prestige are cleared; login credentials and rank are retained.

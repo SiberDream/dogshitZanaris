@@ -7,6 +7,23 @@ const Common = require("./Common.LeagueTasks");
 
 const MAX_RESULTS = 10;
 
+/** Developer preparation uses real catalog completions, including their client bits and points. */
+function completeTasks(request) {
+  const type = Common.leagueOf(request.player);
+  if (type === null) return;
+  const catalog = Common.catalog(type);
+  if (!catalog || catalog.external) return;
+  const completed = new Set(Common.completedIds(request.player));
+  for (const task of catalog.tasks) {
+    if (completed.size >= request.minimum) break;
+    if (completed.has(task.id)) continue;
+    const completion = { player: request.player, id: task.id, gift: true };
+    Common.api.emitCustomEvent("league:complete-task", completion);
+    if (completion.completed) completed.add(task.id);
+  }
+  request.done.push(`${Common.completedIds(request.player).length} completed tasks`);
+}
+
 function searchCommand({ player, parts }) {
   const search = parts.slice(1).join(" ").trim().toLowerCase();
   const type = Common.leagueOf(player);
@@ -30,5 +47,6 @@ function searchCommand({ player, parts }) {
 }
 
 module.exports = function attach(api) {
+  api.onCustomEvent("league:dev-complete-tasks", completeTasks);
   api.registerCommand("leaguetasks", searchCommand, api.core.PlayerRights.DEVELOPER, "Find league tasks by name or id: ::leaguetasks <search>");
 };
