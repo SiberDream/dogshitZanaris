@@ -96,6 +96,13 @@ granted items carry over. The Crystal of Memories is the Tier 3 passive and
 requires a Tier 3 pick to use. Claiming Tier 3 gives a crystal if the player
 doesn't already have one. Tier 5 still offers Treasure Seeker.
 
+League X's Treasure Seeker also raises existing pickpocket clue rolls to at least 1 in 15 per
+successful pickpocket, adopting the reported Raging Echoes behaviour. It applies both to the
+current Tier 5 choice and to a permanently unlocked prestige relic, once even when held both
+ways. Faster clue rates stay faster, and NPCs without a pickpocket clue row gain none. Clue
+quantity, capacity and scroll-box conversion are unchanged. Other league seasons keep their
+existing pickpocket rates.
+
 In League X, **Teleport** on the Fairy mushroom or Clue compass opens a searchable
 window. The mushroom lists fairy rings by code, spirit trees and tool leprechauns.
 The compass lists STASH units by clue tier and includes the current clue step and Falo.

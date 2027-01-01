@@ -34,6 +34,7 @@ let Checks;
 let Bracelet;
 let Geodes;
 let TrailRuntime;
+let Pickpocket;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -82,6 +83,8 @@ before(async () => {
   require("../plugins/modes/Base.LeagueMode").register(api);
   require("../plugins/modes/Points.LeagueMode").register(api);
   require("../plugins/modes/Relics.LeagueMode").register(api);
+  Pickpocket = require("../plugins/skills/thieving/Pickpocket.Thieving");
+  Pickpocket.register(api);
   // The drop table's own roller, without its kill hook (these kills are Slayer's).
   require("../plugins/npcs/NpcDrops.plugin").register(new Proxy(api, { get: (target, key) => (key === "onNpcDeath" ? () => {} : target[key]) }));
   require("../plugins/skills/Slayer.plugin").register(api);
@@ -125,7 +128,7 @@ function character(name, profile, picks = {}, leagueType = 4) {
   player.getSession = () => ({ sendClientPacket: () => true });
   player.messages = [];
   player.sendMessage = (message) => player.messages.push(message);
-  if (profile === "league") {
+  if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
     player.setAttribute("league:relics", picks);
   }
@@ -235,6 +238,38 @@ test("Treasure Seeker: 1 in 15 clues, 10 times the vessels, the fewest steps and
   }
   const waived = emit("treasure-trails:requirement-waived", { player: who.relic, kind: "emote", waived: false }).waived;
   assert.equal(waived, false, "the item requirements are Treasure Arbiter's");
+});
+
+test("League X Treasure Seeker boosts existing pickpocket clues to 1 in 15, selected or permanent", () => {
+  const selected = character("xselected", "league-x", TREASURE_SEEKER, 9);
+  const permanent = character("xpermanent", "league-x", { 0: 3 }, 9);
+  permanent.setAttribute("league-x:prestige", { count: 1, relics: ["treasure-seeker"] });
+  const both = character("xboth", "league-x", TREASURE_SEEKER, 9);
+  both.setAttribute("league-x:prestige", { count: 1, relics: ["treasure-seeker"] });
+  const without = character("xwithout", "league-x", { 0: 3 }, 9);
+  const stock = character("stockseeker", "league", TREASURE_SEEKER, 4);
+  const arbiter = character("stockarbiter", "league", TREASURE_ARBITER, 5);
+  const main = character("mainpick", "main");
+  // A copied prestige attribute cannot activate the perk outside League X.
+  stock.setAttribute("league-x:prestige", { count: 1, relics: ["treasure-seeker"] });
+  const clues = (player, target, random) => Pickpocket._test.rollLoot(player, target, () => random).filter(row => row.clue);
+  for (const target of Pickpocket.TARGETS.filter(target => target.first?.some(row => row.clue))) {
+    for (const player of [selected, permanent, both]) {
+      const won = clues(player, target, 1 / 15 - 1e-9);
+      assert.equal(won.length, 1, `${player.getUsername()}: ${target.key} below 1/15`);
+      assert.equal(won[0].amount, 1, "the rate changes, not the clue quantity");
+      assert.equal(clues(player, target, 1 / 15).length, 0, `${target.key}: the upper boundary misses`);
+    }
+    for (const player of [without, stock, arbiter, main]) {
+      assert.equal(clues(player, target, 0.05).length, 0, `${player.getUsername()}: ${target.key} stays at its ordinary rate`);
+      assert.equal(clues(player, target, 0).length, 1, `${target.key}: ordinary clues still drop`);
+    }
+  }
+  const paladin = Pickpocket.TARGETS.find(target => target.key === "paladin");
+  const faster = { ...paladin, first: [{ clue: "hard", rate: "1/10" }] };
+  assert.equal(clues(selected, faster, 0.09).length, 1, "an already faster clue rate is preserved");
+  const man = Pickpocket.TARGETS.find(target => target.key === "man");
+  assert.equal(clues(selected, man, 0).length, 0, "the relic adds no clue to a target without a clue row");
 });
 
 test("Treasure Seeker's tier 3 preview in the catalog has the same effects", () => {

@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2027-01-01, branch fix/league-x-pickpocket-clues: League X Treasure Seeker raises each existing pickpocket clue row to at least 1/15 per successful pickpocket, including permanent prestige ownership and without stacking selected and permanent ownership. This is an explicitly requested League X rule adopting the League V player reports at https://oldschool.runescape.wiki/w/Talk%3ATreasure_Arbiter and https://www.reddit.com/r/2007scape/comments/1h3qjvl/; no recording was followed. Regression coverage uses the real pickpocket loot roller for every shipped clue-bearing target, the 1/15 boundary, selected/permanent/both ownership, other profiles and seasons, faster existing rates and targets without clues. The new regression failed on fork main 3af12039a1 before the fix; the server build and 124 related tests pass afterward. Live agent MCP checks on the isolated League X worktree received hard scroll boxes from Paladin pickpockets with selected and permanent Treasure Seeker; permanent ownership and its reward survived logout/login. Clue quantity and the shared capacity/box path remain unchanged. Existing task statuses remain done/done/in-progress/done; this scoped rule does not complete the remaining relic-effects task or change other seasons, clue vessels, Combat Achievement bonuses or custom boss clue rollers.",
+  "implementedIn": [
+    "server/plugins/skills/thieving/Pickpocket.Thieving.js",
+    "server/plugins/modes/leaguerelics/TreasureSeeker.LeagueRelics.js",
+    "server/tests/league-relic-effects-clues-slayer.test.cjs"
+  ]
+}

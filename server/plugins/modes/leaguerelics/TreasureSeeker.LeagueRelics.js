@@ -14,6 +14,12 @@ const TIERS = ["beginner", "easy", "medium", "hard", "elite", "master"];
 let core;
 let effect;
 
+/** League X adopts Raging Echoes' pickpocket clue boost, including prestige-owned relics. */
+function pickpocketClueChance(request) {
+  if (!effect.pickpocketLeagues.includes(Common.seasonOf(request.player)) || !Common.effectActive(request.player, effect)) return;
+  request.chance = Math.max(request.chance, 1 / effect.clueOneIn);
+}
+
 function casketId(tier) {
   return core.ItemIdentifiers[`REWARD_CASKET_${tier.toUpperCase()}_`];
 }
@@ -48,5 +54,6 @@ module.exports = function attach(api) {
   core = api.core;
   effect = Common.data.effects.treasureSeeker;
   attachClues(api, effect);
+  api.onCustomEvent("thieving:clue-chance", pickpocketClueChance);
   api.onCustomEvent("treasure-trails:casket-opened", bonusCasket);
 };

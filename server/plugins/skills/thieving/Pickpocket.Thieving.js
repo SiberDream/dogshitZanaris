@@ -279,7 +279,10 @@ function rollLoot(player, target, random = Math.random) {
   const boost = dropBoost(player, target);
   for (const entry of target.first ?? []) {
     const multiplier = boost && entry.name ? boost(entry.name) : 1;
-    if (random() >= rateOf(entry.rate) * multiplier) continue;
+    const chance = { player, tier: entry.clue, chance: rateOf(entry.rate) * multiplier };
+    // A clue relic may improve an existing pickpocket clue row, before capacity and box conversion.
+    if (entry.clue) pluginApi?.emitCustomEvent?.("thieving:clue-chance", chance);
+    if (random() >= chance.chance) continue;
     if (entry.clue) {
       // Wiki: rolling a clue the player can hold no more of gives nothing.
       const id = awardClue(pluginApi, player, entry.clue, core.ItemIdentifiers[`CLUE_SCROLL_${entry.clue.toUpperCase()}_`]);

@@ -263,6 +263,7 @@
     "treasureSeeker": {
       "league": 4, "key": "treasure-seeker", "aliases": ["treasure-seeker-preview"],
       "clueOneIn": 15, "vesselMultiplier": 10,
+      "pickpocketLeagues": [9],
       "bonusCasket": { "beginner": 5, "easy": 8, "medium": 10, "hard": 12, "elite": 15, "master": 20 }, "upgradeOneIn": 4
     },
     "treasureArbiter": { "league": 5, "key": "treasure-arbiter", "clueOneIn": 15, "vesselMultiplier": 10, "waived": ["emote", "falo", "charlie"] },
