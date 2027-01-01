@@ -11,6 +11,9 @@ const Regions = require("./Regions.LeagueAreaUnlocks");
 const { rulesType } = require("../league/Common.LeagueMode");
 const Prestige = require("../league/PrestigeState.LeagueMode");
 
+// A reset invalidates an unlock presentation still waiting for its fourteen ticks.
+const resetVersions = new WeakMap();
+
 /** The varbits the client's scripts read: each slot's area, the last viewed, whether a pick is affordable. */
 function sendState(player, type) {
   const { varbits } = Common.data;
@@ -211,6 +214,7 @@ function unlock(player, areaId) {
   const lines = []; // a listener's chat lines for the second half
   Common.api.emitCustomEvent("league:area-unlocked", { player, league: rulesType(type), leagueType: type, area: area.id, slot, lines });
   present(player, type, area);
+  const version = resetVersions.get(player);
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
     constructor() {
@@ -219,6 +223,7 @@ function unlock(player, areaId) {
 
     execute() {
       this.stop();
+      if (resetVersions.get(player) !== version) return;
       complete(player, type, area, slot, lines);
     }
   })());
@@ -257,6 +262,27 @@ function unlockAll(player) {
   }
   sendState(player, type);
   return added.map((id) => Common.area(id).name);
+}
+
+/** Developer reset: reopen the regular picks without repeating area rewards. */
+function reset(player) {
+  const type = Common.leagueOf(player);
+  if (type === null) {
+    player.sendMessage(Common.message("notLeague"));
+    return false;
+  }
+  player.setAttribute(Common.AREAS_ATTRIBUTE, ["misthalin", "karamja"].map(key => Common.areaByName(key).id));
+  resetVersions.set(player, (resetVersions.get(player) ?? 0) + 1);
+  player.getPacketSender().sendInterfaceRemoval();
+  player.getPacketSender().sendVarbit(Common.data.varbits.lastViewed, 0);
+  sendState(player, type);
+  resendContent({ player });
+  if (!Regions.isOpenAt(type, player, player.getLocation())) {
+    player.getMovementQueue().reset();
+    player.moveTo(require("./Enforcement.LeagueAreaUnlocks").home(type, player));
+  }
+  Common.api.emitCustomEvent("persistence:save", { player, reason: "league-area-reset" });
+  return true;
 }
 
 /** An award that reaches the next slot's tasks shows the popup once (captures 227/00075, 00196). */
@@ -325,4 +351,4 @@ module.exports = function attach(api) {
   api.onCustomEvent("league:area-at", answerAreaAt);
 };
 
-Object.assign(module.exports, { unlock, unlockAll, activatePermanent, refusal, state, sendState });
+Object.assign(module.exports, { unlock, unlockAll, reset, activatePermanent, refusal, state, sendState });

@@ -76,5 +76,6 @@ module.exports = function attach(api) {
   const { PlayerRights } = api.core;
   api.registerCommand("league", leagueCommand, PlayerRights.DEVELOPER, "Show a character's league and League Points: ::league [player]");
   api.registerCommand("leagueunlock", leagueUnlockCommand, PlayerRights.DEVELOPER, "Unlock every relic tier, area and pact point for testing: ::leagueunlock");
+  api.registerCommand("leaguereset", require("./Reset.LeagueMode").reset, PlayerRights.DEVELOPER, "Completely reset your league character, including prestige, and log out: ::leaguereset");
   api.registerCommand("leaguetask", leagueTaskCommand, PlayerRights.DEVELOPER, "Complete a league task by id, or award an ad-hoc one: ::leaguetask <id> [points] [name]");
 };

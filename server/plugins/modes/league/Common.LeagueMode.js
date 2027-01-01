@@ -11,6 +11,8 @@ const Prestige = require("./PrestigeState.LeagueMode");
 
 /** Which league the profile joined, set on its first login. */
 const LEAGUE_TYPE_ATTRIBUTE = "league:type";
+/** A developer reset reruns the league's new-character setup on the next login. */
+const RESET_PENDING_ATTRIBUTE = "league:reset-pending";
 const LEAGUE_PROFILE = "league";
 const leagueProfiles = new Set([LEAGUE_PROFILE, ...Object.values(variants).map(({ profile }) => profile)]);
 /** world.json pluginConfig key naming the league this world runs (4 Trailblazer Reloaded, 5 Raging Echoes); absent on a plain world. */
@@ -162,7 +164,7 @@ module.exports = {
   init, later, isLeagueProfile, leagueOf, leagueTypeOf, league, passives, worldLeague, worldLeagueType, rulesType,
   configuredType, highestTier, xpMultiplier, runeday, message,
   bankHasRoom, bank, noted,
-  LEAGUE_TYPE_ATTRIBUTE, LEAGUE_PROFILE, LEAGUE_TYPE_CONFIG,
+  LEAGUE_TYPE_ATTRIBUTE, RESET_PENDING_ATTRIBUTE, LEAGUE_PROFILE, LEAGUE_TYPE_CONFIG,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

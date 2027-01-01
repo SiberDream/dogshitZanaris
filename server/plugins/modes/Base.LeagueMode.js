@@ -45,5 +45,6 @@ module.exports = {
     require("./league/Unlocks.LeagueMode")(api);
     require("./league/Sage.LeagueMode")(api);
     require("./league/Commands.LeagueMode")(api);
+    require("./league/Reset.LeagueMode")(api);
   },
 };

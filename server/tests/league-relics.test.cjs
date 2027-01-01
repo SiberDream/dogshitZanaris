@@ -639,6 +639,64 @@ test("leaguerelic resets only the requested League X tier and can claim Clue Com
   assert.match(player.sent.messages.at(-1), /T2 Clue Compass/);
 });
 
+test("relicreset clears choices and removes all copies of relic tools from carried and banked items", () => {
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const player = character("relic-reset");
+  givePoints(player, 4000);
+  player.setAttribute(Common.RELICS_ATTRIBUTE, { 0: 1, 1: 1 });
+  player.setAttribute(Common.RELOADED_ATTRIBUTE, { tier: 1, slot: 2 });
+  const infernal = Common.catalog(Common.leagueOf(player)).tiers.flatMap(tier => tier.relics).find(relic => relic.key === "infernal-gathering");
+  const tool = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics").grantedItems(infernal)[0];
+  const mushroom = core.ItemIdentifiers.FAIRY_MUSHROOM;
+  const pouch = core.ItemIdentifiers.RUNE_POUCH;
+  const coins = core.ItemIdentifiers.COINS;
+  player.getInventory().add(new core.Item(mushroom, 1));
+  player.getInventory().add(new core.Item(pouch, 1));
+  player.getInventory().add(new core.Item(coins, 123));
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(tool, 1));
+  player.getBank(0).add(new core.Item(mushroom, 3));
+  player.getBank(3).add(new core.Item(tool, 2));
+  hooks["command:relicreset"]({ player });
+  assert.deepEqual(Common.chosen(player), {});
+  assert.equal(player.getAttribute(Common.RELOADED_ATTRIBUTE), null);
+  assert.equal(player.getAttribute(Common.PRESTIGE_EXTRA_ATTRIBUTE), null);
+  assert.equal(Common.points(player), 4000);
+  for (const container of [player.getInventory(), player.getEquipment(), player.getBank(0), player.getBank(3)]) {
+    assert.equal(container.contains(mushroom), false);
+    assert.equal(container.contains(tool), false);
+  }
+  assert.ok(player.getInventory().contains(pouch));
+  assert.equal(player.getInventory().getAmount(coins), 123);
+  assert.ok(Common.data.selectionVarbits.every(id => player.sent.varbits.get(id) === 0));
+  hooks["command:relicreset"]({ player });
+  const main = character("relic-reset-main", "main");
+  main.getInventory().add(new core.Item(mushroom, 1));
+  hooks["command:relicreset"]({ player: main });
+  assert.ok(main.getInventory().contains(mushroom));
+  assert.equal(main.getAttribute(Common.RELICS_ATTRIBUTE), undefined);
+});
+
+test("relicreset retains League X prestige relics and their tools", () => {
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const player = character("relic-reset-x", "league-x", { login: false });
+  player.setAttribute("league:type", 9);
+  const prestige = { count: 1, relics: ["fairys-flight"] };
+  player.setAttribute("league-x:prestige", prestige);
+  player.setAttribute(Common.RELICS_ATTRIBUTE, { 0: 1, 1: 3 });
+  const mushroom = core.ItemIdentifiers.FAIRY_MUSHROOM;
+  const compass = core.ItemIdentifiers.CLUE_COMPASS;
+  player.getInventory().add(new core.Item(mushroom, 1));
+  player.getBank(2).add(new core.Item(mushroom, 1));
+  player.getInventory().add(new core.Item(compass, 1));
+  hooks["command:relicreset"]({ player });
+  assert.deepEqual(Common.chosen(player), {});
+  assert.deepEqual(player.getAttribute("league-x:prestige"), prestige);
+  assert.ok(Common.hasRelic(player, "fairys-flight"));
+  assert.ok(player.getInventory().contains(mushroom));
+  assert.ok(core.Bank.owns(player, mushroom));
+  assert.equal(player.getInventory().contains(compass), false);
+});
+
 test("a tier reset preserves Reloaded's pick unless it belongs to that tier or loses its source", () => {
   const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
   worldLeague = 6;

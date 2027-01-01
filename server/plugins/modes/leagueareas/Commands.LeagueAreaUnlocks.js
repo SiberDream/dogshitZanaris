@@ -46,7 +46,13 @@ function unlockAllAreas(request) {
   if (added.length) request.done.push(`areas ${added.join(", ")}`);
 }
 
+function resetAreas({ player }) {
+  if (Unlock.reset(player)) player.sendMessage("Your current-run area choices have been reset to Misthalin and Karamja. Permanent area unlocks are kept.");
+  return true;
+}
+
 module.exports = function attach(api) {
   api.onCustomEvent("league:dev-unlock-all", unlockAllAreas);
   api.registerCommand("areas", areaCommand, api.core.PlayerRights.DEVELOPER, "List your league areas, or unlock one: ::areas [id or name|all]");
+  api.registerCommand("areareset", resetAreas, api.core.PlayerRights.DEVELOPER, "Reset your league area choices to Misthalin and Karamja.");
 };

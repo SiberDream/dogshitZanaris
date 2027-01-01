@@ -932,6 +932,42 @@ test("a pick needs the next slot's tasks, then plays the captured unlock; at mos
   assert.equal(main.getAttribute("league:areas"), undefined);
 });
 
+test("areareset clears picks, refreshes slots and map, and cancels an unlock still presenting", () => {
+  const player = character("area-reset");
+  completeTasks(player, 60);
+  hooks["command:areas"]({ player, parts: ["areas", "Asgarnia"] });
+  player.moveTo(new core.Location(2964, 3378, 0));
+  const content = player.sent.content.length;
+  const points = query("league:points", { player }).points;
+  hooks["command:areareset"]({ player });
+  assert.deepEqual(query("league:areas", { player }).unlocked, [MISTHALIN, KARAMJA]);
+  assert.deepEqual(SELECTION.map(id => player.sent.varbits.get(id)), [1, 2, 0, 0, 0, 0]);
+  assert.ok(player.sent.content.length > content);
+  assert.equal(query("league:points", { player }).points, points);
+  assert.equal(query("league:areas", { player }).available, true);
+  assert.equal(query("league:area-at", { player, x: player.getLocation().getX(), y: player.getLocation().getY() }).area, MISTHALIN);
+  for (let tick = 0; tick < 14; tick++) core.TaskManager.process();
+  assert.deepEqual(SELECTION.map(id => player.sent.varbits.get(id)), [1, 2, 0, 0, 0, 0]);
+  assert.ok(!player.sent.messages.some(line => line.includes("unlocked Asgarnia")));
+  assert.ok(emitted.some(([name, event]) => name === "persistence:save" && event.player === player && event.reason === "league-area-reset"));
+  hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league" });
+  assert.deepEqual(query("league:areas", { player }).unlocked, [MISTHALIN, KARAMJA]);
+  const main = character("area-reset-main", "main");
+  hooks["command:areareset"]({ player: main });
+  assert.equal(main.getAttribute("league:areas"), undefined);
+});
+
+test("areareset retains League X permanent areas and earned capstone choices", () => {
+  const player = character("area-reset-x", "league-x", { login: false });
+  player.setAttribute("league:type", 9);
+  player.setAttribute("league:areas", [MISTHALIN, KARAMJA, ASGARNIA]);
+  const permanent = { completed: [DESERT, MORYTANIA], unlocked: [DESERT] };
+  player.setAttribute("league-x:permanent-areas", permanent);
+  hooks["command:areareset"]({ player });
+  assert.deepEqual(query("league:areas", { player }).unlocked, [MISTHALIN, KARAMJA, DESERT]);
+  assert.deepEqual(player.getAttribute("league-x:permanent-areas"), permanent);
+});
+
 test("the details' Teleport casts to an unlocked area's hub (the cache's coord), never to a locked one", t => {
   const owned = new Set();
   const submitted = [];

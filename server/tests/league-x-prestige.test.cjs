@@ -21,6 +21,7 @@ const { ATTRIBUTE, GOALS } = require("../plugins/modes/league/PrestigeState.Leag
 const { Player, PlayerSave, GameConstants, Item, ItemIdentifiers: Items, Location, Skill } = core;
 const { validateSerializedSave } = require("../plugins/persistence/ValidateSave.SqlitePlayerPersistence");
 const events = new Map(), npcTalk = new Map(), commands = new Map(), buttons = new Map();
+const loginHandlers = [], commandRights = new Map();
 const { echoBosses } = require("../plugins/modes/data/league-variants.json")[9];
 
 const api = new Proxy({
@@ -37,7 +38,8 @@ const api = new Proxy({
   emitCustomEvent: (name, payload) => {
     for (const handler of events.get(name) ?? []) handler(payload);
   },
-  registerCommand: (name, handler) => commands.set(name, handler),
+  registerCommand: (name, handler, rights) => { commands.set(name, handler); commandRights.set(name, rights); },
+  onPlayerLogin: handler => loginHandlers.push(handler),
   onNpcInteraction: (name, actions) => npcTalk.set(name, actions["Talk-to"]),
   onInterfaceActionButton: (id, handler) => buttons.set(id, handler),
   onCanGainExperience: (handler) => PluginManager.createApi("LeagueXPrestigeTest").onCanGainExperience(handler),
@@ -48,6 +50,8 @@ before(async () => {
   League.init(api);
   Relics.init(api);
   require("../plugins/modes/league/Account.LeagueMode")(api);
+  require("../plugins/modes/league/Commands.LeagueMode")(api);
+  require("../plugins/modes/league/Reset.LeagueMode")(api);
   require("../plugins/modes/league/Tutorial.LeagueMode")(api);
   require("../plugins/modes/Points.LeagueMode").register(api);
   require("../plugins/modes/echobosses/Progress.EchoBosses").attach(api);
@@ -98,6 +102,96 @@ function player(profile = "league-x", type = 9) {
 function goalPoints(p, points) {
   p.setAttribute("league:tasks", { "test-fixture": points });
 }
+
+test("leaguereset replaces all gameplay progress, preserves credentials and rank, and starts the same league fresh", async t => {
+  const { p } = player();
+  p.setPasswordHashWithSalt("test-salt:hash");
+  p.setRights(core.PlayerRights.DEVELOPER);
+  p.setAttribute("login:tokens", [{ hash: "remembered", expires: Date.now() + 60000 }]);
+  p.setAttribute(ATTRIBUTE, { count: 2, relics: ["endless-harvest", "fairys-flight"] });
+  p.setAttribute(Permanent.ATTRIBUTE, { completed: [6], unlocked: [6] });
+  p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 3]);
+  p.setAttribute(Relics.RELICS_ATTRIBUTE, { 0: 1, 1: 3 });
+  p.setAttribute("prestige-test:vault", [{ id: Items.COINS, amount: 500 }]);
+  goalPoints(p, 24000);
+  p.getInventory().add(new Item(Items.COINS, 200000), false);
+  p.getBank(4).add(new Item(Items.DRAGON_SCIMITAR, 3), false);
+  p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new Item(Items.BRONZE_AXE, 1));
+  p.getSkillManager().setMaxLevels(Skill.ATTACK, 99, false);
+  const persistence = GameConstants.PLAYER_PERSISTENCE;
+  let stored, finishWrite;
+  t.mock.method(persistence, "checkSave", character => {
+    validateSerializedSave(JSON.stringify(PlayerSave.fromPlayer(character)), character.getUsername(), core.SkillManager.AMOUNT_OF_SKILLS);
+  });
+  const save = t.mock.method(persistence, "save", (character, reason) => {
+    assert.equal(reason, "league-developer-reset");
+    stored = PlayerSave.fromPlayer(character);
+  });
+  t.mock.method(persistence, "flush", () => new Promise(resolve => { finishWrite = resolve; }));
+  const drop = { isPendingRemoval: () => false };
+  t.mock.method(core.ItemOnGroundManager, "ownedBy", () => [drop]);
+  const remove = t.mock.method(core.ItemOnGroundManager, "deregister", () => {});
+  assert.equal(commandRights.get("leaguereset"), core.PlayerRights.DEVELOPER);
+  commands.get("leaguereset")({ player: p });
+  commands.get("leaguereset")({ player: p });
+  assert.equal(save.mock.callCount(), 1);
+  assert.equal(p.relogged, true);
+  assert.deepEqual(Object.keys(stored.attributes).sort(), ["league:reset-pending", "league:type", "login:tokens"]);
+  assert.equal(stored.getPasswordHashWithSalt(), "test-salt:hash");
+  assert.equal(stored.getRights(), core.PlayerRights.DEVELOPER);
+  assert.equal(stored.getInventory().filter(item => item.getId() >= 0).length, 0);
+  assert.equal(stored.getBanks().size, 0);
+  assert.equal(stored.getSkills().maxLevel[Skill.ATTACK.getIndex()], 1);
+  const restored = player().p;
+  stored.applyToPlayer(restored);
+  assert.equal(restored.getEquipment().getValidItems().length, 0);
+  assert.deepEqual(Relics.permanentKeys(restored), []);
+  assert.deepEqual(Permanent.state(restored).unlocked, []);
+  for (const login of loginHandlers) login({ player: restored, isNewAccount: false });
+  assert.equal(League.leagueTypeOf(restored), 9);
+  assert.equal(restored.getAttribute(League.RESET_PENDING_ATTRIBUTE), false);
+  assert.equal(restored.getSkillManager().getMaxLevel(Skill.HERBLORE), 3);
+  assert.equal(restored.getSkillManager().getMaxLevel(Skill.ATTACK), 1);
+  assert.equal(restored.getBank(0).getAmount(Items.COINS), 25);
+  assert.ok(restored.getInventory().contains(Items.BRONZE_AXE));
+  const kit = restored.getInventory().getValidItems().map(item => [item.getId(), item.getAmount()]);
+  for (const login of loginHandlers) login({ player: restored, isNewAccount: false });
+  assert.deepEqual(restored.getInventory().getValidItems().map(item => [item.getId(), item.getAmount()]), kit);
+  const take = { groundItem: drop, allow: true };
+  api.emitCustomEvent("ground-items:take", take);
+  assert.equal(take.allow, false);
+  assert.equal(remove.mock.callCount(), 0);
+  finishWrite();
+  await Promise.resolve();
+  assert.equal(remove.mock.callCount(), 1);
+});
+
+test("leaguereset leaves the live account intact when its save fails", t => {
+  const { p, messages } = player();
+  goalPoints(p, 4000);
+  p.getInventory().add(new Item(Items.COINS, 123), false);
+  t.mock.method(GameConstants.PLAYER_PERSISTENCE, "checkSave", () => { throw new Error("test writer failure"); });
+  const remove = t.mock.method(core.ItemOnGroundManager, "deregister", () => {});
+  commands.get("leaguereset")({ player: p });
+  assert.equal(p.relogged, undefined);
+  assert.equal(PlayerSave.fromPlayer(p).attributes[League.RESET_PENDING_ATTRIBUTE], undefined);
+  assert.equal(PlayerSave.fromPlayer(p).getInventory().find(item => item.getId() === Items.COINS).getAmount(), 123);
+  assert.equal(remove.mock.callCount(), 0);
+  assert.match(messages.at(-1), /could not be saved/);
+});
+
+test("leaguereset refuses mains and characters that cannot log out", t => {
+  const save = t.mock.method(GameConstants.PLAYER_PERSISTENCE, "save", () => {});
+  const main = player("main", 9);
+  commands.get("leaguereset")({ player: main.p });
+  assert.equal(main.p.relogged, undefined);
+  const busy = player();
+  t.mock.method(busy.p, "logoutRefusal", () => "You cannot log out during combat.");
+  commands.get("leaguereset")({ player: busy.p });
+  assert.equal(busy.p.relogged, undefined);
+  assert.equal(busy.messages.at(-1), "You cannot log out during combat.");
+  assert.equal(save.mock.callCount(), 0);
+});
 
 function openRelicSelection(p) {
   // Sage's ID comes from the stock catalog data. A registered fixture at the real spawn is enough.

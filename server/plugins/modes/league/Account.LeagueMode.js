@@ -104,14 +104,16 @@ function applyIronman(player) {
 function login({ player, isNewAccount }) {
   if (!Common.isLeagueProfile(player)) return;
   let type = Common.leagueTypeOf(player);
-  if (type === null) {
-    type = Common.configuredType();
+  const reset = player.getAttribute(Common.RESET_PENDING_ATTRIBUTE) === true;
+  if (type === null || reset) {
+    type ??= Common.configuredType();
     player.setAttribute(Common.LEAGUE_TYPE_ATTRIBUTE, type);
-    if (isNewAccount) {
+    player.setAttribute(Common.RESET_PENDING_ATTRIBUTE, false);
+    if (isNewAccount || reset) {
       applyStartingLevels(player, type);
       giveStarterKit(player, type);
     }
-    Common.api.emitCustomEvent("league:joined", { player, league: Common.rulesType(type), leagueType: type, isNewAccount });
+    Common.api.emitCustomEvent("league:joined", { player, league: Common.rulesType(type), leagueType: type, isNewAccount: isNewAccount || reset });
   }
   const rules = Common.rulesType(type);
   sendVarbits(player, rules);
@@ -151,6 +153,7 @@ function experienceRate(event) {
 
 module.exports = function attach(api) {
   api.persistAttribute(Common.LEAGUE_TYPE_ATTRIBUTE);
+  api.persistAttribute(Common.RESET_PENDING_ATTRIBUTE, false);
   api.onPlayerLogin(login);
   api.onCustomEvent("league:profile", profile);
   // Wiki (Update:Revenant Cave Tweaks and Leagues II Fixes): on League Worlds a God Wars kill count is never reduced.

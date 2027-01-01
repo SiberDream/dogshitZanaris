@@ -3597,11 +3597,17 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 ## Developer commands
 
 - `::league [player]` - the character's league and points.
+- `::leaguereset` - completely reset your current league character and log out. The next login
+  runs the league's normal new-character setup. Skills, items and storage, quests, tasks, pets,
+  relics, permanent areas and prestige are cleared; login credentials and rank are retained.
 - `::leaguetask <id> [points] [name]` - complete a catalog task by its id, or award an ad-hoc task
   with the points given, through the real award path.
 - `::leaguetasks <search>` - find a league's tasks by name or id, with tier, points and whether done.
 - `::leaguerelic [tier 1-8] [slot 1-3]` - list your relics, or choose one through the usual checks.
 - `::leaguerelic reset <tier|all>` - reopen one tier or all tiers. Points and previously granted items are kept.
+- `::relicreset` - reset all current-run relic choices and remove the league's relic items from inventory,
+  equipment and bank tabs (including copies left by earlier developer resets). Ordinary rune pouches,
+  League Points and permanent prestige relics and their items are kept.
 - `::leaguerecords <trophies|statistics|rankings|firsts>` - open a main-game record screen.
 - `::leagueshop` - open the Leagues Reward Shop.
 - `::mastery` - your combat masteries, points and challenges; `::mastery <melee|ranged|magic>
@@ -3609,6 +3615,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   point through the real path (the only way to the Echo boss challenges here).
 - `::areas [id or name]` - list your areas, the next unlock and the area you stand in, or unlock
   one through the usual checks (`::area` is AdminCommands' Area-class debug).
+- `::areareset` - reset current-run area choices to Misthalin and Karamja, refresh the map and
+  selection slots, and return you to an open area if needed. Tasks, area rewards and permanent
+  League X area unlocks are kept.
 - `::renown <amount> [player]` - grant Shattered Relics' Sage's Renown.
 
 ## Not yet

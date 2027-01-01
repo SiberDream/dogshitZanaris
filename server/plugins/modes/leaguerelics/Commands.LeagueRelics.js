@@ -64,8 +64,20 @@ function unlockAllTiers(request) {
   request.done.push(`every relic tier (${Common.points(player)} League Points)`);
 }
 
+function resetRelics({ player }) {
+  if (Common.leagueOf(player) === null) {
+    player.sendMessage(Common.message("notLeague"));
+    return true;
+  }
+  player.getPacketSender().sendInterfaceRemoval();
+  Unlock.reset(player, undefined, { removeItems: true });
+  player.sendMessage("Your current-run relic choices have been reset and their relic items removed. Permanent relic unlocks and their items are kept.");
+  return true;
+}
+
 module.exports = function attach(api) {
   api.onCustomEvent("league:dev-unlock-all", unlockAllTiers);
   api.registerCommand("leaguerelic", relicCommand, api.core.PlayerRights.DEVELOPER, "List, choose, or reset league relics: ::leaguerelic [tier] [slot] | ::leaguerelic reset <tier|all>");
   api.registerCommand("relic", relicCommand, api.core.PlayerRights.DEVELOPER, "Alias for ::leaguerelic.");
+  api.registerCommand("relicreset", resetRelics, api.core.PlayerRights.DEVELOPER, "Reset all your league relic choices and remove relic items.");
 };

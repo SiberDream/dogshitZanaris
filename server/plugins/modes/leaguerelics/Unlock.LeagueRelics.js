@@ -395,9 +395,9 @@ function answerRelics(query) {
 
 /**
  * Clear one tier or all tiers. Reloaded's extra pick goes with its tier or with Reloaded itself.
- * Keep the granted items and refresh effects that cache state, such as Abundance's boost.
+ * Keep granted items unless removal is requested, and refresh effects that cache state.
  */
-function reset(player, tier) {
+function reset(player, tier, { removeItems = false } = {}) {
   const type = Common.leagueOf(player);
   const extra = player.getAttribute(Common.RELOADED_ATTRIBUTE);
   const picks = tier === undefined ? {} : { ...Common.savedPicks(player) };
@@ -410,6 +410,7 @@ function reset(player, tier) {
   if (tier === undefined || (extra && (extra.tier === tier || !holdsReloaded(type, Common.chosen(player))))) {
     player.setAttribute(Common.RELOADED_ATTRIBUTE, null);
   }
+  if (removeItems) removeRelicItems(player, type);
   sendSelections(player);
   Common.api.emitCustomEvent("league:relics-reset", { player, league: type });
   Common.api.emitCustomEvent("persistence:save", { player, reason: "league-relic-reset" });
@@ -418,6 +419,35 @@ function reset(player, tier) {
 
 /** Ordinary items a relic also hands out (Trailblazer Reloaded's rune pouch) keep their own death rule. */
 const NOT_RELIC_ITEMS = new Set(["rune pouch"]);
+
+/** Remove catalog relic tools, including copies left by earlier developer resets. */
+function removeRelicItems(player, type) {
+  const { ItemDefinition } = Common.core;
+  const nameOf = id => String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
+  const relics = Common.catalog(type, Common.seasonOf(player)).tiers.flatMap(tier => tier.relics);
+  const permanent = Common.permanentKeys(player);
+  const retained = new Set(relics.filter(relic => permanent.includes(relic.key)).flatMap(grantedItems));
+  const retainedNames = new Set([...retained].map(nameOf));
+  const ids = new Set(relics.flatMap(grantedItems).filter(id => !retained.has(id) && !retainedNames.has(nameOf(id)) && !NOT_RELIC_ITEMS.has(nameOf(id))));
+  const names = new Set([...ids].map(nameOf).filter(Boolean));
+  const inventory = player.getInventory();
+  const equipment = player.getEquipment();
+  const changedContainers = [];
+  for (const container of [inventory, equipment, ...bankTabs().map(tab => player.getBank(tab))]) {
+    let changed = false;
+    container.getItems().forEach((item, slot) => {
+      if (item && (ids.has(item.getId()) || names.has(nameOf(item.getId())))) {
+        container.deleteAtSlot(slot, item.getAmount(), false);
+        changed = true;
+      }
+    });
+    if (changed) changedContainers.push(container);
+  }
+  // A bank refresh can compact/reorder tabs: finish deleting before refreshing any of them.
+  if (changedContainers.includes(inventory)) inventory.refreshItems();
+  if (changedContainers.includes(equipment)) equipment.refreshItems();
+  if (changedContainers.some(container => container !== inventory && container !== equipment)) player.getBank(0).refreshItems();
+}
 
 /**
  * A league's relic items are never lost on death (rsprox 1161, 1156: the Evil eye and the Arcane grimoire;
