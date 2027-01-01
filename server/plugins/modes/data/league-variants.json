@@ -16,6 +16,18 @@
     },
     "taskCompletionVarps": [6398, 6400, 6401],
     "taskOverrides": {
+      "build-a-gilded-altar": {
+        "area": 0,
+        "loginCheck": { "event": "construction:has-built-furniture", "key": "GILDED_ALTAR" }
+      },
+      "build-a-gilded-portal-nexus": {
+        "area": 0,
+        "loginCheck": { "event": "construction:has-built-furniture", "key": "GILDED_PORTAL_NEXUS" }
+      },
+      "build-a-gold-sink": {
+        "area": 0,
+        "loginCheck": { "event": "construction:has-built-furniture", "key": "GOLD_SINK" }
+      },
       "build-a-demonic-throne": {
         "area": 0,
         "loginCheck": { "event": "construction:has-built-furniture", "key": "DEMONIC_THRONE" }

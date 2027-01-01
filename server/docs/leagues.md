@@ -35,12 +35,13 @@ character save with the same account password. The existing `league` save stays
 available on type 4. League X JSON saves live under `data/saves/characters/league-x/`.
 SQLite and IndexedDB use the `league-x:<name>` key.
 
-In League X, Build a Demonic Throne is a General task worth 400 points. Login
-credits an earlier build from its saved task progress, even if the throne was removed,
-or from a demonic throne still in the owner's saved house. Creative-mode furniture
-does not count. The task keeps its existing ID and completion bit, so players who
+In League X, Build a Gilded Altar (80 points), Build a Gilded Portal Nexus (200),
+Build a Gold Sink (200) and Build a Demonic Throne (400) are General tasks. Login
+credits an earlier build from its saved task progress, even if the furniture was removed,
+or from the matching furniture still in the owner's saved house. Creative-mode furniture
+does not count. Each task keeps its existing ID and completion bit, so players who
 already received the points cannot receive them again. Trailblazer Reloaded keeps
-its original Fremennik task.
+its original Fremennik tasks.
 
 League X offers Varlamore as one of the three picks earned at 60, 140 and 300 tasks.
 Its task list appends 160 Varlamore tasks from Demonic Pacts. Six tasks already in

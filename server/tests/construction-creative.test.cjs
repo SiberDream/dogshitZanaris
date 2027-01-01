@@ -94,18 +94,23 @@ test("creative does not let a level-1 player make level-99 workbench flatpacks",
 
 test("saved furniture proves a paid build, including legacy rooms, but never a creative piece's mirror", (t) => {
   const player = newbie(t);
-  const check = (room, expected) => {
-    player.setAttribute("construction:house", { rooms: [[[room]]] });
-    const query = { player, key: "DEMONIC_THRONE", complete: false };
-    PM.emitCustomEvent("construction:has-built-furniture", query);
-    assert.equal(query.complete, expected);
-  };
-  check(null, false);
-  check({ furniture: { THRONE: "CRYSTAL_THRONE" } }, false);
-  check({ furniture: { THRONE: "DEMONIC_THRONE" } }, true);
-  for (const free of [false, true]) {
-    check({ furniture: { THRONE: "DEMONIC_THRONE" }, furnitureByLocation: {
-      "1,1,10": { buildableKey: "DEMONIC_THRONE", hotspotKey: "THRONE", free },
-    } }, !free);
+  for (const [key, hotspot] of [
+    ["DEMONIC_THRONE", "THRONE"], ["GILDED_ALTAR", "ALTAR"],
+    ["GILDED_PORTAL_NEXUS", "PORTAL_NEXUS"], ["GOLD_SINK", "SINK"],
+  ]) {
+    const check = (room, expected) => {
+      player.setAttribute("construction:house", { rooms: [[[room]]] });
+      const query = { player, key, complete: false };
+      PM.emitCustomEvent("construction:has-built-furniture", query);
+      assert.equal(query.complete, expected, key);
+    };
+    check(null, false);
+    check({ furniture: { [hotspot]: "CRYSTAL_THRONE" } }, false);
+    check({ furniture: { [hotspot]: key } }, true);
+    for (const free of [false, true]) {
+      check({ furniture: { [hotspot]: key }, furnitureByLocation: {
+        "1,1,10": { buildableKey: key, hotspotKey: hotspot, free },
+      } }, !free);
+    }
   }
 });

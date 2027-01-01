@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Tasks",
+  "note": "2026-12-31, branch fix/league-x-construction-general: League X lists Build a Gilded Altar (80), Build a Gilded Portal Nexus (200) and Build a Gold Sink (200) as General alongside the Demonic Throne. Existing task IDs, completion bits and points are preserved. Login recovers saved blocked progress or paid furniture still in the house, excluding creative builds. Trailblazer Reloaded keeps its Fremennik tasks. Build passed; server/tests/league-tasks.test.cjs and server/tests/construction-creative.test.cjs passed 81 tests. The new regression fails against main and passes with the correction. On the isolated League X server, persisted logout/login recovered all three awards (480 points) from blocked progress or paid house furniture with areas 1/2/21 only. Repeat login awarded nothing further; creative furniture and empty houses awarded zero. General placement is a custom League X rule. Task statuses remain unchanged; broader task-trigger coverage remains in progress.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/tests/construction-creative.test.cjs"
+  ]
+}
