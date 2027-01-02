@@ -26,8 +26,9 @@ class InterfaceTree(private val enums: EnumTypes) {
     private val modals = HashMap<Int, Int>()
 
     fun setRoot(group: Int) {
+        val destinations = (gameframe + modals.values).associate { remap(it) to remap(it, group) }
+        mounts.replaceAll { _, target -> destinations[target] ?: target }
         root = group
-        mounts.clear()
     }
 
     /** [uid] on the active root, when it addresses a resizable-root component. */
@@ -43,8 +44,6 @@ class InterfaceTree(private val enums: EnumTypes) {
     /** tsps mounted a group on resizable-root component [uid], or (false) closed it. */
     fun gameframe(uid: Int, mounted: Boolean) {
         if (uid ushr 16 != RESIZABLE_ROOT) return
-        // Whatever opens or closes there takes a modal's place.
-        modals.values.removeAll { it == uid }
         if (mounted) gameframe += uid else gameframe -= uid
     }
 
@@ -56,18 +55,53 @@ class InterfaceTree(private val enums: EnumTypes) {
         mounts[group] = target
     }
 
-    fun unmounted(target: Int): Int? = mounts.entries.firstOrNull { it.value == target }?.key?.also(mounts::remove)
+    /** The group currently at a physical destination on the active root (or in another group). */
+    fun groupAt(target: Int): Int? = mounts.entries.firstOrNull { it.value == target }?.key
+        ?: modals.entries.firstOrNull { remap(it.value) == target }?.key
+
+    /** A physical destination without changing ownership, for cleanup before detaching its tree. */
+    fun targetAt(group: Int): Int? = mounts[group] ?: modals[group]?.let(::remap)
+
+    /** The outgoing interface and every interface mounted inside it, parents first. */
+    fun groupsAtOrBelow(target: Int): List<Int> {
+        val first = groupAt(target) ?: return emptyList()
+        val groups = linkedSetOf(first)
+        val pending = ArrayDeque<Int>()
+        pending.add(first)
+        while (pending.isNotEmpty()) {
+            val parent = pending.removeFirst()
+            for ((group, mount) in mounts) {
+                if (mount ushr 16 == parent && groups.add(group)) pending.add(group)
+            }
+        }
+        return groups.toList()
+    }
+
+    fun unmounted(target: Int): Int? {
+        val groups = groupsAtOrBelow(target)
+        for (group in groups) {
+            mounts.remove(group)
+            modals.remove(group)
+        }
+        return groups.firstOrNull()
+    }
 
     /** tsps's untargeted WIDGET_OPEN of [group]: it goes in the main modal area, which this returns, replacing any modal there. */
     fun modalOpened(group: Int): Int {
         val uid = (RESIZABLE_ROOT shl 16) or MAIN_MODAL
-        modals.values.removeAll { it == uid }
+        unmounted(remap(uid))
+        gameframe.remove(uid)
         modals[group] = uid
         return remap(uid)
     }
 
     /** Where [group] is mounted on the active root, for WIDGET_CLOSE; it is forgotten. */
-    fun targetOf(group: Int): Int? = mounts.remove(group) ?: modals.remove(group)?.let(::remap)
+    fun targetOf(group: Int): Int? {
+        val target = targetAt(group) ?: return null
+        unmounted(target)
+        gameframe.removeAll { remap(it) == target }
+        return target
+    }
 
     companion object {
         const val RESIZABLE_ROOT = 161

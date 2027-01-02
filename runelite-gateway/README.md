@@ -121,6 +121,9 @@ permissions as `::teleports`. **Ctrl+H** runs `::home` and uses its teleport res
 `::commands <search text>` and `::teleports <search text>` accept a prefill.
 RuneLite Key Remapping yields to a focused search field and resumes when you leave the field
 or close the window.
+Closing or replacing a window releases its native keyboard lock, including after layout changes
+and when a parent window closes a nested search. Hidden custom search fields release typing;
+showing the field again does not take focus until it is clicked.
 
 `::items [name or ID]` and `::npcs [name or ID]` accept an optional prefill. Left-click a result to
 spawn one. Right-click for **Spawn 5**, **Spawn 10** or **Spawn X**. The server applies the original

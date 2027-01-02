@@ -17,6 +17,162 @@ import { markWidgetInteractionDirty } from "../widgets/WidgetInteraction";
 import { HeldWidgetProperties } from "../widgets/HeldWidgetProperties";
 import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdates";
 import { resolveTextTemplates } from "../rs/font/textTemplates";
+import { parseScriptFromBytes } from "../rs/cs2/Script";
+import { setCustomInterface } from "../common/gamemode/GamemodeContentStore";
+
+// Replay RuneLite's stock CS2 listeners directly: browser keyboard dispatch and its focus
+// repair must not hide a stale native search owner. The gateway test supplies its generated
+// cleanup script, so this also exercises the actual bytes injected into the native cache.
+{
+    const cleanupArgument = process.argv.indexOf('--native-focus-cleanup-script');
+    const { vm } = require('../scripts/cache/cs2-sweep').createCacheVm();
+    const wm = vm.context.widgetManager;
+    const vars = vm.context.varManager;
+    wm.interfaceClosedListeners.clear(); // Native clients have no browser-side focus repair.
+    wm.rootInterface = 161;
+    wm.getGroup(161);
+    wm.getGroup(162);
+    const main = (161 << 16) | 16;
+    const floater = (161 << 16) | 18;
+    wm.openSubInterface((162 << 16) | 568, 270, 0);
+    const resumes: number[][] = [];
+    vm.context.sendResumePauseButton = (...args: number[]) => resumes.push(args);
+    const run = (id: number, ints: number[] = []) => {
+        vm.run(vm.context.loadScript(id), ints);
+        assert.equal(vm.lastError, null, `native script ${id}`);
+    };
+    const space = (expected: boolean, label: string) => {
+        for (const mode of [12, 6, 13]) { // Cut, Cook, Smelt all use skillmulti's own listener2051.
+            resumes.length = 0;
+            vm.run(vm.context.loadScript(2046), [mode, 28, 1601, ...Array(17).fill(-1), 28],
+                ['How many would you like to make?|Diamond']);
+            assert.equal(vm.lastError, null);
+            const recipe = wm.getWidgetByUid((270 << 16) | 15);
+            assert.equal(recipe.onKey[0], 2051);
+            vm.runScriptEvent({ args: recipe.onKey, widget: recipe, keyTyped: 83, keyPressed: 0 });
+            assert.equal(vm.lastError, null);
+            assert.deepEqual(resumes, expected ? [[recipe.uid, 28]] : [], `${label}, mode ${mode}`);
+        }
+    };
+
+    space(true, 'baseline native Space');
+    wm.openSubInterface(floater, 657, 1); // A League task list replaces the map's floater.
+    if (cleanupArgument >= 0) {
+        const bytes = new Int8Array(fs.readFileSync(process.argv[cleanupArgument + 1]));
+        const cleanup = parseScriptFromBytes(30051, bytes);
+        assert.ok(cleanup);
+        const stockLoad = vm.context.loadScript;
+        vm.context.loadScript = (id: number) => id === 30051 ? cleanup : stockLoad(id);
+        wm.openSubInterface(floater, 595, 1);
+        const mapRoot = wm.getWidgetByUid(595 << 16);
+        vm.runScriptEvent({ args: mapRoot.onLoad, widget: mapRoot });
+        assert.equal(vm.lastError, null);
+        run(1736, [mapRoot.onLoad[12], 0, 1]); // The stock map's search-on listener.
+        getTransmitCycles().cycleCntr += 3; // Let the stock two-cycle keyboard debounce expire.
+        assert.equal(vars.getVarcInt(190), 1, 'native map search sets WORLDMAP_SEARCHING');
+        assert.equal(vm.widgetKeyInputMode, 3, 'native map search restricts keyboard delivery');
+        wm.openSubInterface(floater, 657, 1);
+        space(false, 'a map search leaked into the League list blocks native Space');
+        run(30051, [595]);
+        assert.equal(vars.getVarcInt(190), 0);
+        assert.equal(vm.widgetKeyInputMode, 0, 'map close restores native key delivery to all widgets');
+        space(true, 'closing or replacing the native map releases Space');
+
+        for (const [group, variable] of [[980, 435], [558, 1596]]) {
+            vm.widgetKeyInputMode = 3;
+            vm.widgetKeyInputTarget = 595 << 16;
+            vars.setVarcInt(variable, 1);
+            run(30051, [group]);
+            assert.equal(vars.getVarcInt(variable), 0, `native name-search owner ${group} releases its flag`);
+            assert.equal(vm.widgetKeyInputMode, 3, 'closing a name input preserves another active key scope');
+        }
+        vm.widgetKeyInputMode = 0;
+        vm.widgetKeyInputTarget = -1;
+    }
+    vars.setVarbit(16073, 1);
+    vars.setVarbit(16074, 1);
+    run(4020); // All Settings' real chatdefault_stopinput entry point.
+    space(false, 'Settings search flags leaked into a League list block native Space');
+    // Replay the gateway's Settings close packets, including both authoritative varbits.
+    vars.setVarbit(16073, 0);
+    vars.setVarbit(16074, 0);
+    run(2158);
+    assert.equal(vars.getVarcInt(11), 0, 'chatdefault_restoreinput releases CHAT_STOPINPUT');
+    space(true, 'closing Settings releases Space with the League list still open');
+
+    wm.closeSubInterface(floater);
+    wm.openSubInterface(main, 203, 0);
+    for (const [variable, clearScript] of [[989, 6123], [990, 6125]]) {
+        // These flags gate other modal shortcuts when no chatbox question is mounted.
+        // A real skillmulti question has precedence over them in the stock gate.
+        wm.closeSubInterface((162 << 16) | 568);
+        vars.setVarcInt(variable, 1);
+        run(1701, [203, -1]);
+        assert.equal(vm.intStack[0], 0, `stale native production owner ${variable} blocks another modal`);
+        run(clearScript);
+        assert.equal(vars.getVarcInt(variable), 0);
+        run(1701, [203, -1]);
+        assert.equal(vm.intStack[0], 1, `stock helper ${clearScript} releases other modal shortcuts`);
+        wm.openSubInterface((162 << 16) | 568, 270, 0);
+        space(true, `native production owner ${variable} closes through stock helper ${clearScript}`);
+    }
+    console.log('Native search-owner cleanup restores Cut/Cook/Smelt Space through cache listener2051');
+}
+
+const nativeSearchArgument = process.argv.indexOf('--native-search-scripts-directory');
+if (nativeSearchArgument >= 0) {
+    const directory = process.argv[nativeSearchArgument + 1];
+    const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'manifest.json'), 'utf8'));
+    const { vm } = require('../scripts/cache/cs2-sweep').createCacheVm();
+    const wm = vm.context.widgetManager;
+    wm.rootInterface = 161;
+    wm.getGroup(161);
+    wm.getGroup(162);
+    assert.equal(setCustomInterface({ groupId: manifest.group, widgets: manifest.widgets }), true);
+    wm.getGroup(manifest.group);
+    const scripts = new Map<number, ReturnType<typeof parseScriptFromBytes>>();
+    for (const filename of fs.readdirSync(directory)) {
+        if (!/^\d+\.bin$/.test(filename)) continue;
+        const id = Number(filename.slice(0, -4));
+        scripts.set(id, parseScriptFromBytes(id, new Int8Array(fs.readFileSync(path.join(directory, filename)))));
+    }
+    const stockLoad = vm.context.loadScript;
+    vm.context.loadScript = (id: number) => scripts.get(id) ?? stockLoad(id);
+    const run = (id: number, ints: number[] = []) => {
+        vm.run(vm.context.loadScript(id), ints);
+        assert.equal(vm.lastError, null, `generated native search script ${id}`);
+    };
+    const widget = (component: number) => wm.getWidgetByUid((manifest.group << 16) | component);
+    const chat = wm.getWidgetByUid(162 << 16);
+    const input = widget(manifest.input);
+    const ancestor = widget(1);
+    const state = widget(manifest.focusState);
+    const query = widget(manifest.query);
+    const init = 31000 + (manifest.group - 30000) * 4;
+    for (const hidden of [ancestor, input]) {
+        run(927, [1]);
+        hidden.hidden = true;
+        run(init);
+        assert.equal(state.text, '0', 'a hidden native search cannot claim focus on initialization');
+        assert.equal(chat.onKey[0], 73, 'hidden search initialization preserves stock chat keyboard');
+        run(init + 2, [1]);
+        assert.equal(state.text, '0', 'a delayed focus packet cannot focus a hidden input or ancestor');
+        assert.equal(chat.onKey[0], 73);
+        hidden.hidden = false;
+        run(init + 2, [1]);
+        assert.equal(state.text, '1', 'visible native search still accepts focus');
+        assert.equal(chat.onKey, null, 'a visible native search takes typing from chat');
+        query.text = 'diamond';
+        hidden.hidden = true;
+        run(init + 3, [-1, 32]); // A space typed after a tab hid the search.
+        assert.equal(query.text, 'diamond', 'a hidden native search cannot append the production Space');
+        assert.equal(state.text, '0', 'the actual hidden-search key script releases focus');
+        assert.equal(chat.onKey[0], 73, 'the actual hidden-search key script restores stock chat typing');
+        hidden.hidden = false;
+    }
+    console.log('Generated native search scripts release hidden inputs and ancestors without consuming Space');
+}
+if (process.argv.includes('--native-focus-cleanup-script') || nativeSearchArgument >= 0) process.exit(0);
 
 // The native skillmulti script uses each production mode's verb on the same recipe buttons.
 {

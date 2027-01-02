@@ -91,7 +91,15 @@ class NativeInterface private constructor(
                     .flatMap { region -> listOf(region.number("viewComponent"), region.number("scrollbarComponent", -1)) }
                 val blurOnClick = (listOfNotNull(list?.view, list?.bar, status?.number("component")) + scrollClicks).distinct()
                     .filter { id -> id != background && id != it.number("inputComponent") && widgets[id]?.has("onClick") == false }
-                NativeSearch(group, it, query, query + 1, widgets.getValue(background).number("color"), blurOnClick)
+                val visibility = mutableListOf<Int>()
+                var component = it.number("inputComponent")
+                while (component !in visibility && component in widgets) {
+                    visibility += component
+                    val parent = widgets.getValue(component).number("parentUid", -1)
+                    if (parent == -1) break
+                    component = parent and 0xffff
+                }
+                NativeSearch(group, it, query, query + 1, widgets.getValue(background).number("color"), blurOnClick, visibility)
             }
             val files = widgets.mapValues { (id, widget) ->
                 val pooled = id in list?.pools.orEmpty()

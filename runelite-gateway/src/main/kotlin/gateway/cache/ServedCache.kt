@@ -30,7 +30,7 @@ class ServedCache(
     customItems: () -> String? = { "" },
     private val source: () -> String?,
 ) {
-    private val baseAdditions = additions + NativeInterface.actionsScript() + CommandShortcuts.scripts()
+    private val baseAdditions = additions + NativeInterface.actionsScript() + NativeKeyboardFocus.script() + CommandShortcuts.scripts()
 
     @Volatile
     var current: ClientCache = ClientCache(cache,

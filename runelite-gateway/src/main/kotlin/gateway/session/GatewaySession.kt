@@ -95,6 +95,7 @@ class GatewaySession(
         context.components::hasGroup,
         minimapLayer = { root -> context.nativeInterface(NativeInterface.BESTIARY_MAP)?.let { BestiaryMinimapPins.layer(context.cache, root) } },
         npcIconZoom = context.npcIconZoom,
+        widgetParent = context.components::parentOf,
     )
     private val upstream =
         Upstream(

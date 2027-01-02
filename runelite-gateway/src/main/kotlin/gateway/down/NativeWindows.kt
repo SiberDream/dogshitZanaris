@@ -30,6 +30,8 @@ internal class NativeWindows(
     private val upstream: (ByteArray) -> Unit,
     private val itemExamine: (Int) -> String?,
     private val npcIconZoom: NpcIconZoom? = null,
+    private val widgetParent: (Int) -> Int? = { null },
+    private val mountedAt: (Int) -> Int? = { null },
 ) {
     private data class Open(
         val layout: NativeInterface,
@@ -131,6 +133,40 @@ internal class NativeWindows(
         opened[state.group] = state.copy(target = target)
     }
 
+    /** Hiding a search or its container ends typing; showing it again never claims focus. */
+    fun hide(uid: Int) {
+        commandsTarget?.let {
+            if (isAncestor(uid, CommandsWindow.uid(CommandsWindow.INPUT)) ||
+                isAncestor(uid, CommandsWindow.uid(CommandsWindow.SEARCH_BOX))) {
+                run(CommandsWindow.FOCUS, 0)
+            }
+        }
+        for (state in opened.values) {
+            val search = state.layout.search ?: continue
+            if (isAncestor(uid, state.base or search.input) || isAncestor(uid, state.base or search.background))
+                run(search.focus, 0)
+        }
+    }
+
+    fun isAncestor(ancestor: Int, child: Int): Boolean {
+        var uid = child
+        val visited = mutableSetOf<Int>()
+        while (visited.add(uid)) {
+            if (uid == ancestor) return true
+            val group = uid ushr 16
+            val state = opened[group]
+            val parent = state?.layout?.widgets?.get(uid and 0xffff)?.number("parentUid", -1)
+            uid = when {
+                parent != null && parent != -1 -> (group shl 16) or (parent and 0xffff)
+                state != null -> state.target
+                group == CommandsWindow.GROUP && uid != CommandsWindow.uid(CommandsWindow.ROOT) -> CommandsWindow.uid(CommandsWindow.ROOT)
+                group == CommandsWindow.GROUP -> commandsTarget ?: return false
+                else -> widgetParent(uid) ?: mountedAt(group) ?: return false
+            }
+        }
+        return false
+    }
+
     /** True for packets that feed the client-owned behavior rather than paint a component. */
     fun text(group: Int, component: Int, text: String): Boolean {
         val state = opened[group] ?: return false
@@ -166,6 +202,7 @@ internal class NativeWindows(
                     paintTabs(state)
                     layout.getAsJsonArray("visibility")?.forEach {
                         val entry = it.asJsonObject
+                        if (entry.flag("hidden")) hide((group shl 16) or entry.number("component"))
                         send(IfSetHide(group, entry.number("component"), entry.flag("hidden")))
                     }
                     val focusTabs = search?.declaration?.getAsJsonArray("focusOnTabs")

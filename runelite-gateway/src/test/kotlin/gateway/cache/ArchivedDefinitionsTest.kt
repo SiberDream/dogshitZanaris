@@ -15,7 +15,9 @@ import java.util.Base64
 /** tsps's archived definitions (/api/definition-archives) come out of JS5 in their config groups. */
 class ArchivedDefinitionsTest {
     private val cache = TestCache.cache
-    private val plain = ClientCache(cache)
+    private val plain = ClientCache(cache,
+        ClientCachePatches.ALL + CommandShortcuts.patches(cache, commands = false, teleports = false),
+        listOf(NativeInterface.actionsScript(), NativeKeyboardFocus.script()) + CommandShortcuts.scripts())
     private val nextLoc = cache.table(CONFIG_ARCHIVE).groups.getValue(LOC_GROUP).files.last() + 1
     private val nextNpc = cache.table(CONFIG_ARCHIVE).groups.getValue(NPC_GROUP).files.last() + 1
 

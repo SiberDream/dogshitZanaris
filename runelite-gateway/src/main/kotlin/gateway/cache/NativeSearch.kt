@@ -5,7 +5,8 @@ import gateway.cache.Op.*
 
 /** An inline native text box. The gateway receives its query on the existing connection. */
 internal class NativeSearch(val group: Int, val declaration: JsonObject, val query: Int, val focusState: Int,
-                            normalColor: Int, private val blurOnClick: List<Int>) {
+                            normalColor: Int, private val blurOnClick: List<Int>,
+                            private val visibilityComponents: List<Int>) {
     val input = declaration.number("inputComponent")
     val background = declaration.number("backgroundComponent")
     val limit = declaration.number("maxLength", 60)
@@ -42,8 +43,12 @@ internal class NativeSearch(val group: Int, val declaration: JsonObject, val que
             },
             focus to script(ints = 1, intArgs = 1) {
                 op(ILOAD, 0); push(0); branch(IF_ICMPEQ, "release")
+                for (component in visibilityComponents) {
+                    component(IF_GETHIDE, component); push(1); branch(IF_ICMPEQ, "hidden")
+                }
                 push(0); op(INVOKE, CHAT_KEY_LISTENER)
                 branch(JUMP, "state")
+                label("hidden"); push(0); op(ISTORE, 0)
                 label("release")
                 component(IF_GETTEXT, focusState); push("1"); op(COMPARE); push(0); branch(IF_ICMPNE, "state")
                 push(1); op(INVOKE, CHAT_KEY_LISTENER)
@@ -68,7 +73,9 @@ internal class NativeSearch(val group: Int, val declaration: JsonObject, val que
             },
             key to script(ints = 3, intArgs = 2, strings = 1) {
                 op(ILOAD, 0); push(13); branch(IF_ICMPEQ, "close")
-                component(IF_GETHIDE, input); push(1); branch(IF_ICMPEQ, "done")
+                for (component in visibilityComponents) {
+                    component(IF_GETHIDE, component); push(1); branch(IF_ICMPEQ, "release")
+                }
                 component(IF_GETTEXT, focusState); push("1"); op(COMPARE); push(0); branch(IF_ICMPNE, "done")
                 component(IF_GETTEXT, query); op(OSTORE, 0)
                 op(OLOAD, 0); op(STRING_LENGTH); op(ISTORE, 2)
@@ -85,6 +92,7 @@ internal class NativeSearch(val group: Int, val declaration: JsonObject, val que
                 push("$NATIVE_WINDOW_PREFIX$group:q:"); component(IF_GETTEXT, query); op(APPEND)
                 push(":"); op(APPEND); op(DOCHEAT)
                 op(RETURN)
+                label("release"); push(0); op(INVOKE, focus); op(RETURN)
                 label("close"); op(IF_CLOSE)
                 label("done")
             },

@@ -5,6 +5,7 @@ import gateway.cache.NpcIconZoom
 import gateway.cache.flag
 import gateway.cache.BestiaryMinimapPins
 import gateway.cache.NativeInterface
+import gateway.cache.NativeKeyboardFocus
 import gateway.cache.number
 import gateway.coverage.DropCounter
 import gateway.session.InterfaceTree
@@ -56,8 +57,9 @@ internal class Interfaces(
     private val hasGroup: (Int) -> Boolean = { exists(it shl 16) },
     private val minimapLayer: (Int) -> BestiaryMinimapPins.Layer? = { null },
     private val npcIconZoom: NpcIconZoom? = null,
+    widgetParent: (Int) -> Int? = { null },
 ) {
-    private val nativeWindows = NativeWindows(send, upstream, itemExamine, npcIconZoom)
+    private val nativeWindows = NativeWindows(send, upstream, itemExamine, npcIconZoom, widgetParent, tree::targetAt)
     fun nativeButton(uid: Int) = nativeWindows.button(uid)
     fun nativeInput(text: String) = nativeWindows.input(text)
     fun flushNativeWindows() = nativeWindows.flush()
@@ -74,6 +76,7 @@ internal class Interfaces(
                 if (!modal || !hasGroup(group)) {
                     DropCounter.down(packet.opcode)
                 } else {
+                    releaseKeyboardOwner(tree.remap(MAIN_MODAL_TARGET), group)
                     val target = tree.modalOpened(group)
                     nativeWindows.close(target)
                     send(IfOpenSub(target ushr 16, target and 0xFFFF, group, MODAL))
@@ -82,14 +85,16 @@ internal class Interfaces(
             }
             TspsServerPacket.WIDGET_CLOSE -> {
                 val group = reader.u16()
+                tree.targetAt(group)?.let { releaseKeyboardOwner(it, null) }
                 nativeWindows.closeGroup(group)
                 tree.targetOf(group)?.let { send(IfCloseSub(it ushr 16, it and 0xFFFF)) }
             }
             TspsServerPacket.WIDGET_OPEN_SUB -> openSubBundle(reader)
             TspsServerPacket.WIDGET_CLOSE_SUB -> {
                 val raw = reader.i32()
-                tree.gameframe(raw, mounted = false)
                 val target = tree.remap(raw)
+                releaseKeyboardOwner(target, null)
+                tree.gameframe(raw, mounted = false)
                 tree.unmounted(target)?.let(nativeWindows::closeGroup)
                 nativeWindows.close(target)
                 send(IfCloseSub(target ushr 16, target and 0xFFFF))
@@ -100,7 +105,18 @@ internal class Interfaces(
                 val actions = List(NativeInterface.ACTION_SLOTS) { if (it < count) reader.string() else "" }
                 RunClientScript(NativeInterface.ACTIONS_SCRIPT, listOf((i shl 16) or c) + actions)
             }
-            TspsServerPacket.WIDGET_SET_HIDDEN -> component(reader) { i, c -> IfSetHide(i, c, reader.u8() != 0) }
+            TspsServerPacket.WIDGET_SET_HIDDEN -> component(reader) { i, c ->
+                val hidden = reader.u8() != 0
+                if (hidden) {
+                    val uid = (i shl 16) or c
+                    for ((group, root) in NativeKeyboardFocus.roots) {
+                        if (tree.targetAt(group) != null && nativeWindows.isAncestor(uid, (group shl 16) or root))
+                            releaseKeyboardGroup(group, null)
+                    }
+                    nativeWindows.hide(uid)
+                }
+                IfSetHide(i, c, hidden)
+            }
             TspsServerPacket.WIDGET_SET_ITEM ->
                 component(reader) { i, c ->
                     val obj = reader.u16().let { if (it == 0xFFFF) -1 else it }
@@ -217,10 +233,32 @@ internal class Interfaces(
         private set
 
     private fun openSub(target: Int, group: Int, type: Int) {
+        releaseKeyboardOwner(target, group)
         tree.unmounted(target)?.let(nativeWindows::closeGroup)
         nativeWindows.close(target)
         tree.mounted(target, group)
         send(IfOpenSub(target ushr 16, target and 0xFFFF, group, type))
+    }
+
+    private fun releaseKeyboardOwner(target: Int, replacement: Int?) {
+        tree.groupsAtOrBelow(target).forEachIndexed { index, group ->
+            releaseKeyboardGroup(group, if (index == 0) replacement else null)
+        }
+    }
+
+    /** Closing one owner must not release an independent search on another mounted interface. */
+    private fun releaseKeyboardGroup(group: Int, replacement: Int?) {
+        if (!NativeKeyboardFocus.released(group, replacement)) return
+        when (group) {
+            595, 980, 558 -> send(RunClientScript(NativeKeyboardFocus.RESET_SCRIPT, listOf(group)))
+            312, 698 -> send(RunClientScript(NativeKeyboardFocus.RESTORE_TYPING, emptyList()))
+            446, 6 -> send(RunClientScript(NativeKeyboardFocus.RESTORE_CRAFTING_TYPING, emptyList()))
+            in NativeKeyboardFocus.settingsGroups -> {
+                // Keep the mirror aligned: a later full-varp update must not resurrect these bits.
+                for (bit in listOf(16073, 16074)) varps.setVarbit(bit, 0)?.let(send)
+                send(RunClientScript(NativeKeyboardFocus.RESTORE_CHAT_INPUT, emptyList()))
+            }
+        }
     }
 
     /** `WIDGET_OPEN_SUB`: target, group, type, then varps, varbits, hidden uids, pre and post scripts. */
@@ -379,6 +417,7 @@ internal class Interfaces(
 
     private companion object {
         const val MODAL = 0
+        const val MAIN_MODAL_TARGET = (161 shl 16) or 16
         const val INVENTORY = 149 shl 16
 
         /** Live's inventory events beyond tsps's: Use on ground items, NPCs, locs, players, items and components (11-16), and being a target (21). */

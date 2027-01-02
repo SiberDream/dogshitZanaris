@@ -8,6 +8,7 @@ import gateway.cache.EnumTypes
 import gateway.cache.GroupFiles
 import gateway.cache.InterfaceComponents
 import gateway.cache.NativeInterface
+import gateway.cache.NativeKeyboardFocus
 import gateway.cache.NpcIconZoom
 import gateway.cache.NpcTypes
 import gateway.cache.CHAT_KEY_LISTENER
@@ -343,6 +344,69 @@ class InterfacesRootTest {
         sent.clear()
         root(RESIZABLE)
         assertTrue(sent.none { it is IfMoveSub })
+    }
+
+    @Test
+    fun `a targeted search closes on its moved destination after successive layout changes`() {
+        root(RESIZABLE)
+        val group = CommandsWindow.GROUP
+        interfaces.handle(TspsPacket(TspsServerPacket.WIDGET_OPEN_SUB,
+            TspsWriter().i32(MAIN_MODAL).u16(group).u8(0).body()))
+        root(FIXED)
+        root(MODERN)
+        val target = InterfaceTree(enums).apply { setRoot(MODERN) }.remap(MAIN_MODAL)
+        sent.clear()
+
+        interfaces.handle(TspsPacket(TspsServerPacket.WIDGET_CLOSE, TspsWriter().u16(group).body()))
+        assertEquals(listOf(1), sent.filterIsInstance<RunClientScript>().single { it.id == CHAT_KEY_LISTENER }.values)
+        assertEquals(target, sent.filterIsInstance<IfCloseSub>().single().combinedId,
+            "restoring chat also removes the mounted search listener")
+        sent.clear()
+        root(RESIZABLE)
+        assertTrue(sent.none { it is IfMoveSub }, "a closed search cannot move back onto the next root")
+    }
+
+    @Test
+    fun `targeted close releases an untargeted stock search before detaching its owner`() {
+        root(RESIZABLE)
+        open(595)
+        sent.clear()
+        interfaces.handle(TspsPacket(TspsServerPacket.WIDGET_CLOSE_SUB, TspsWriter().i32(MAIN_MODAL).body()))
+        val reset = sent.filterIsInstance<RunClientScript>().single()
+        assertEquals(NativeKeyboardFocus.RESET_SCRIPT to listOf(595), reset.id to reset.values)
+        assertEquals(MAIN_MODAL, sent.filterIsInstance<IfCloseSub>().single().combinedId)
+    }
+
+    @Test
+    fun `closing or replacing a moved parent releases its nested stock search and forgets it`() {
+        val parent = 30009
+        val child = (parent shl 16) or 2
+        for (exit in listOf("group", "target", "targeted replacement", "untargeted replacement")) {
+            val tree = InterfaceTree(enums)
+            val gateway = Interfaces(VarpMirror(VarTypes(cache)), tree, StockMarket { sent += it },
+                {}, { true }, { sent += it })
+            gateway.handle(TspsPacket(TspsServerPacket.WIDGET_OPEN_SUB,
+                TspsWriter().i32(MAIN_MODAL).u16(parent).u8(0).body()))
+            gateway.handle(TspsPacket(TspsServerPacket.WIDGET_OPEN_SUB,
+                TspsWriter().i32(child).u16(595).u8(1).body()))
+            gateway.handle(TspsPacket(TspsServerPacket.WIDGET_SET_ROOT, TspsWriter().u16(FIXED).body()))
+            sent.clear()
+            val packet = when (exit) {
+                "group" -> TspsPacket(TspsServerPacket.WIDGET_CLOSE, TspsWriter().u16(parent).body())
+                "target" -> TspsPacket(TspsServerPacket.WIDGET_CLOSE_SUB, TspsWriter().i32(MAIN_MODAL).body())
+                "targeted replacement" -> TspsPacket(TspsServerPacket.WIDGET_OPEN_SUB,
+                    TspsWriter().i32(MAIN_MODAL).u16(BANK).u8(0).body())
+                else -> TspsPacket(TspsServerPacket.WIDGET_OPEN, TspsWriter().u16(BANK).u8(1).body())
+            }
+            gateway.handle(packet)
+            assertEquals(listOf(listOf(595)), sent.filterIsInstance<RunClientScript>()
+                .filter { it.id == NativeKeyboardFocus.RESET_SCRIPT }.map { it.values }, exit)
+            assertEquals(null, tree.targetAt(595), "$exit forgets the closed child")
+            assertEquals(null, tree.groupAt(child))
+            sent.clear()
+            gateway.handle(TspsPacket(TspsServerPacket.WIDGET_CLOSE, TspsWriter().u16(595).body()))
+            assertTrue(sent.isEmpty(), "$exit cannot close a stale child again")
+        }
     }
 
     @Test

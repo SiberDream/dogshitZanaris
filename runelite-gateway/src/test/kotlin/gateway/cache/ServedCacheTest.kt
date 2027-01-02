@@ -156,7 +156,7 @@ class ServedCacheTest {
     fun `tsps unreachable, without LeagueMode or on a plain world serves every world's patches`() {
         val base = ClientCache(cache,
             ClientCachePatches.ALL + CommandShortcuts.patches(cache, commands = false, teleports = false),
-            listOf(NativeInterface.actionsScript()) + CommandShortcuts.scripts())
+            listOf(NativeInterface.actionsScript(), NativeKeyboardFocus.script()) + CommandShortcuts.scripts())
         for (body in listOf(null, "", """{"league":null,"datasets":[]}""")) {
             val served = ServedCache(cache) { body }
             assertArrayEquals(base.masterIndex(), served.refresh().masterIndex(), "for $body")
