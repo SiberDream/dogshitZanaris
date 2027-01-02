@@ -91,7 +91,7 @@ function view({ player, slot }) {
   if (!at) return false;
   const { tier, slot: relicSlot } = at;
   const { group, viewScript, viewScriptComponents, toggleScript, toggleScriptComponents } = ui();
-  const structs = Common.structIds(type, tier, relicSlot);
+  const structs = Common.structIds(type, tier, relicSlot, Common.seasonOf(player));
   const sender = player.getPacketSender();
   state.relic = at;
   sender.sendVarbit(Common.data.lastViewedVarbit, index);

@@ -419,7 +419,7 @@ function migrateChoices(player) {
   player.setAttribute(Prestige.CHOICE_VERSION_ATTRIBUTE, Prestige.CHOICE_VERSION);
   reset(player, undefined, { removeItems: true });
   if (hadChoices) {
-    player.sendMessage("League X now has nine relic tiers. Your relic choices have been reset; your other progress is kept.");
+    player.sendMessage("League X has a new relic lineup. Your relic choices have been reset; your other progress is kept.");
     if (current.count > 0) player.sendMessage(`Speak to the Sage about League X prestige to reclaim your ${current.count} permanent relic unlocks.`);
   }
 }

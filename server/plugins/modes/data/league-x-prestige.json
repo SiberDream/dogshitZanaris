@@ -15,5 +15,6 @@
   {"points": 25000, "base": 90, "maxed": 20},
   {"points": 25000, "base": 95, "maxed": 21},
   {"points": 25000, "total": 2277},
+  {"points": 25000, "total": 2277, "allEchoes": true},
   {"points": 25000, "total": 2277, "allEchoes": true}
 ]

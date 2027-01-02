@@ -5,7 +5,7 @@
     "baseType": 4,
     "relicTierShift": 1,
     "relicStarterTier": { "sourceType": 5, "tier": 0 },
-    "removedRelics": ["infernal-gathering"],
+    "removedRelics": [],
     "relicTierCosts": [0, 500, 1100, 1800, 3100, 5500, 9800, 16800, 25000],
     "relicTierPassives": {
       "0": "- Run energy is never drained whilst running.<br><br>- All clue scrolls will drop as stackable scroll boxes, limited to steps in unlocked regions.",
@@ -15,9 +15,17 @@
     "questAvailabilityEnum": -1,
     "retiredRelics": ["crystal-of-memories", "treasure-seeker-preview"],
     "relicReplacements": {
-      "crystal-of-memories": { "sourceType": 5, "key": "clue-compass" },
-      "globetrotter": { "sourceType": 6, "key": "evil-eye", "migrate": true },
-      "treasure-seeker-preview": { "sourceType": 6, "key": "abundance" }
+      "crystal-of-memories": {"sourceType": 5, "key": "clue-compass"},
+      "globetrotter": {"sourceType": 6, "key": "evil-eye", "migrate": true},
+      "treasure-seeker-preview": {"sourceType": 6, "key": "abundance"},
+      "archers-embrace": {"sourceType": 4, "key": "equilibrium"},
+      "brawlers-resolve": {"sourceType": 4, "key": "farmers-fortune"},
+      "superior-sorcerer": {"sourceType": 5, "key": "grimoire"},
+      "infernal-gathering": {"sourceType": 6, "key": "soul-harvest"},
+      "equilibrium": {"sourceType": 6, "key": "transmute"},
+      "farmers-fortune": {"sourceType": 5, "key": "pocket-kingdom"},
+      "ruinous-powers": {"sourceType": 6, "key": "friendly-forager"},
+      "undying-retribution": {"sourceType": 6, "key": "flask-of-fervour"}
     },
     "relicOverrides": {
       "abundance": { "grants": [50006] },
@@ -25,6 +33,7 @@
         "description": "- NPCs that drop clues have a 1 in 15 chance to drop one, including impling jars, and clue vessels are 10x as common.<br><br>- Clue scrolls have the fewest steps and reward caskets roll the most rewards, with a chance of another casket.<br><br>- Emote, Falo and Charlie clue steps have no item requirements."
       }
     },
+    "effectSettings": { "friendly-forager": 6, "grimoire": 5 },
     "passiveOverrides": {
       "runEnergy": { "fromTier": 1 },
       "scrollBoxes": { "fromTier": 1 },

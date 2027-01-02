@@ -182,7 +182,7 @@ function character(name, profile, picks = {}, leagueType = DP) {
   if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
     player.setAttribute("league:relics", picks);
-    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", 1);
+    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", require("../plugins/modes/league/PrestigeState.LeagueMode").CHOICE_VERSION);
   }
   hooks.onPlayerLogin({ player, username: name, isNewAccount: false, profile });
   return Object.assign(player, { sent });
@@ -4150,4 +4150,45 @@ test("Infernal Gathering: a cooked catch with nowhere to go is not lost: a full 
   assert.deepEqual(Storage.contents(angler, barrelFamily), [{ id: I.RAW_SHRIMPS, amount: 1 }], "the barrel takes the shrimp raw");
   assert.equal(angler.getInventory().getAmount(I.SHRIMPS), 0);
   assert.equal(xp(angler, Skill.COOKING) - cooking, 0, "nothing cooked, no Cooking XP");
+});
+
+
+test("League X's new imported relics work when selected or prestige-owned", () => {
+  for (const permanent of [false, true]) {
+    const make = (name, tier, key) => {
+      const player = character(name + permanent, "league-x", permanent ? {} : { [tier]: key }, 9);
+      if (permanent) player.setAttribute("league-x:prestige", { count: 1, relics: [key] });
+      return player;
+    };
+    const forager = make("xforager", 6, "friendly-forager");
+    const store = require("../plugins/modes/leaguerelics/FriendlyForager.LeagueRelics").POUCH_STORE_ATTRIBUTE;
+    forager.setAttribute(store, { [I.GRIMY_GUAM_LEAF]: 90 });
+    forager.getInventory().adds(I.FORAGERS_POUCH, 1).adds(I.GRIMY_GUAM_LEAF, 20);
+    itemActions.get("Forager's pouch").Fill({ player: forager });
+    assert.equal(forager.getAttribute(store)[I.GRIMY_GUAM_LEAF], 100, "L6 capacity, not L5's 30");
+    assert.equal(forager.getInventory().getAmount(I.GRIMY_GUAM_LEAF), 10);
+    assert.equal(emit("skills:actions-per-cycle", { player: forager, skill: Skill.HERBLORE, kind: "clean", actions: 1 }).actions, 28, "L6 Herblore batching");
+    const grim = make("xgrim", 4, "grimoire");
+    assert.equal(emit("magic:spellbook-unlocked", { player: grim, unlocked: false }).unlocked, true);
+    assert.equal(emit("prayer:unlocks-bypass", { player: grim, bypass: false }).bypass, true);
+    const soul = make("xsoul", 5, "soul-harvest");
+    emit("farming:check-health", { player: soul, experience: 40 });
+    assert.equal(soul.getInventory().getAmount(I.SOUL_SHARD), 10);
+    const transmute = make("xtransmute", 6, "transmute");
+    transmute.getInventory().adds(I.UNCUT_RUBY, 10);
+    castOn(transmute, "Alchemic Divergence", 0);
+    assert.equal(transmute.getInventory().getAmount(I.UNCUT_DIAMOND), 10);
+    const pocket = make("xpocket", 6, "pocket-kingdom");
+    const rules = emit("miscellania:rules", { player: pocket, payMultiplier: 1, outputMultiplier: 1 });
+    assert.deepEqual([rules.ruler, rules.payMultiplier, rules.outputMultiplier, rules.periodMs], [true, 0.5, 2, 3600000]);
+    const flask = make("xflask", 8, "flask-of-fervour");
+    flask.getSkillManager().setMaxLevels(Skill.HITPOINTS, 90, false);
+    flask.setHitpoints(10);
+    flask.setSpecialPercentage(0);
+    itemActions.get("Flask of fervour").Activate({ player: flask, handled: false });
+    assert.deepEqual([flask.getHitpoints(), flask.getSpecialPercentage()], [90, 100]);
+    const hit = new core.HitDamage(25, core.HitMask.RED);
+    emit("combat:damage-apply", { target: flask, hit });
+    assert.equal(hit.getDamage(), 0);
+  }
 });

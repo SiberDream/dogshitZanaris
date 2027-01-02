@@ -237,7 +237,7 @@
       }, "capped": {} } }
     },
     "friendlyForager": {
-      "league": [5, 6], "key": "friendly-forager", "tool": "FORAGERS_POUCH", "toolName": "Forager's pouch",
+      "league": [5, 6, 9], "key": "friendly-forager", "tool": "FORAGERS_POUCH", "toolName": "Forager's pouch",
       "_leagueBatch": "Demonic Pacts' pouch also makes every Herblore item at once (Wiki, cache text), up to 28 a cycle as the production relics.",
       "leagueBatch": { "6": { "maxActions": 28, "batch": { "HERBLORE": ["clean", "mix"] } } },
       "cooldownTicks": 9, "levelRange": 25, "herbCap": 30, "secondarySaveChance": 0.9,
@@ -258,7 +258,7 @@
     },
     "farmersFortune": { "league": 4, "key": "farmers-fortune", "seedSaveChance": 0.2, "harvestsPerAction": 25, "yieldMultiplier": 3 },
     "overgrown": { "league": 5, "key": "overgrown", "seedSaveChance": 0.75, "toolName": "Leprechaun's vault" },
-    "pocketKingdom": { "league": 5, "key": "pocket-kingdom", "payMultiplier": 0.5, "outputMultiplier": 2, "approval": 127, "toolName": "Pocket kingdom" },
+    "pocketKingdom": { "league": [5, 9], "key": "pocket-kingdom", "payMultiplier": 0.5, "outputMultiplier": 2, "approval": 127, "toolName": "Pocket kingdom" },
     "_cluesSlayerComment": "The clue and Slayer relics (docs/leagues.md). Wiki numbers unless marked ours: each of an NPC's clue scrolls comes at least 1 time in 15 (the Wiki: 'a 1/15 chance to drop one'); Treasure Seeker's bonus casket chances (bonusCasket, 1 in N by the opened tier) and its 1 in 4 upgrade are ours (the Wiki: 'more common at lower tiers', no numbers); Bloodthirsty's superior Slayer points (5 plus a fifth of the Slayer requirement) are ours; Slayer Master's bonus XP runs in a straight line from 1,000 at Slayer level 1 to 15,000 at 99 (ours).",
     "treasureSeeker": {
       "league": 4, "key": "treasure-seeker", "aliases": ["treasure-seeker-preview"],
@@ -323,7 +323,7 @@
       "_comment": "Wiki 'Crystal of Echoes' (past appearances: Trailblazer Reloaded) and 'Trailblazer Reloaded League/Relics' tier 3: handed out with the tier 3 relic, whichever is chosen, it teleports back to where the player last teleported from (not from an instance), with a 6 minute cooldown less 1 minute for every 300 total levels (none at 1,800). Custom item 50006 over the Crystal of Echoes; the lines and Teleport-back as its only option are ours."
     },
     "totalRecall": { "league": 5, "key": "total-recall", "toolName": "Crystal of Echoes" },
-    "grimoire": { "league": [5, 6], "key": "grimoire", "_prayersLeagues": "Demonic Pacts' and Raging Echoes' Grimoire also unlock every prayer (Wiki, Grimoire (Raging Echoes League): 'access to all Prayers and spells regardless of area, quest, or diary requirements'; the prayer level still counts): `prayer:unlocks-bypass`.", "prayersLeagues": [5, 6], "_arceuusLeagues": "Demonic Pacts' Grimoire (struct 1132) also opens the Arceuus book without Tyss: the cache proc arceuus_spellbook_unlocked checks league_relic_active for it.", "arceuusLeagues": [5, 6], "spellbookLeagues": [5], "_spellbookLeagues": "Raging Echoes' Grimoire opens the Arceuus, Ancient and Lunar books without Tyss, Desert Treasure I or Lunar Diplomacy (Wiki Grimoire (Raging Echoes League): access to all spells regardless of quest; rsprox 1764 tick 413 shows the grimoire swapping a fresh Raging Echoes character to Arceuus; Ancient and Lunar are the Wiki's text only). Demonic Pacts keeps the cache proc for Arceuus only." },
+    "grimoire": { "league": [5, 6, 9], "key": "grimoire", "_prayersLeagues": "Demonic Pacts' and Raging Echoes' Grimoire also unlock every prayer (Wiki, Grimoire (Raging Echoes League): 'access to all Prayers and spells regardless of area, quest, or diary requirements'; the prayer level still counts): `prayer:unlocks-bypass`.", "prayersLeagues": [5, 6], "_arceuusLeagues": "Demonic Pacts' Grimoire (struct 1132) also opens the Arceuus book without Tyss: the cache proc arceuus_spellbook_unlocked checks league_relic_active for it.", "arceuusLeagues": [5, 6], "spellbookLeagues": [5], "_spellbookLeagues": "Raging Echoes' Grimoire opens the Arceuus, Ancient and Lunar books without Tyss, Desert Treasure I or Lunar Diplomacy (Wiki Grimoire (Raging Echoes League): access to all spells regardless of quest; rsprox 1764 tick 413 shows the grimoire swapping a fresh Raging Echoes character to Arceuus; Ancient and Lunar are the Wiki's text only). Demonic Pacts keeps the cache proc for Arceuus only." },
     "bankHeist": { "league": [5, 6], "key": "bank-heist", "toolName": "Banker's briefcase", "lastVarp": "league_bank_heist_last_destination" },
     "reloaded": { "league": [5, 6], "key": "reloaded", "tiers": [0, 1, 2], "_leagueTiers": "Demonic Pacts' Reloaded is tier 7: any relic of tiers 1-6 (cache, Wiki).", "leagueTiers": { "6": [0, 1, 2, 3, 4, 5] } },
     "_demonicPactsComment": "Demonic Pacts (league 6) relics (docs/leagues.md): the catalog is the cache's (struct 6436), so each relic's key is its cache name slugged; its item is the relic struct's param 2049 and is handed out in a bank or near the Leagues Tutor (237/01102). Numbers are the Wiki's and the cache's relic text unless marked ours.",
@@ -398,7 +398,7 @@
     "naturesAccord": { "league": 6, "key": "nature-s-accord", "seedSaveChance": 0.2, "yieldMultiplier": 10 },
     "larcenist": { "league": 6, "key": "larcenist", "pouchLimitMultiplier": 10, "lootMultiplier": 10 },
     "soulHarvest": {
-      "league": 6, "key": "soul-harvest", "shard": "SOUL_SHARD", "farmingXpPerShard": 4, "bonesToggle": "league_relic_soul_harvest_toggle_bones",
+      "league": [6, 9], "key": "soul-harvest", "shard": "SOUL_SHARD", "farmingXpPerShard": 4, "bonesToggle": "league_relic_soul_harvest_toggle_bones",
       "_shards": "Bones: their blessed bone shards (Wiki, Blessed bone shards). Ashes have none there: ours, 0.8 of their burial XP, as the bones' shards run.",
       "shards": {
         "BONES": 4, "BURNT_BONES": 4, "WOLF_BONES": 4, "MONKEY_BONES": 4, "BAT_BONES": 5, "BIG_BONES": 12, "JOGRE_BONES": 12, "ZOGRE_BONES": 18,
@@ -448,7 +448,7 @@
       "_shortcuts": "plugins/modes/data/league-map-of-alacrity.json: every row of the Wiki map's shortcuts, by area (leaguerelics/MapOfAlacrity.LeagueRelics.js)."
     },
     "flaskOfFervour": {
-      "league": 6, "key": "flask-of-fervour", "toolName": "Flask of fervour", "tool": "FLASK_OF_FERVOUR",
+      "league": [6, 9], "key": "flask-of-fervour", "toolName": "Flask of fervour", "tool": "FLASK_OF_FERVOUR",
       "cooldownTicks": 300, "cooldownCutPerTenDamage": 1, "_cooldownCut": "0.6s (one tick) off the cooldown for every 10 damage of one hit (Wiki).",
       "explosions": 3, "explosionTicks": [1, 3, 5], "radius": 3, "prayerFraction": 0.6, "pvpPrayerFraction": 0.3, "immuneTicks": 4, "spared": ["Yama", "Blood Moon", "Blue Moon", "Eclipse Moon", "Enraged Blood Moon", "Enraged Blue Moon", "Enraged Eclipse Moon", "Fragment of Seren", "Great Olm", "Great Olm (Left claw)", "Great Olm (Right claw)", "Ranis Drakan", "Vyrewatch", "Venator", "Blood-starved venator", "Ancient feral vyre", "Vanstrom Klause", "Lowerniel Drakan", "Damien Leucurte"],
       "_spared": "Wiki. Vampyres of tier 3 or higher take nothing whatever the player wields (the item's page), but the Vyrewatch Sentinel is on its list of reduced ones. The Great Olm: the relic's page (oldid 15286428) says no damage, the item's page (oldid 15231324) reduced damage without a figure; no recording shows it.",
@@ -468,7 +468,7 @@
       }
     },
     "transmute": {
-      "league": 6, "key": "transmute", "ledger": "TRANSMUTATION_LEDGER",
+      "league": [6, 9], "key": "transmute", "ledger": "TRANSMUTATION_LEDGER",
       "_tiers": "The cache's `transmutation` table (225): each row's `tier_item` lists its tiers lowest first, each tier twice; its `name` titles the ledger's scroll.",
       "table": "transmutation", "tierColumn": "tier_item", "nameColumn": "name",
       "_spells": "The spellbook's transmute_upgrade (218:199) and transmute_downgrade (218:200), named by their spell objs; with the alchemy toggle off each is the alchemy spell it stands in for (237/01102: High Level Alchemy's own cast from 218:199).",

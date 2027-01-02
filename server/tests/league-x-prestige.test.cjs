@@ -302,9 +302,9 @@ test("Sage closes the native relic selection before explaining an inventory refu
 test("the goal ladder uses base levels and ten current-run Echoes, excluding Sailing", () => {
   const { p } = player();
   goalPoints(p, 25000);
-  assert.equal(GOALS.length, 17);
+  assert.equal(GOALS.length, 18);
   assert.deepEqual(GOALS.map(goal => goal.points),
-    [5500, 9800, 9800, 12100, 14500, 16800, 16800, 21400, 21400, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000]);
+    [5500, 9800, 9800, 12100, 14500, 16800, 16800, 21400, 21400, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000]);
   for (const skill of Skill.values()) {
     if (skill === Skill.SAILING) continue;
     p.getSkillManager().setMaxLevels(skill, 99, false);
@@ -325,7 +325,7 @@ test("the gateway's League X relic catalog has an icon for every selectable reli
   const structs = new Map(structRows(4, 9).map(({ structId, params }) => [structId, params]));
   const tiers = enumRows(4, 9).filter(({ enumId }) => enumId !== ids.tiersEnum);
   assert.equal(tiers.length, 9);
-  assert.equal(tiers.reduce((count, { entries }) => count + entries.length, 0), 26);
+  assert.equal(tiers.reduce((count, { entries }) => count + entries.length, 0), 27);
   const text = tier => structs.get(ids.passiveStruct(tier))[Relics.data.params.passiveText];
   assert.match(text(0), /Run energy/);
   assert.match(text(0), /clue scrolls/);
@@ -334,7 +334,7 @@ test("the gateway's League X relic catalog has an icon for every selectable reli
   assert.doesNotMatch(text(1), /Run energy|clue scrolls/);
   for (const [tier, { entries }] of tiers.entries()) {
     for (const [slot, structId] of entries) {
-      assert.equal(structId, ids.relicStruct(tier, slot));
+      assert.equal(structId, Relics.structIds(4, tier, slot, 9).relicStruct);
       const params = structs.get(structId);
       assert.ok(Number.isInteger(params[884] ?? params[881]), `${params[879]} needs a buff icon`);
     }
@@ -633,55 +633,73 @@ test("the relic menu highlights permanent picks without spending a regular choic
   assert.equal(varps.get(6399) & 7, 0b111);
 });
 
-test("the 17th reset leaves a final run path to all 26 relics", () => {
-  const { p, messages } = player();
-  const catalog = Relics.catalog(4, 9);
+test("18 prestiges unlock all 27 relics through permanent and final-run choices", () => {
+  for (const order of [0, -1]) {
+    const { p, messages } = player();
+    const catalog = Relics.catalog(4, 9);
+    const kept = [];
+    for (let rank = 0; rank < GOALS.length; rank++) {
+      const options = Prestige.options(p, { count: rank, relics: kept });
+      assert.equal(options.length, rank < 9 ? 3 : 2);
+      kept.push(options.at(order).key);
+    }
+    p.setAttribute(ATTRIBUTE, { count: GOALS.length, relics: kept });
+    const available = catalog.tiers.flatMap(tier => tier.relics);
+    assert.equal(available.length, 27);
+    assert.equal(new Set(kept).size, 18);
+    assert.equal(Relics.highestTier(p), -1);
+    goalPoints(p, 25000);
+    for (const [tier, row] of catalog.tiers.entries()) {
+      const slot = row.relics.findIndex(relic => !Relics.hasRelic(p, relic.key));
+      assert.ok(slot >= 0);
+      assert.equal(Unlock.unlock(p, tier, slot + 1, { bankOpen: true }), true);
+    }
+    assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 27);
+    assert.equal(Relics.prestigeExtra(p), null, "three choices per tier need no carried pick");
+    assert.equal(League.xpMultiplier(p), 34);
+    commands.get("rate")({ player: p });
+    assert.match(messages.at(-1), /34x total XP/);
+    p.getInventory().resetItems();
+    for (const name of ["SAGES_AXE", "FLASK_OF_FERVOUR", "FORAGERS_POUCH", "TRANSMUTATION_LEDGER"]) {
+      assert.ok(Collect.owed(p, 4).includes(Items[name]), name);
+    }
+  }
+});
+
+test("the Sage completes prestige 18 and persists the second permanent T9 relic", async t => {
+  const { p } = player();
   const kept = [];
-  for (let rank = 0; rank < 17; rank++) {
-    const option = Prestige.options(p, { count: rank, relics: kept })[0];
-    assert.ok(option, `No permanent relic available at Prestige ${rank + 1}`);
-    kept.push(option.key);
-  }
+  for (let rank = 0; rank < 17; rank++) kept.push(Prestige.options(p, { count: rank, relics: kept })[0].key);
   p.setAttribute(ATTRIBUTE, { count: 17, relics: kept });
-  const available = catalog.tiers.flatMap(tier => tier.relics).filter(relic => Relics.canPick(p, relic));
-  assert.equal(available.length, 26);
-  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 17);
-  assert.equal(League.xpMultiplier(p), 22);
-  assert.equal(Relics.highestTier(p), -1, "permanent unlocks alone do not grant tier passives");
-  goalPoints(p, 1800);
-  assert.equal(Relics.highestTier(p), -1, "T4 still has its third choice to earn");
-  assert.equal(Unlock.unlock(p, 3, 3), true, "Abundance fills the remaining T4 choice");
-  assert.equal(Relics.highestTier(p), 3, "the fully owned tier still earns its passives");
-  assert.equal(Unlock.unlock(p, 8, 3, { bankOpen: true }), false, "the carried choice requires tier 8");
   goalPoints(p, 25000);
-  for (const [tier, row] of catalog.tiers.entries()) {
-    const slot = row.relics.findIndex(relic => Relics.canPick(p, relic) && !Relics.hasRelic(p, relic.key));
-    if (slot >= 0) assert.equal(Unlock.unlock(p, tier, slot + 1, { bankOpen: true }), true);
+  for (const skill of Skill.values()) if (skill !== Skill.SAILING) {
+    p.getSkillManager().setMaxLevels(skill, 99, false);
+    p.getSkillManager().setCurrentLevels(skill, 99, false);
   }
-  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 25);
-  const finalSlot = catalog.tiers[8].relics.findIndex(relic => !Relics.hasRelic(p, relic.key));
-  const { group, clickzones, confirm } = Relics.data.interface;
-  const nativeSlot = available.indexOf(catalog.tiers[8].relics[finalSlot]);
-  assert.equal(RelicInterface.open({ player: p }), true);
-  p.setInterfaceId(group);
-  assert.equal(buttons.get(Unlock.uid(group, clickzones))({ player: p, slot: nativeSlot }), true);
-  assert.equal(buttons.get(Unlock.uid(group, confirm))({ player: p }), true);
-  assert.equal(Unlock.unlock(p, 7, finalSlot + 1, { bankOpen: true }), false);
-  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 26);
-  assert.equal(Relics.prestigeExtra(p).slot, finalSlot + 1);
-  assert.equal(League.xpMultiplier(p), 33);
-  commands.get("rate")({ player: p });
-  assert.match(messages.at(-1), /33x total XP/);
-  p.getInventory().resetItems();
-  assert.ok(Collect.owed(p, 4).includes(Items.SAGES_AXE), "the Sage can replace items from permanent relics");
+  p.setAttribute("echo-boss:progress", { version: 1, kills: Object.fromEntries(Object.keys(echoBosses).map(key => [key, 1])), best: {} });
+  p.getInventory().adds(Items.COINS, 200000);
+  let stored;
+  t.mock.method(GameConstants.PLAYER_PERSISTENCE, "checkSave", () => {});
+  t.mock.method(GameConstants.PLAYER_PERSISTENCE, "save", character => { stored = PlayerSave.fromPlayer(character); });
+  t.mock.method(GameConstants.PLAYER_PERSISTENCE, "flush", async () => {});
+  const dialogues = chooseThroughSage(p);
+  dialogues.handleOption(2);
+  dialogues.handleOption(2);
+  assert.equal(p.relogged, true);
+  assert.equal(stored.attributes[ATTRIBUTE].count, 18);
+  assert.equal(stored.attributes[ATTRIBUTE].relics.length, 18);
+  assert.equal(stored.attributes[ATTRIBUTE].relics.at(-1), "flask-of-fervour");
+  assert.equal(stored.attributes[require("../plugins/modes/league/PrestigeState.LeagueMode").CHOICE_VERSION_ATTRIBUTE], 2);
+  await Promise.resolve();
 });
 
 test("nine-tier migration resets choices once, preserves earned prestige and leaves other progress intact", () => {
   const { CHOICE_VERSION_ATTRIBUTE, CHOICE_VERSION } = require("../plugins/modes/league/PrestigeState.LeagueMode");
-  for (const count of [0, 1, 8, 15]) {
+  for (const count of [0, 1, 8, 15, 17, 18]) {
     const { p, messages } = player();
     const relics = Relics.data.leagues[4].tiers.flatMap(tier => tier.relics).slice(0, count).map(relic => relic.key);
     if (count) p.setAttribute(ATTRIBUTE, { count, relics });
+    p.setAttribute(CHOICE_VERSION_ATTRIBUTE, 1);
     p.setAttribute(Relics.RELICS_ATTRIBUTE, { 0: 1, 4: 3, 7: 1 });
     p.setAttribute(Relics.PRESTIGE_EXTRA_ATTRIBUTE, "guardian");
     goalPoints(p, 25000);
@@ -706,7 +724,7 @@ test("nine-tier migration resets choices once, preserves earned prestige and lea
     }
     assert.equal(p.getAttribute(Relics.PRESTIGE_EXTRA_ATTRIBUTE), null);
     assert.equal(p.relogged, undefined);
-    assert.ok(messages.some(line => line.includes("nine relic tiers")));
+    assert.ok(messages.some(line => line.includes("new relic lineup")));
     assert.equal(Unlock.unlock(p, 0, 1), true);
     const restored = player().p;
     PlayerSave.fromPlayer(p).applyToPlayer(restored);

@@ -127,16 +127,36 @@ test("League X can claim Fairy's Flight while standing by a bank", () => {
   }
 });
 
-test("League X serves nine tiers, L5 starting tools, L6 utility and two choices at T6", () => {
+test("League X serves nine tiers, L5 starting tools, L6 utility and three choices in every tier", () => {
   const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
   const world = query("league:content-rows", { league: 4, leagueType: 9, structs: [], enums: [], dbRows: [], lockedAreas: [] });
   const id = Common.ids(4);
   const tiers = world.enums.find(row => row.enumId === id.tiersEnum);
   const structs = new Map(world.structs.map(row => [row.structId, row.params]));
   assert.equal(tiers.entries.length, 9);
+  const expected = [
+    ["Power Miner", "Lumberjack", "Animal Wrangler"],
+    ["Endless Harvest", "Production Prodigy", "Trickster"],
+    ["Fairy's Flight", "Evil Eye", "Clue Compass"],
+    ["Banker's Note", "Fire Sale", "Abundance"],
+    ["Equilibrium", "Farmer's Fortune", "Grimoire"],
+    ["Treasure Seeker", "Bloodthirsty", "Soul Harvest"],
+    ["Transmute", "Pocket Kingdom", "Friendly Forager"],
+    ["Berserker", "Soul Stealer", "Weapon Master"],
+    ["Executioner", "Flask of Fervour", "Guardian"],
+  ];
+  for (const [tier, names] of expected.entries()) {
+    const choices = world.enums.find(row => row.enumId === id.relicsEnum(tier)).entries;
+    assert.deepEqual(choices.map(([, struct]) => structs.get(struct)[879]), names);
+    for (const [slot, struct] of choices) {
+      assert.equal(Common.structIds(4, tier, slot, 9).relicStruct, struct);
+      assert.equal(structs.get(struct)[885], tier);
+    }
+  }
+
   assert.deepEqual(tiers.entries.map(([, struct]) => structs.get(struct)[877]), [0, 500, 1100, 1800, 3100, 5500, 9800, 16800, 25000]);
   assert.equal(world.enums.find(row => row.enumId === id.relicsEnum(3)).entries.length, 3);
-  assert.equal(world.enums.find(row => row.enumId === id.relicsEnum(5)).entries.length, 2);
+  assert.equal(world.enums.find(row => row.enumId === id.relicsEnum(5)).entries.length, 3);
   assert.deepEqual([1, 2, 3].map(slot => structs.get(id.relicStruct(0, slot))[879]), ["Power Miner", "Lumberjack", "Animal Wrangler"]);
   assert.ok(!world.structs.some(row => row.params[879] === "Infernal Gathering"));
   const compass = structs.get(id.relicStruct(2, 3));
@@ -155,7 +175,7 @@ test("League X serves nine tiers, L5 starting tools, L6 utility and two choices 
   const { CacheDefinitions } = core;
   const toggle = CacheDefinitions.getDbRow(CacheDefinitions.getDbRowId("league_relic_abundance_toggle_coins_inv"));
   const column = CacheDefinitions.getDbColumn(toggle.tableId, "toggle_relic");
-  assert.deepEqual(world.dbRows.find(row => row.rowId === toggle.id).columns[column], [id.relicStruct(3, 3)]);
+  assert.deepEqual(world.dbRows.find(row => row.rowId === toggle.id).columns[column], [Common.structIds(4, 3, 3, 9).relicStruct]);
 });
 
 test("League X's Crystal of Memories is gated by T4 and its replacement teleports survive login", () => {
@@ -165,7 +185,7 @@ test("League X's Crystal of Memories is gated by T4 and its replacement teleport
   for (const [slot, itemName] of [[1, "FAIRY_MUSHROOM"], [2, "EVIL_EYE"], [3, "CLUE_COMPASS"]]) {
     const player = character("x-new-teleport-" + slot, "league-x", { login: false });
     player.setAttribute("league:type", 9);
-    player.setAttribute("league-x:relic-choice-version", 1);
+    player.setAttribute("league-x:relic-choice-version", require("../plugins/modes/league/PrestigeState.LeagueMode").CHOICE_VERSION);
     hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });
     givePoints(player, 1800);
     player.getInventory().add(new core.Item(tool, 1));
@@ -558,7 +578,7 @@ test("leaguerelic resets only the requested League X tier and can claim Clue Com
   const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
   const player = character("x-reset-tier", "league-x", { login: false });
   player.setAttribute("league:type", 9);
-  player.setAttribute("league-x:relic-choice-version", 1);
+  player.setAttribute("league-x:relic-choice-version", require("../plugins/modes/league/PrestigeState.LeagueMode").CHOICE_VERSION);
   player.setAttribute(Common.RELICS_ATTRIBUTE, { 0: 1, 2: 2, 3: 2, 5: 1 });
   player.getInventory().add(new core.Item(core.ItemIdentifiers.GLOBETROTTER_PENDANT, 1));
   hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });

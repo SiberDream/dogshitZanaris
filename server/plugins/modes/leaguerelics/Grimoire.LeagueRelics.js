@@ -21,11 +21,11 @@ function unlocked(request) {
 
 /** Raging Echoes' Grimoire opens the Ancient and Lunar books whatever the quest (Wiki: "regardless of area, quest, or diary requirements"). */
 function spellbookUnlocked(request) {
-  if (effect.spellbookLeagues?.includes(Common.effectLeague(request.player)) && Common.effectActive(request.player, effect)) request.unlocked = true;
+  if (effect.spellbookLeagues?.includes(Common.effectLeague(request.player, effect)) && Common.effectActive(request.player, effect)) request.unlocked = true;
 }
 
 function prayersUnlocked(request) {
-  if (effect.prayersLeagues?.includes(Common.effectLeague(request.player)) && Common.effectActive(request.player, effect)) request.bypass = true;
+  if (effect.prayersLeagues?.includes(Common.effectLeague(request.player, effect)) && Common.effectActive(request.player, effect)) request.bypass = true;
 }
 
 /**
@@ -33,12 +33,12 @@ function prayersUnlocked(request) {
  * Knight Waves state and the three scroll flags with the relic's message (capture 237/01107).
  */
 function arceuusUnlocked(request) {
-  if (effect.arceuusLeagues?.includes(Common.effectLeague(request.player)) && Common.effectActive(request.player, effect)) request.unlocked = true;
+  if (effect.arceuusLeagues?.includes(Common.effectLeague(request.player, effect)) && Common.effectActive(request.player, effect)) request.unlocked = true;
 }
 
 function syncPrayerBook({ player, relic }) {
   if (relic !== undefined && ![effect.key, ...(effect.aliases ?? [])].includes(relic)) return;
-  if (!effect.prayersLeagues?.includes(Common.effectLeague(player))) return;
+  if (!effect.prayersLeagues?.includes(Common.effectLeague(player, effect))) return;
   Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
 }
 

@@ -132,7 +132,7 @@ function character(name, profile, picks = {}, leagueType = 4) {
     player.setAttribute("league:type", leagueType);
     // These fixtures use pre-insertion tier indices; migrate them to the current League X catalog.
     player.setAttribute("league:relics", leagueType === 9 ? Object.fromEntries(Object.entries(picks).map(([tier, slot]) => [Number(tier) + 1, slot])) : picks);
-    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", 1);
+    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", require("../plugins/modes/league/PrestigeState.LeagueMode").CHOICE_VERSION);
   }
   hooks.onPlayerLogin({ player, username: name, isNewAccount: false, profile });
   return player;

@@ -100,7 +100,7 @@ function content(query) {
   if (season === query.league || !config.toggleLeagues.includes(season)) return;
   const imported = new Map();
   Common.catalog(query.league, season).tiers.forEach((tier, index) => tier.relics.forEach((relic, slot) => {
-    if (relic.struct !== undefined) imported.set(relic.struct, Common.ids(query.league).relicStruct(index, slot + 1));
+    if (relic.struct !== undefined) imported.set(relic.struct, Common.structIds(query.league, index, slot + 1, season).relicStruct);
   }));
   for (const found of Common.core.CacheDefinitions.getDbTableRows(resolve().table)) {
     const replacement = imported.get(found.int(resolve().relic, -1));

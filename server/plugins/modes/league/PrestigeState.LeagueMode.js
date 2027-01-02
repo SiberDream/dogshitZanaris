@@ -4,7 +4,7 @@ const TYPE = 9;
 const PROFILE = "league-x";
 const ATTRIBUTE = "league-x:prestige";
 const CHOICE_VERSION_ATTRIBUTE = "league-x:relic-choice-version";
-const CHOICE_VERSION = 1;
+const CHOICE_VERSION = 2;
 const GOALS = require("../data/league-x-prestige.json");
 const EMPTY = Object.freeze({ count: 0, relics: Object.freeze([]) });
 

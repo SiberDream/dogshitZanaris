@@ -1,0 +1,10 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2027-01-02, branch feat/league-x-full-lineup: implements the agreed 27-relic League X lineup in server/docs/leagues.md. T5 is Equilibrium/Farmer's Fortune/Grimoire; T6 adds Soul Harvest; T7 is Transmute/Pocket Kingdom/L6 Friendly Forager; T9 replaces Undying Retribution with Flask of Fervour. Crystal of Memories remains the passive item of all T4 choices. Imported native structs and toggle rows follow their new positions so native spellbook scripts recognise Transmute. Friendly Forager uses L6's 100-herb capacity and Herblore batching; the ordinary L4/L5/L6 catalogs are unchanged. Relic-choice version 2 resets prior choices once and permits reclaiming all earned permanent choices while preserving prestige count and other character progress. Prestige 18 repeats the former final requirement and supplies the second permanent T9 choice; 18 permanent choices plus nine final-run picks reach all 27 without a carried pick. Verified by the 565-test relic/prestige/passive/interface suite and the final 26-test prestige suite (including the Sage committing prestige 18), server build, docs build and content progress validation. Native agent-MCP checks selected T4 Abundance and received Crystal of Memories, selected Grimoire/Soul Harvest/L6 Forager/Flask at their new tiers, filled the pouch to 100 herbs with the remainder retained, brewed a four-dose Attack potion, restored HP/Prayer/special with Flask, and converted ten uncut rubies to ten diamonds through Alchemic Divergence without runes. This is custom League X design, not a new OSRS parity claim. The Relics tasks remain done/done/in-progress/done; remaining stock-league effect/parity gaps are not closed by this lineup update.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/plugins/modes/data/league-x-prestige.json",
+    "server/tests/league-x-prestige.test.cjs",
+    "server/tests/league-relics-demonic-pacts.test.cjs"
+  ]
+}

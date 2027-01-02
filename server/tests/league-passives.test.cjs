@@ -97,9 +97,12 @@ function character(name, profile, tier = 0, leagueType = 4) {
   if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
     const picks = {};
-    for (let index = 0; index < tier; index++) picks[index] = 1;
+    for (let index = 0; index < tier; index++) {
+      const relic = require("../plugins/modes/leaguerelics/Common.LeagueRelics").relic(leagueType === 9 ? 4 : leagueType, index, 1, leagueType);
+      picks[index] = relic?.replaces ? relic.key : 1;
+    }
     player.setAttribute("league:relics", picks);
-    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", 1);
+    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", require("../plugins/modes/league/PrestigeState.LeagueMode").CHOICE_VERSION);
   }
   hooks.onPlayerLogin({ player, username: name, isNewAccount: false, profile });
   return player;

@@ -56,9 +56,10 @@ function destroyedOnDeath(type, itemId) {
   return gathering.destroyOnDeath.includes(type) && [gathering.axe, gathering.pickaxe, gathering.harpoon].includes(itemId);
 }
 
-/** The league whose per-league effect settings apply: the character's, or Grid Master's. */
-function effectLeague(player) {
-  return leagueOf(player) ?? (gridPerks(player) ? GRID_EFFECT_LEAGUE : null);
+/** Per-relic source-season settings in a variant, otherwise the character's rules or Grid Master's. */
+function effectLeague(player, effect) {
+  const settings = effect && variants[seasonOf(player)]?.effectSettings?.[effect.key];
+  return settings ?? leagueOf(player) ?? (gridPerks(player) ? GRID_EFFECT_LEAGUE : null);
 }
 
 /** Catalogs built from the cache (data `fromCache`), by league type. */
@@ -149,13 +150,13 @@ function catalog(type, season = type) {
 }
 
 /** The struct ids the relic interface's scripts take for a relic and its tier's passive. */
-function structIds(type, tier, slot) {
-  const tierRow = catalog(type)?.tiers[tier];
+function structIds(type, tier, slot, season = type) {
+  const tierRow = catalog(type, season)?.tiers[tier];
   if (tierRow?.struct !== undefined) {
     return { relicStruct: tierRow.relics[slot - 1]?.struct, passiveStruct: tierRow.passiveStruct };
   }
   const id = ids(type);
-  return { relicStruct: id.relicStruct(tier, slot), passiveStruct: id.passiveStruct(tier) };
+  return { relicStruct: tierRow?.relics[slot - 1]?.struct ?? id.relicStruct(tier, slot), passiveStruct: id.passiveStruct(tier) };
 }
 
 function league(type) {

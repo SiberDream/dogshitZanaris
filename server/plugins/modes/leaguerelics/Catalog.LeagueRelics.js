@@ -51,6 +51,8 @@ function structRows(type, season = type) {
         ...icons[tierIndex][slotIndex],
       };
       rows.push({ structId: id.relicStruct(tierIndex, slotIndex + 1), params: relicParams });
+      // Native spellbook scripts identify imported relics by their original struct id.
+      if (relic.struct !== undefined) rows.push({ structId: relic.struct, params: relicParams });
     });
   });
   return rows;
@@ -68,7 +70,7 @@ function enumRows(type, season = type) {
     enumId: id.relicsEnum(tierIndex), valueType: "J", defaultValue: -1,
     entries: tier.relics.flatMap((relic, slotIndex) => {
       const slot = slotIndex + 1;
-      return retired.includes(relic.key) ? [] : [[slot, id.relicStruct(tierIndex, slot)]];
+      return retired.includes(relic.key) ? [] : [[slot, relic.struct ?? id.relicStruct(tierIndex, slot)]];
     }),
   }));
   return rows;
