@@ -11,7 +11,6 @@ const Prestige = require("../league/PrestigeState.LeagueMode");
 /** Chosen relics: tier index (0-7) -> slot (1-3). */
 const RELICS_ATTRIBUTE = "league:relics";
 const PRESTIGE_EXTRA_ATTRIBUTE = "league-x:prestige-extra-relic";
-const CARRY_FROM_TIER = 3; // League X's Banker's Note / Fire Sale tier.
 
 let api = null;
 let core = null;
@@ -96,6 +95,7 @@ function catalogFromCache(type) {
       return {
         key: slug(name), name, description: String(relicParams.get(params.relicDescription) ?? ""),
         grants, requiresBank: grants.length > 0, struct: relicStruct,
+        iconParams: Object.fromEntries(Object.keys(params.icons).map(param => [param, relicParams.get(Number(param))]).filter(([, value]) => Number.isInteger(value))),
       };
     });
     return {
@@ -123,11 +123,11 @@ function catalog(type, season = type) {
         ...tier,
         relics: tier.relics.filter(relic => !variant.removedRelics?.includes(relic.key)).map((relic) => {
           const replacement = variant.relicReplacements[relic.key];
-          if (!replacement) return relic;
+          if (!replacement) return { ...relic, ...variant.relicOverrides?.[relic.key] };
           const source = catalog(replacement.sourceType);
           const imported = source.tiers.flatMap((entry) => entry.relics).find(({ key }) => key === replacement.key);
           if (!imported) throw new Error(`Unknown relic ${replacement.key} in league ${replacement.sourceType}`);
-          return { ...imported, iconSprite: source.iconSprite, replaces: relic.key };
+          return { ...imported, ...variant.relicOverrides?.[imported.key], iconSprite: source.iconSprite, replaces: relic.key, migrate: replacement.migrate === true };
         }),
       }));
       if (variant.relicStarterTier) {
@@ -238,6 +238,11 @@ function earnedPrestigeTier(player, tier, season = seasonOf(player)) {
   return prestigeTierOwned(player, tier, season) && points(player) >= catalog(leagueOf(player), season).tiers[tier].cost;
 }
 
+/** A fully permanent earlier tier leaves a regular pick available for the final tier. */
+function hasCarryTier(player, type, season) {
+  return catalog(type, season).tiers.slice(0, -1).some((_tier, index) => prestigeTierOwned(player, index, season));
+}
+
 function prestigeExtra(player, type = leagueOf(player), season = seasonOf(player)) {
   if (permanentKeys(player, season).length === 0) return null;
   const tiers = catalog(type, season).tiers;
@@ -245,7 +250,7 @@ function prestigeExtra(player, type = leagueOf(player), season = seasonOf(player
   if (chosen(player, season)[tier] === undefined) return null;
   const key = player.getAttribute(PRESTIGE_EXTRA_ATTRIBUTE);
   const index = key ? tiers[tier].relics.findIndex(relic => relic.key === key) : -1;
-  if (index === -1 || !prestigeTierOwned(player, CARRY_FROM_TIER, season)) return null;
+  if (index === -1 || !hasCarryTier(player, type, season)) return null;
   return { tier, slot: index + 1, relic: tiers[tier].relics[index] };
 }
 
@@ -254,7 +259,7 @@ function canSpendCarry(player, tier) {
   if (permanentKeys(player, leagueType).length === 0) return false;
   const { tiers } = catalog(league, leagueType);
   return tier === tiers.length - 1 && chosen(player, leagueType)[tier] !== undefined &&
-    !prestigeExtra(player, league, leagueType) && prestigeTierOwned(player, CARRY_FROM_TIER, leagueType) &&
+    !prestigeExtra(player, league, leagueType) && hasCarryTier(player, league, leagueType) &&
     points(player) >= tiers[tier].cost;
 }
 
@@ -476,7 +481,7 @@ module.exports = {
   processedHasRoom, deliverProcessed,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,
   RELICS_ATTRIBUTE, savedPicks, structIds, canPick, seasonOf, retiredRelics,
-  PRESTIGE_EXTRA_ATTRIBUTE, permanentKeys, prestigeTierOwned, earnedPrestigeTier, prestigeExtra, canSpendCarry, tierShift, CARRY_FROM_TIER,
+  PRESTIGE_EXTRA_ATTRIBUTE, permanentKeys, prestigeTierOwned, earnedPrestigeTier, prestigeExtra, canSpendCarry, tierShift,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

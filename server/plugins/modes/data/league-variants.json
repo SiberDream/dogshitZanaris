@@ -15,7 +15,15 @@
     "questAvailabilityEnum": -1,
     "retiredRelics": ["crystal-of-memories", "treasure-seeker-preview"],
     "relicReplacements": {
-      "crystal-of-memories": { "sourceType": 5, "key": "clue-compass" }
+      "crystal-of-memories": { "sourceType": 5, "key": "clue-compass" },
+      "globetrotter": { "sourceType": 6, "key": "evil-eye", "migrate": true },
+      "treasure-seeker-preview": { "sourceType": 6, "key": "abundance" }
+    },
+    "relicOverrides": {
+      "abundance": { "grants": [50006] },
+      "treasure-seeker": {
+        "description": "- NPCs that drop clues have a 1 in 15 chance to drop one, including impling jars, and clue vessels are 10x as common.<br><br>- Clue scrolls have the fewest steps and reward caskets roll the most rewards, with a chance of another casket.<br><br>- Emote, Falo and Charlie clue steps have no item requirements."
+      }
     },
     "passiveOverrides": {
       "runEnergy": { "fromTier": 1 },

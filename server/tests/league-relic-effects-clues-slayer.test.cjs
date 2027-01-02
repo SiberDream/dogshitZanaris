@@ -274,6 +274,28 @@ test("League X Treasure Seeker boosts existing pickpocket clues to 1 in 15, sele
   assert.equal(clues(selected, man, 0).length, 0, "the relic adds no clue to a target without a clue row");
 });
 
+test("League X Treasure Seeker waives emote, Falo and Charlie items for selected and permanent owners", () => {
+  const selected = character("xwaived", "league-x", TREASURE_SEEKER, 9);
+  const permanent = character("xwaivedperm", "league-x", {}, 9);
+  permanent.setAttribute("league-x:prestige", { count: 1, relics: ["treasure-seeker"] });
+  const without = character("xwaivednone", "league-x", {}, 9);
+  const stock = character("trwaived", "league", TREASURE_SEEKER, 4);
+  const main = character("mainwaived", "main");
+  for (const owner of [selected, permanent]) {
+    for (const kind of ["emote", "falo", "charlie"]) {
+      assert.equal(emit("treasure-trails:requirement-waived", { player: owner, kind, waived: false }).waived, true);
+    }
+    assert.equal(TrailRuntime.emoteReady(owner, { family: "emote", location: { x: 3200, y: 3200, z: 0 }, equipment: [{ anyOf: [I.RUNE_PLATEBODY] }] }), true);
+    assert.equal(emit("treasure-trails:requirement-waived", { player: owner, kind: "quest", waived: false }).waived, false);
+    Math.random = () => 0;
+    emit("treasure-trails:casket-opened", { player: owner, tier: "easy" });
+    assert.equal(amount(owner, I.REWARD_CASKET_MEDIUM_), 1, "the original bonus-casket upgrade is retained");
+  }
+  for (const player of [without, stock, main]) for (const kind of ["emote", "falo", "charlie"]) {
+    assert.equal(emit("treasure-trails:requirement-waived", { player, kind, waived: false }).waived, false);
+  }
+});
+
 test("Treasure Seeker's tier 3 preview in the catalog has the same effects", () => {
   const preview = character("preview", "league", TREASURE_SEEKER_PREVIEW, 4);
   Math.random = () => 0.05;

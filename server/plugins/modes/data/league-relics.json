@@ -264,6 +264,7 @@
       "league": 4, "key": "treasure-seeker", "aliases": ["treasure-seeker-preview"],
       "clueOneIn": 15, "vesselMultiplier": 10,
       "pickpocketLeagues": [9],
+      "waivedLeagues": [9], "waived": ["emote", "falo", "charlie"],
       "bonusCasket": { "beginner": 5, "easy": 8, "medium": 10, "hard": 12, "elite": 15, "master": 20 }, "upgradeOneIn": 4
     },
     "treasureArbiter": { "league": 5, "key": "treasure-arbiter", "clueOneIn": 15, "vesselMultiplier": 10, "waived": ["emote", "falo", "charlie"] },
@@ -327,6 +328,7 @@
     "reloaded": { "league": [5, 6], "key": "reloaded", "tiers": [0, 1, 2], "_leagueTiers": "Demonic Pacts' Reloaded is tier 7: any relic of tiers 1-6 (cache, Wiki).", "leagueTiers": { "6": [0, 1, 2, 3, 4, 5] } },
     "_demonicPactsComment": "Demonic Pacts (league 6) relics (docs/leagues.md): the catalog is the cache's (struct 6436), so each relic's key is its cache name slugged; its item is the relic struct's param 2049 and is handed out in a bank or near the Leagues Tutor (237/01102). Numbers are the Wiki's and the cache's relic text unless marked ours.",
     "demonicPacts": {
+      "toggleLeagues": [6, 9],
       "league": 6, "cacheLeague": true, "relicItemParam": 2049,
       "tutor": {
         "name": "Leagues Tutor", "npc": "league_6_tutor",
@@ -363,7 +365,7 @@
       "_hands": "Bare hands fish as the spot's best tool (its crystal version where one exists) with no bait, and chop and mine as the crystal axe and pickaxe (Wiki), at any level and with no Agility requirement. They are no item: a task naming the tool is not done with them (ours)."
     },
     "abundance": {
-      "league": 6, "key": "abundance", "levelBoost": 10, "extraXp": 2, "coinsPerXp": 2,
+      "league": [6, 9], "key": "abundance", "levelBoost": 10, "extraXp": 2, "coinsPerXp": 2,
       "combatSkills": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS", "PRAYER"],
       "coinsToggle": "league_relic_abundance_toggle_coins_inv",
       "_boost": "The +10 is a permanent, visible boost of the current level (233/246 Leagues VI recordings: every non-combat skill at base + 10, combat skills unboosted, kept through level-ups), with the resting level raised to match. Coins are paid on the experience as gained (after the rates), fractions carried to the next gain (ours)."
@@ -434,7 +436,7 @@
       }
     },
     "evilEye": {
-      "league": 6, "key": "evil-eye", "toolName": "Evil eye",
+      "league": [6, 9], "key": "evil-eye", "toolName": "Evil eye",
       "cast": { "tick": 0, "landTick": 4, "animation": "evil_eye_cast01", "graphic": "leagues_6_evil_eye", "synths": [{ "id": 11467, "delay": 36 }, { "id": 11466, "delay": 76 }], "lastVarp": "league_default_teleport_last_destination" },
       "_cast": "evil_eye_cast01 and spotanim leagues_6_evil_eye on the tick the server answers the pick (the menu's if_closesub and the varp are on the cast's tick in all 298 recorded menu picks, rev 237-238), the move four ticks after it; the click itself is transcribed on that tick in about two thirds of them and the tick before in the rest (as 237/04057's, ticks 2476, 2546, 2865), which is when it arrived, not a delay. Varp league_default_teleport_last_destination takes the tile (58189278 = 3551,9694,0) as the cast starts. lockTick: ours, the cast's own tick. synths: the caster's synth_sound 11467 (delay 36) and 11466 (delay 76) on the cast's tick, on every one of the 127 casts in rsprox.net 1098, 1102, 1104, 1135, 1137, 1140, 1149, 1150, 1158, 1161, 1162 (rev 237) and 4190 (rev 238).",
       "_destinations": "plugins/modes/data/league-evil-eye.json: the Wiki's bosses and raids by area, each on a tile the server's own data gives (leaguerelics/EvilEye.LeagueRelics.js)."

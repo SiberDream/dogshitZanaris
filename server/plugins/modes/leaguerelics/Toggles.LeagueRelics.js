@@ -58,7 +58,7 @@ function on(player, rowName) {
 }
 
 function inLeague(player) {
-  return [].concat(config.league).includes(Common.effectLeague(player));
+  return [].concat(config.league).includes(Common.effectLeague(player)) || config.toggleLeagues.includes(Common.seasonOf(player));
 }
 
 function send(player) {
@@ -94,11 +94,27 @@ function login({ player }) {
   if (inLeague(player)) send(player);
 }
 
+/** Cache-native relics imported into a variant retain their toggle rows, pointing at its virtual structs. */
+function content(query) {
+  const season = query.leagueType ?? query.league;
+  if (season === query.league || !config.toggleLeagues.includes(season)) return;
+  const imported = new Map();
+  Common.catalog(query.league, season).tiers.forEach((tier, index) => tier.relics.forEach((relic, slot) => {
+    if (relic.struct !== undefined) imported.set(relic.struct, Common.ids(query.league).relicStruct(index, slot + 1));
+  }));
+  for (const found of Common.core.CacheDefinitions.getDbTableRows(resolve().table)) {
+    const replacement = imported.get(found.int(resolve().relic, -1));
+    if (replacement === undefined) continue;
+    query.dbRows.push({ rowId: found.id, tableId: found.tableId, columns: { ...Object.fromEntries(found.columns), [resolve().relic]: [replacement] } });
+  }
+}
+
 module.exports = function attach(api) {
   config = Common.data.effects.demonicPacts;
   api.persistAttribute(TOGGLES_ATTRIBUTE, 0);
   api.onInterfaceActionButton(Unlock.uid(Common.data.interface.group, Common.data.interface.toggles), toggled);
   api.onCustomEvent("league:login", login);
+  api.onCustomEvent("league:content-rows", content);
 };
 
 module.exports.on = on;

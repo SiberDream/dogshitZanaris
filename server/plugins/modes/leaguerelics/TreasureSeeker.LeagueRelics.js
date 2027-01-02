@@ -20,6 +20,12 @@ function pickpocketClueChance(request) {
   request.chance = Math.max(request.chance, 1 / effect.clueOneIn);
 }
 
+/** League X also adopts Treasure Arbiter's three item-requirement waivers. */
+function waive(request) {
+  if (effect.waivedLeagues.includes(Common.seasonOf(request.player)) && effect.waived.includes(request.kind) &&
+      Common.effectActive(request.player, effect)) request.waived = true;
+}
+
 function casketId(tier) {
   return core.ItemIdentifiers[`REWARD_CASKET_${tier.toUpperCase()}_`];
 }
@@ -55,5 +61,6 @@ module.exports = function attach(api) {
   effect = Common.data.effects.treasureSeeker;
   attachClues(api, effect);
   api.onCustomEvent("thieving:clue-chance", pickpocketClueChance);
+  api.onCustomEvent("treasure-trails:requirement-waived", waive);
   api.onCustomEvent("treasure-trails:casket-opened", bonusCasket);
 };

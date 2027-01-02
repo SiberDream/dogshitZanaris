@@ -99,9 +99,17 @@ The cumulative point costs are **0, 500, 1,100, 1,800, 3,100, 5,500, 9,800, 16,8
 passive milestones also move up one tier; the starting XP rate remains 5x.
 Unlimited run energy and stackable clue-scroll boxes instead unlock at Tier 1;
 Tier 2 keeps the initial 2x boosted-drop passive.
-Fairy's Flight, Globetrotter and Clue Compass are now Tier 3. Banker's Note and Fire Sale
-are Tier 4. The Crystal of Memories passive requires a Tier 4 choice, or the tier's point
-threshold when both relics are permanent. The Sage supplies its missing items.
+Fairy's Flight, Evil Eye and Clue Compass are Tier 3. Evil Eye replaces Globetrotter
+and uses Demonic Pacts' boss and raid destinations, region and quest gates, and cast.
+Existing current-run and permanent Globetrotter choices become Evil Eye on login,
+without resetting other progress. Old pendants are removed; a missing Evil eye is
+given when there is room or can be collected from the Sage.
+Banker's Note, Fire Sale and Demonic Pacts' Abundance are Tier 4. Abundance keeps its
+L6 effects: a permanent +10 to non-combat skills, 2 bonus base XP per XP drop and
+2 coins per XP earned. Its coin-destination toggle is available in the relic menu.
+All three choices grant the Crystal of Memories passive item, which requires a
+Tier 4 choice, or the tier's point threshold when all three relics are permanent.
+The Sage supplies its missing items.
 
 On the first login after the nine-tier update, a versioned migration resets current-run
 relic choices, permanent relic selections and the extra carried pick. It removes the
@@ -117,14 +125,15 @@ before starting another prestige.
 League X's Treasure Seeker also raises existing pickpocket clue rolls to at least 1 in 15 per
 successful pickpocket, adopting the reported Raging Echoes behaviour. It applies both to the
 current Tier 6 choice and to a permanently unlocked prestige relic, once even when held both
-ways. Faster clue rates stay faster, and NPCs without a pickpocket clue row gain none. Clue
+ways. It also adopts Treasure Arbiter's item-requirement waivers for emote, Falo and
+Charlie clue steps, while retaining Treasure Seeker's bonus and upgraded reward caskets.
+Faster clue rates stay faster, and NPCs without a pickpocket clue row gain none. Clue
 quantity, capacity and scroll-box conversion are unchanged. Other league seasons keep their
 existing pickpocket rates.
 
 In League X, **Teleport** on the Fairy mushroom or Clue compass opens a searchable
 window. The mushroom lists fairy rings by code, spirit trees and tool leprechauns.
 The compass lists STASH units by clue tier and includes the current clue step and Falo.
-The Globetrotter pendant's **Nexus** and **Jewellery** each open a searchable list.
 Select a destination to travel. Region and Wilderness checks still apply.
 
 (every league the cache names in enum 2670: 1 Twisted, 2 Trailblazer, 3 Shattered Relics, 4
@@ -235,8 +244,9 @@ in and are highlighted in the relic menu. RuneLite's Display Relics buff bar inc
 both permanent relics and picks for the current run. The Sage can supply their associated items.
 Progress still earns the regular
 tier passives and a choice from each tier where there is another relic to unlock.
-Once both tier 4 relics are permanent, its unused pick can be spent at tier 9
-after the regular tier 9 choice. After Prestige 17 this unlocks all 25 relics on the
+Once every relic in an earlier tier is permanent, its unused pick can be spent at
+tier 9 after the regular tier 9 choice. With the current lineup, tier 6 supplies
+that pick. After Prestige 17 this unlocks all 26 relics on the
 final run. Fully permanent tiers still earn their passives at their point thresholds.
 Each prestige adds +1x to the league XP multiplier. Use `::rate` to see the
 effective rates after the world rate and other XP multipliers.

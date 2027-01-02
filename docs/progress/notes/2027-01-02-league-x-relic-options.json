@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2027-01-02, branch feat/league-x-relic-options: League X adds Demonic Pacts Abundance as its third Tier 4 choice, replaces Tier 3 Globetrotter with Evil Eye, and adds Treasure Arbiter's emote, Falo and Charlie item waivers to Tier 6 Treasure Seeker. Current-run and permanent ownership work; existing Globetrotter ownership migrates at login without resetting other choices. Imported cache-native icons and Abundance's coin toggle are sent through the League X catalog. All T4 choices retain the Crystal of Memories grant, and a fully permanent earlier tier supplies the final-tier carried pick so Prestige 17 can still reach all 26 relics. This is a requested custom League X lineup, not a change to the stock L4/L5/L6 catalogs or a new OSRS parity claim. Verified by server/tests/league-relics.test.cjs, league-relic-effects-items.test.cjs, league-relic-effects-clues-slayer.test.cjs, league-relics-demonic-pacts.test.cjs and league-x-prestige.test.cjs (234 targeted tests pass; the broader relic, prestige, interface and clue suites pass all 618 tests), and native relic selection plus normal Woodcutting on the worktree's agent MCP: Abundance gives base+10 and one log gives 216 XP and 432 coins at 8x; the coin toggle sends the next 432 coins to the bank. Evil Eye refuses locked Asgarnia and travels to Cerberus at 1309,1269 after unlocking it. An easy Clap clue spawns Uri with no helmet, ring or apron equipped. Public implementation and remaining scope: server/docs/leagues.md, server/plugins/modes/data/league-variants.json and server/plugins/modes/leaguerelics/. Existing task statuses remain done/done/in-progress/done; this slice does not close the inventory's remaining relic-effect parity gaps.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-variants.json",
+    "server/plugins/modes/leaguerelics/TreasureSeeker.LeagueRelics.js",
+    "server/tests/league-relics.test.cjs"
+  ]
+}

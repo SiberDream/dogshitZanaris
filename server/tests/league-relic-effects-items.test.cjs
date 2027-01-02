@@ -56,6 +56,7 @@ before(async () => {
     getPluginConfig: (key, fallback) => (key === "league:type" ? 4 : fallback),
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
+    registerRestingLevelModifier: modifier => require("../dist/game/content/skill/SkillManager").SkillManager.registerRestingLevelModifier(modifier),
     getAreaManager: () => ({ inMulti: () => false }),
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
     registerCustomInterface: (definition) => interfaces.set(definition.groupId, definition),
@@ -622,28 +623,43 @@ test("League X's Fairy mushroom lists ring codes and uses the ring's exact landi
   assert.deepEqual(at({ location: player.getLocation() }), [ring.x, ring.y, ring.z]);
 });
 
-test("League X's pendant uses spellbook and jewellery limits and refuses stale item actions", () => {
-  const player = character("x-pendant", "league-x", GLOBETROTTER, 9);
-  const pendant = new Item(I.GLOBETROTTER_PENDANT, 1);
-  player.getInventory().add(pendant, false);
-  let limit;
-  core.TeleportHandler.checkReqs = (_player, _location, level) => { limit = level; return true; };
-  click("Globetrotter pendant", "Nexus", player);
-  const spells = teleportRows(player);
-  assert.ok(spells.rows.some(row => row.name === "Ancient" && row.header));
-  spells.pick("Varrock Teleport", 2);
-  assert.equal(teleports.length, 0);
-  spells.pick("Varrock Teleport");
-  assert.equal(limit, 20);
-  assert.deepEqual(at(teleports.at(-1)), [3213, 3424, 0]);
-  click("Globetrotter pendant", "Jewellery", player);
-  teleportRows(player).pick("Edgeville");
-  assert.equal(limit, 30);
-  click("Globetrotter pendant", "Jewellery", player);
-  const jewellery = teleportRows(player);
-  player.getInventory().delete(pendant.getId(), 1);
-  jewellery.pick("Castle Wars");
-  assert.equal(teleports.length, 2);
+test("League X Abundance gives L6's boosts, bonus XP and coin toggle, selected or permanent", () => {
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const Toggles = require("../plugins/modes/leaguerelics/Toggles.LeagueRelics");
+  const selected = character("x-abundance", "league-x", { 2: "abundance" }, 9);
+  const permanent = character("x-abundance-perm", "league-x", {}, 9);
+  permanent.setAttribute("league-x:prestige", { count: 1, relics: ["abundance"] });
+  const without = character("x-no-abundance", "league-x", {}, 9);
+  const stock = character("tr-no-abundance", "league", { 2: 3 }, 4);
+  const emit = (name, event) => { for (const handler of custom[name] ?? []) handler(event); };
+  for (const player of [selected, permanent]) {
+    emit("league:login", { player });
+    const skills = player.getSkillManager();
+    assert.equal(skills.getCurrentLevel(Skill.COOKING), skills.getMaxLevel(Skill.COOKING) + 10);
+    assert.equal(skills.getCurrentLevel(Skill.SLAYER), skills.getMaxLevel(Skill.SLAYER) + 10);
+    assert.equal(skills.getRestingLevel(Skill.SAILING), skills.getMaxLevel(Skill.SAILING) + 10);
+    assert.equal(skills.getRestingLevel(Skill.ATTACK), skills.getMaxLevel(Skill.ATTACK));
+    const before = skills.getExperience(Skill.COOKING);
+    emit("skills:experience-gained", { player, skill: Skill.COOKING, experience: 10.5 });
+    assert.ok(skills.getExperience(Skill.COOKING) >= before + 2);
+    assert.equal(player.getInventory().getAmount(I.COINS), 21);
+    const row = core.CacheDefinitions.getDbRowId("league_relic_abundance_toggle_coins_inv");
+    let value = row << 1;
+    const bytes = [];
+    while (value >= 0x80) { bytes.push((value & 0x7f) | 0x80); value >>>= 7; }
+    bytes.push(value);
+    hooks[`button:${(655 << 16) | 38}`]({ player, scriptTrigger: true, argsData: Int8Array.from(bytes) });
+    assert.equal(Toggles.on(player, "league_relic_abundance_toggle_coins_inv"), false);
+    emit("skills:experience-gained", { player, skill: Skill.COOKING, experience: 5 });
+    assert.equal(player.getBank(0).getAmount(I.COINS), 10);
+    emit("league:login", { player });
+    assert.equal(skills.getCurrentLevel(Skill.COOKING), skills.getMaxLevel(Skill.COOKING) + 10, "login does not double the boost");
+    assert.equal(Common.hasRelic(player, "abundance"), true);
+  }
+  for (const player of [without, stock]) {
+    emit("skills:experience-gained", { player, skill: Skill.COOKING, experience: 10 });
+    assert.equal(player.getInventory().getAmount(I.COINS), 0);
+  }
 });
 
 test("Total Recall: Save-memory keeps the place, Hitpoints (up to 127), Prayer and special; Teleport-back sets them back; not in an instance", () => {

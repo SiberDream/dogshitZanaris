@@ -85,10 +85,9 @@ function grantedItems(relic) {
 /** A replacement pick grants its items, skipping shared grants the character already owns. */
 function itemsForPick(player, relic) {
   const items = grantedItems(relic);
-  const retired = Common.retiredRelics(Common.seasonOf(player));
-  if (items.length === 0 || retired.length === 0) return items;
+  if (items.length === 0) return items;
   const tier = Common.catalog(Common.leagueOf(player), Common.seasonOf(player))?.tiers.find(({ relics }) => relics.includes(relic));
-  const shared = tier?.relics.filter(({ key }) => retired.includes(key)).flatMap(grantedItems) ?? [];
+  const shared = tier?.relics.filter(peer => peer !== relic).flatMap(grantedItems) ?? [];
   return items.filter((id) => !shared.includes(id) || !Common.core.Bank.owns(player, id));
 }
 
@@ -324,7 +323,7 @@ function unlock(player, tier, slot, { bankOpen = Common.core.Bank.isOpen(player)
   announce(player, type, relic);
   if (Common.seasonOf(player) === Prestige.TYPE) {
     sendSelections(player);
-    if (Common.canSpendCarry(player, tier)) player.sendMessage("Your unused tier 4 pick can unlock another tier 9 relic.");
+    if (Common.canSpendCarry(player, tier)) player.sendMessage("Your unused permanent-tier pick can unlock another tier 9 relic.");
   }
   if (relic.key === Common.data.effects.reloaded?.key && holdsReloaded(type, Common.chosen(player))) offerRepick(player, type, tier);
   Common.api.emitCustomEvent("league:relic-unlocked", { player, league: type, tier, slot, relic: relic.key });
@@ -355,6 +354,7 @@ function pointsChanged({ player, points, previous }) {
 
 function login({ player }) {
   migrateChoices(player);
+  migrateReplacements(player);
   const retired = Common.retiredRelics(Common.seasonOf(player));
   const removed = [];
   if (retired.length > 0) {
@@ -375,6 +375,34 @@ function login({ player }) {
     player.sendMessage(`Your Tier ${tier} ${name} choice was retired. Choose a new Tier ${tier} relic in the Leagues menu.`);
   }
   Common.api.emitCustomEvent("persistence:save", { player, reason: "league-retired-relic-pick" });
+}
+
+/** An opted-in replacement keeps its tier and prestige ownership without resetting other choices. */
+function migrateReplacements(player) {
+  const type = Common.leagueOf(player);
+  if (type === null) return;
+  const season = Common.seasonOf(player);
+  const picks = { ...Common.savedPicks(player) };
+  let permanent = [...Common.permanentKeys(player, season)];
+  let changed = false;
+  Common.catalog(type, season).tiers.forEach((tier, index) => tier.relics.forEach((relic, slot) => {
+    if (!relic.migrate) return;
+    const selected = picks[index] === slot + 1 || picks[index] === relic.replaces;
+    const owned = permanent.includes(relic.replaces);
+    if (!selected && !owned) return;
+    if (selected) picks[index] = relic.key;
+    if (owned) permanent = [...new Set(permanent.map(key => key === relic.replaces ? relic.key : key))];
+    const previous = Common.catalog(type).tiers.flatMap(row => row.relics).find(row => row.key === relic.replaces);
+    removeItems(player, new Set(grantedItems(previous)));
+    if (!grantedItems(relic).every(id => Common.core.Bank.owns(player, id)) && canDeliver(player, relic)) grant(player, relic);
+    player.sendMessage(`Your ${previous.name} relic has been replaced by ${relic.name}. Collect any missing relic items from the Sage.`);
+    changed = true;
+  }));
+  if (!changed) return;
+  player.setAttribute(Common.RELICS_ATTRIBUTE, picks);
+  const prestige = Prestige.state(player, season);
+  if (prestige.count > 0) player.setAttribute(Prestige.ATTRIBUTE, { ...prestige, relics: permanent });
+  Common.api.emitCustomEvent("persistence:save", { player, reason: "league-relic-replacement" });
 }
 
 /** A versioned login migration: keep earned prestige, but reselect under the new tier order. */
@@ -456,6 +484,12 @@ function removeRelicItems(player, type) {
   const retained = new Set(relics.filter(relic => permanent.includes(relic.key)).flatMap(grantedItems));
   const retainedNames = new Set([...retained].map(nameOf));
   const ids = new Set(relics.flatMap(grantedItems).filter(id => !retained.has(id) && !retainedNames.has(nameOf(id)) && !NOT_RELIC_ITEMS.has(nameOf(id))));
+  removeItems(player, ids);
+}
+
+/** Remove obsolete relic tools from every carried, equipped and banked container. */
+function removeItems(player, ids) {
+  const nameOf = id => String(Common.core.ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
   const names = new Set([...ids].map(nameOf).filter(Boolean));
   const inventory = player.getInventory();
   const equipment = player.getEquipment();

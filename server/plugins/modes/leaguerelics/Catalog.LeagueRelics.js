@@ -17,6 +17,7 @@ function iconParams(type, season) {
   const { CacheDefinitions } = Common.core;
   const { iconSprite, tiers } = Common.catalog(type, season);
   const icons = tiers.map((tier) => tier.relics.map((relic) => {
+    if (relic.iconParams) return relic.iconParams;
     const params = {};
     for (const [param, suffix] of Object.entries(Common.data.params.icons)) {
       const sprite = CacheDefinitions.getSpriteId(`${relic.iconSprite ?? iconSprite}${suffix},${relic.icon}`);

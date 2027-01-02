@@ -325,7 +325,7 @@ test("the gateway's League X relic catalog has an icon for every selectable reli
   const structs = new Map(structRows(4, 9).map(({ structId, params }) => [structId, params]));
   const tiers = enumRows(4, 9).filter(({ enumId }) => enumId !== ids.tiersEnum);
   assert.equal(tiers.length, 9);
-  assert.equal(tiers.reduce((count, { entries }) => count + entries.length, 0), 25);
+  assert.equal(tiers.reduce((count, { entries }) => count + entries.length, 0), 26);
   const text = tier => structs.get(ids.passiveStruct(tier))[Relics.data.params.passiveText];
   assert.match(text(0), /Run energy/);
   assert.match(text(0), /clue scrolls/);
@@ -633,7 +633,7 @@ test("the relic menu highlights permanent picks without spending a regular choic
   assert.equal(varps.get(6399) & 7, 0b111);
 });
 
-test("the 17th reset leaves a final run path to all 25 relics", () => {
+test("the 17th reset leaves a final run path to all 26 relics", () => {
   const { p, messages } = player();
   const catalog = Relics.catalog(4, 9);
   const kept = [];
@@ -644,11 +644,13 @@ test("the 17th reset leaves a final run path to all 25 relics", () => {
   }
   p.setAttribute(ATTRIBUTE, { count: 17, relics: kept });
   const available = catalog.tiers.flatMap(tier => tier.relics).filter(relic => Relics.canPick(p, relic));
-  assert.equal(available.length, 25);
+  assert.equal(available.length, 26);
   assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 17);
   assert.equal(League.xpMultiplier(p), 22);
   assert.equal(Relics.highestTier(p), -1, "permanent unlocks alone do not grant tier passives");
   goalPoints(p, 1800);
+  assert.equal(Relics.highestTier(p), -1, "T4 still has its third choice to earn");
+  assert.equal(Unlock.unlock(p, 3, 3), true, "Abundance fills the remaining T4 choice");
   assert.equal(Relics.highestTier(p), 3, "the fully owned tier still earns its passives");
   assert.equal(Unlock.unlock(p, 8, 3, { bankOpen: true }), false, "the carried choice requires tier 8");
   goalPoints(p, 25000);
@@ -656,7 +658,7 @@ test("the 17th reset leaves a final run path to all 25 relics", () => {
     const slot = row.relics.findIndex(relic => Relics.canPick(p, relic) && !Relics.hasRelic(p, relic.key));
     if (slot >= 0) assert.equal(Unlock.unlock(p, tier, slot + 1, { bankOpen: true }), true);
   }
-  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 24);
+  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 25);
   const finalSlot = catalog.tiers[8].relics.findIndex(relic => !Relics.hasRelic(p, relic.key));
   const { group, clickzones, confirm } = Relics.data.interface;
   const nativeSlot = available.indexOf(catalog.tiers[8].relics[finalSlot]);
@@ -665,7 +667,7 @@ test("the 17th reset leaves a final run path to all 25 relics", () => {
   assert.equal(buttons.get(Unlock.uid(group, clickzones))({ player: p, slot: nativeSlot }), true);
   assert.equal(buttons.get(Unlock.uid(group, confirm))({ player: p }), true);
   assert.equal(Unlock.unlock(p, 7, finalSlot + 1, { bankOpen: true }), false);
-  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 25);
+  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 26);
   assert.equal(Relics.prestigeExtra(p).slot, finalSlot + 1);
   assert.equal(League.xpMultiplier(p), 33);
   commands.get("rate")({ player: p });

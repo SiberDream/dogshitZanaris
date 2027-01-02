@@ -127,7 +127,7 @@ test("League X can claim Fairy's Flight while standing by a bank", () => {
   }
 });
 
-test("League X serves nine tiers, L5 starting tools, and two choices at T4 and T6", () => {
+test("League X serves nine tiers, L5 starting tools, L6 utility and two choices at T6", () => {
   const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
   const world = query("league:content-rows", { league: 4, leagueType: 9, structs: [], enums: [], dbRows: [], lockedAreas: [] });
   const id = Common.ids(4);
@@ -135,7 +135,8 @@ test("League X serves nine tiers, L5 starting tools, and two choices at T4 and T
   const structs = new Map(world.structs.map(row => [row.structId, row.params]));
   assert.equal(tiers.entries.length, 9);
   assert.deepEqual(tiers.entries.map(([, struct]) => structs.get(struct)[877]), [0, 500, 1100, 1800, 3100, 5500, 9800, 16800, 25000]);
-  for (const tier of [3, 5]) assert.equal(world.enums.find(row => row.enumId === id.relicsEnum(tier)).entries.length, 2);
+  assert.equal(world.enums.find(row => row.enumId === id.relicsEnum(3)).entries.length, 3);
+  assert.equal(world.enums.find(row => row.enumId === id.relicsEnum(5)).entries.length, 2);
   assert.deepEqual([1, 2, 3].map(slot => structs.get(id.relicStruct(0, slot))[879]), ["Power Miner", "Lumberjack", "Animal Wrangler"]);
   assert.ok(!world.structs.some(row => row.params[879] === "Infernal Gathering"));
   const compass = structs.get(id.relicStruct(2, 3));
@@ -143,13 +144,25 @@ test("League X serves nine tiers, L5 starting tools, and two choices at T4 and T
   const source = query("league:content-rows", { league: 5, structs: [], enums: [] });
   const original = source.structs.find(row => row.structId === Common.ids(5).relicStruct(2, 1)).params;
   for (const param of Object.keys(Common.data.params.icons)) assert.equal(compass[param], original[param]);
+  for (const [tier, slot, key] of [[2, 2, "evil-eye"], [3, 3, "abundance"]]) {
+    const imported = structs.get(id.relicStruct(tier, slot));
+    const native = Common.catalog(6).tiers.flatMap(row => row.relics).find(relic => relic.key === key);
+    assert.equal(imported[879], native.name);
+    assert.equal(imported[880], native.description);
+    for (const param of Object.keys(Common.data.params.icons)) assert.equal(imported[param], native.iconParams[param]);
+  }
+  assert.match(structs.get(id.relicStruct(5, 1))[880], /Emote, Falo and Charlie/);
+  const { CacheDefinitions } = core;
+  const toggle = CacheDefinitions.getDbRow(CacheDefinitions.getDbRowId("league_relic_abundance_toggle_coins_inv"));
+  const column = CacheDefinitions.getDbColumn(toggle.tableId, "toggle_relic");
+  assert.deepEqual(world.dbRows.find(row => row.rowId === toggle.id).columns[column], [id.relicStruct(3, 3)]);
 });
 
 test("League X's Crystal of Memories is gated by T4 and its replacement teleports survive login", () => {
   const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
   const Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
   const { tool, toolName } = Common.data.effects.crystalOfMemories;
-  for (const [slot, itemName] of [[1, "FAIRY_MUSHROOM"], [2, "GLOBETROTTER_PENDANT"], [3, "CLUE_COMPASS"]]) {
+  for (const [slot, itemName] of [[1, "FAIRY_MUSHROOM"], [2, "EVIL_EYE"], [3, "CLUE_COMPASS"]]) {
     const player = character("x-new-teleport-" + slot, "league-x", { login: false });
     player.setAttribute("league:type", 9);
     player.setAttribute("league-x:relic-choice-version", 1);
@@ -163,13 +176,48 @@ test("League X's Crystal of Memories is gated by T4 and its replacement teleport
     assert.ok(player.getInventory().contains(core.ItemIdentifiers[itemName]));
     useCrystal();
     assert.match(player.sent.messages.at(-1), /Choose a Tier 4 relic/);
-    assert.equal(Unlock.unlock(player, 3, 2), true);
+    assert.equal(Unlock.unlock(player, 3, slot, { bankOpen: true }), true);
     assert.equal(player.getInventory().getAmount(tool), 1);
     useCrystal();
     assert.equal(player.sent.messages.at(-1), Common.message("memoriesNothing"));
     hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });
-    assert.deepEqual(Common.chosen(player), { 2: slot, 3: 2 });
+    assert.deepEqual(Common.chosen(player), { 2: slot, 3: slot });
     if (slot === 3) assert.equal(Common.savedPicks(player)[2], "clue-compass");
+  }
+});
+
+test("League X migrates selected and permanent Globetrotter to Evil Eye once without resetting progress", () => {
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const { CHOICE_VERSION_ATTRIBUTE, CHOICE_VERSION } = require("../plugins/modes/league/PrestigeState.LeagueMode");
+  const Collect = require("../plugins/modes/leaguerelics/Collect.LeagueRelics");
+  for (const permanent of [false, true]) {
+    const player = character("x-migrate-eye-" + permanent, "league-x", { login: false });
+    player.setAttribute("league:type", 9);
+    player.setAttribute(CHOICE_VERSION_ATTRIBUTE, CHOICE_VERSION);
+    player.setAttribute(Common.RELICS_ATTRIBUTE, { 0: 1, ...(permanent ? {} : { 2: 2 }), 3: 2 });
+    if (permanent) player.setAttribute("league-x:prestige", { count: 3, relics: ["power-miner", "endless-harvest", "globetrotter"] });
+    player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.GLOBETROTTER_PENDANT, 1));
+    player.getBank(0).add(new core.Item(core.ItemIdentifiers.GLOBETROTTER_PENDANT, 1));
+    player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 1234));
+    givePoints(player, 1800);
+    hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });
+    assert.equal(Common.hasRelic(player, "evil-eye"), true);
+    assert.equal(Common.hasRelic(player, "globetrotter"), false);
+    assert.equal(core.Bank.owns(player, core.ItemIdentifiers.GLOBETROTTER_PENDANT), false);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.EVIL_EYE), 1);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 1234);
+    assert.ok(Common.points(player) >= 1800);
+    const points = Common.points(player);
+    assert.equal(Common.chosen(player)[0], 1);
+    assert.equal(Common.chosen(player)[3], 2);
+    if (permanent) assert.deepEqual(Common.permanentKeys(player), ["power-miner", "endless-harvest", "evil-eye"]);
+    else assert.equal(Common.savedPicks(player)[2], "evil-eye");
+    hooks.onPlayerLogin({ player, isNewAccount: false, profile: "league-x" });
+    assert.equal(Common.points(player), points);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.EVIL_EYE), 1);
+    assert.equal(player.sent.messages.filter(text => /Globetrotter relic has been replaced/.test(text)).length, 1);
+    player.getInventory().delete(core.ItemIdentifiers.EVIL_EYE, 1);
+    assert.ok(Collect.owed(player, 4).includes(core.ItemIdentifiers.EVIL_EYE));
   }
 });
 
@@ -525,7 +573,8 @@ test("leaguerelic resets only the requested League X tier and can claim Clue Com
   assert.deepEqual(Common.chosen(player), { 0: 1, 3: 2, 5: 1 });
   assert.match(player.sent.messages.at(-1), /Choose a new Tier 3 relic/);
   assert.equal(Common.points(player), 4000);
-  assert.ok(player.getInventory().contains(core.ItemIdentifiers.GLOBETROTTER_PENDANT));
+  assert.ok(!player.getInventory().contains(core.ItemIdentifiers.GLOBETROTTER_PENDANT));
+  assert.ok(player.getInventory().contains(core.ItemIdentifiers.EVIL_EYE));
   assert.ok(emitted.some(([name, event]) => name === "persistence:save" && event.player === player && event.reason === "league-relic-reset"));
 
   openBank(player);

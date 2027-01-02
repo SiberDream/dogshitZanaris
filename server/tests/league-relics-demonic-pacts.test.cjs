@@ -179,9 +179,10 @@ function character(name, profile, picks = {}, leagueType = DP) {
   });
   player.getPacketSender = () => sender;
   player.sendMessage = (text) => sent.messages.push(text);
-  if (profile === "league") {
+  if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
     player.setAttribute("league:relics", picks);
+    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", 1);
   }
   hooks.onPlayerLogin({ player, username: name, isNewAccount: false, profile });
   return Object.assign(player, { sent });
@@ -2137,6 +2138,35 @@ test("Map of Alacrity: each destination's tile is in its menu's area, so that un
     "Ice dungeon: Giants tunnel: 2", "Trollheim: Wilderness climb: 11",
     "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8",
   ]);
+});
+
+test("League X Evil Eye travels for selected and permanent owners, preserves region gates and rejects stale pendants", () => {
+  const selected = character("x-eye", "league-x", { 2: "evil-eye" }, 9);
+  const permanent = character("x-eye-perm", "league-x", {}, 9);
+  permanent.setAttribute("league-x:prestige", { count: 1, relics: ["evil-eye"] });
+  const without = character("x-eye-none", "league-x", {}, 9);
+  const asgarnia = area(EVIL_EYE_DATA, "Asgarnia");
+  const target = asgarnia.destinations[0];
+  withLeague({ unlocked: [] }, () => {
+    click(selected, I.EVIL_EYE, "Teleport");
+    pick(selected, "Asgarnia");
+    assert.equal(selected.sent.messages.at(-1), Common.message("areaLocked"));
+    assert.equal(menuOf(selected), null);
+  });
+  withLeague({}, () => {
+    for (const player of [selected, permanent]) {
+      click(player, I.EVIL_EYE, "Teleport");
+      pick(player, "Asgarnia");
+      pick(player, target.name);
+      assert.equal(ticksTo(player, target), 4);
+      assert.equal(player.getAttribute("league:last-destination:evil-eye").label, target.name);
+      relocate(player, new Location(3200, 3200, 0));
+      assert.equal(click(player, I.EVIL_EYE, "Last-destination").handled, true);
+      assert.equal(ticksTo(player, target), 4);
+      assert.equal(click(player, I.GLOBETROTTER_PENDANT, "Nexus").handled, false);
+    }
+    assert.equal(click(without, I.EVIL_EYE, "Teleport").handled, false);
+  });
 });
 
 test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations; a pick casts the eye's recorded teleport to the tile, and Last-destination goes back", () => {
