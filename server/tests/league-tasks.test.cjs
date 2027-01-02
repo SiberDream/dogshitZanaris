@@ -43,6 +43,7 @@ const hooks = {};
 const custom = {};
 const emitted = [];
 const completedQuests = new Set();
+const commandRights = new Map();
 let worldLeague = 4; // the world's pluginConfig league:type (Trailblazer Reloaded)
 
 before(async () => {
@@ -67,7 +68,10 @@ before(async () => {
     getSkillManager: () => SkillManager,
     getPluginConfig: (key, fallback) => (key === "league:type" ? worldLeague : fallback),
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
-    registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
+    registerCommand: (name, handler, rights) => {
+      commandRights.set(name, rights);
+      hooks[`command:${name}`] = handler;
+    },
     onInterfaceActionButton: (ids, handler) => {
       for (const id of [].concat(ids)) on(`button:${id}`)(handler);
     },
@@ -1705,6 +1709,79 @@ test("league:complete-task and ::leaguetask complete a catalog task once; a main
   const request = { player: main, id: "defeat-a-goblin" };
   for (const handler of custom["league:complete-task"]) handler(request);
   assert.deepEqual([request.found, request.completed], [false, false]);
+});
+
+test("givetask grants an online League X player's catalog task once, with the target's points and completion bit", t => {
+  const developer = character("taskdev", "main");
+  const previous = worldLeague;
+  worldLeague = 9;
+  const recipient = character("Task Friend", "league-x");
+  worldLeague = previous;
+  recipient.setRegistered(true);
+  t.mock.method(core.World, "getPlayerByName", name => name === "Task Friend" ? recipient : undefined);
+  assert.equal(commandRights.get("givetask"), core.PlayerRights.DEVELOPER);
+  const id = "defeat-a-guard";
+  const tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+  const task = tasks.task(9, id);
+  const before = points(recipient);
+  emitted.length = 0;
+  const grant = () => hooks["command:givetask"]({ player: developer, parts: ["givetask", "Task", "Friend", id] });
+  grant();
+  assert.equal(points(recipient), before + task.points);
+  assert.ok(completed(recipient).includes(id));
+  assert.ok(recipient.sent.varps.get(bitVarp(task.index)) & (1 << (task.index % 32)));
+  assert.ok(recipient.sent.messages.some(message => message.includes(task.name)));
+  assert.equal(developer.sent.messages.at(-1), `Completed league task ${id} for Task Friend.`);
+  assert.equal(points(developer), 0);
+  assert.equal(developer.getAttribute("league:tasks"), undefined);
+  assert.equal(emitted.filter(([name, event]) => name === "league:task-completed" && event.player === recipient && event.id === id).length, 1);
+  assert.ok(emitted.some(([name, event]) => name === "notification:show" && event.player === recipient && event.title === "League Task Complete!"));
+  grant();
+  assert.equal(points(recipient), before + task.points);
+  assert.equal(developer.sent.messages.at(-1), `Task Friend already has league task ${id}.`);
+  assert.equal(emitted.filter(([name, event]) => name === "league:task-completed" && event.player === recipient && event.id === id).length, 1);
+});
+
+test("givetask refuses malformed commands, offline players, non-league targets and unknown or retired task IDs", t => {
+  const developer = character("taskdevbad", "main");
+  const recipient = character("Task Friend");
+  const main = character("Main Friend", "main");
+  t.mock.method(core.World, "getPlayerByName", name => ({ "Task Friend": recipient, "Main Friend": main })[name]);
+  const command = (...args) => hooks["command:givetask"]({ player: developer, parts: ["givetask", ...args] });
+  for (const args of [[], ["Task"]]) {
+    command(...args);
+    assert.match(developer.sent.messages.at(-1), /Usage: ::givetask/);
+  }
+  command("Offline", "defeat-a-guard");
+  assert.equal(developer.sent.messages.at(-1), "No player called Offline is online.");
+  command("Main", "Friend", "defeat-a-guard");
+  assert.match(developer.sent.messages.at(-1), /Main Friend.*not.*league/i);
+  const before = points(recipient);
+  for (const id of ["not-a-task", "complete-perilous-moons"]) {
+    command("Task", "Friend", id);
+    assert.equal(developer.sent.messages.at(-1), `No league task ${id} exists for Task Friend.`);
+  }
+  command("Task", "Friend", "not-a-task", "1000");
+  assert.equal(points(recipient), before, "there is no ad-hoc point award fallback");
+  assert.equal(points(developer), 0);
+  assert.equal(main.getAttribute("league:tasks"), undefined);
+});
+
+test("givetask developer gifts can repair tasks in locked regions", t => {
+  const developer = character("taskdevgift", "main");
+  const recipient = character("Task Friend");
+  t.mock.method(core.World, "getPlayerByName", () => recipient);
+  const prior = custom["league:areas"];
+  custom["league:areas"] = [request => Object.assign(request, { league: 4, areas: Array.from({ length: 25 }, (_, i) => i), unlocked: [] })];
+  t.after(() => { custom["league:areas"] = prior; });
+  const tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+  const task = tasks.catalog(4).tasks.find(task => Number(task.area) > 0 && task.points > 0);
+  const normal = { player: recipient, id: task.id };
+  api.emitCustomEvent("league:complete-task", normal);
+  assert.equal(normal.completed, false, "the ordinary completion path enforces the area lock");
+  hooks["command:givetask"]({ player: developer, parts: ["givetask", "Task", "Friend", task.id] });
+  assert.ok(completed(recipient).includes(task.id));
+  assert.equal(points(recipient), task.points);
 });
 
 test("opening the Grubby Chest credits its league tasks, including the pact task", () => {

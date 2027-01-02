@@ -1,0 +1,7 @@
+{
+  "item": "Leagues/Tasks",
+  "note": "2027-01-02, feat/givetask-command: adds developer-only ::givetask <player name> <task-id> to grant one catalog task to an online league character. Uses league:complete-task with the existing developer-gift behavior, so points, completion bits, normal feedback and task rewards reach the target once, including repairs for locked-region tasks. Unknown/offline players, non-league targets, invalid/retired task IDs and duplicates award nothing. No ad-hoc points option. Verified: 94 task/mode/points tests pass; live agent-MCP checks confirmed a grant to another online player, duplicate prevention, save/relogin retention, invalid/offline feedback and rejection of a normal player through public chat. Server build, world-config-docs generation and content-progress validation pass. Evidence: server/plugins/modes/league/Commands.LeagueMode.js, server/tests/league-tasks.test.cjs and server/docs/leagues.md. Existing task statuses and OSRS gameplay/parity gaps are unchanged; this is an administrative tool.",
+  "implementedIn": [
+    "server/plugins/modes/league/Commands.LeagueMode.js"
+  ]
+}

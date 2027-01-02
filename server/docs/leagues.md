@@ -3626,6 +3626,11 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   relics, permanent areas and prestige are cleared; login credentials and rank are retained.
 - `::leaguetask <id> [points] [name]` - complete a catalog task by its id, or award an ad-hoc task
   with the points given, through the real award path.
+- `::givetask <player name> <task-id>` - developer-only grant of an existing task to an online
+  league character. The final argument is the task ID; player names may contain spaces.
+  Awards the target league's catalog points and normal completion feedback, including the
+  task-list tick and any task rewards. Developer gifts can bypass locked-region requirements.
+  Unknown task IDs and repeat grants award nothing; no custom point value is accepted.
 - `::leaguetasks <search>` - find a league's tasks by name or id, with tier, points and whether done.
 - `::leaguerelic [tier 1-8] [slot 1-3]` - list your relics, or choose one through the usual checks.
 - `::leaguerelic reset <tier|all>` - reopen one tier or all tiers. Points and previously granted items are kept.

@@ -5,6 +5,7 @@
  * path (LeaguePoints). `::leagueunlock` gives a character everything a test needs at once: the
  * points for every relic tier, every area, pact points to the spending cap and at least 300
  * completed tasks (each league unit answers the developer events with its part).
+ * `::givetask <player name> <task-id>` grants one catalog task to an online league character.
  */
 const Common = require("./Common.LeagueMode");
 
@@ -60,6 +61,32 @@ function leagueTaskCommand({ player, parts }) {
   return true;
 }
 
+function giveTaskCommand({ player, parts }) {
+  const name = parts.slice(1, -1).join(" ").trim();
+  const id = String(parts.at(-1) ?? "").trim();
+  if (parts.length < 3 || !name || !id) {
+    player.sendMessage("Usage: ::givetask <player name> <task-id>");
+    return true;
+  }
+  const who = target(player, name);
+  if (!who) return true;
+  if (Common.leagueOf(who) === null) {
+    player.sendMessage(Common.message("notLeague", { name: who.getDisplayName() }));
+    return true;
+  }
+  // As with developer preparation, a gift can repair a task even when its region is locked.
+  const completion = { player: who, id, gift: true, found: false, completed: false };
+  Common.api.emitCustomEvent("league:complete-task", completion);
+  if (!completion.found) {
+    player.sendMessage(`No league task ${id} exists for ${who.getDisplayName()}.`);
+    return true;
+  }
+  player.sendMessage(Common.message(completion.completed ? "taskCompleted" : "taskRepeat", {
+    id, name: who.getDisplayName(),
+  }));
+  return true;
+}
+
 /** Unlocks first, then tops up tasks after any relic-point award has counted its own task. */
 function leagueUnlockCommand({ player }) {
   if (Common.leagueOf(player) === null) {
@@ -79,4 +106,5 @@ module.exports = function attach(api) {
   api.registerCommand("leagueunlock", leagueUnlockCommand, PlayerRights.DEVELOPER, "Unlock every relic tier, area and pact point and reach 300 completed tasks for testing: ::leagueunlock");
   api.registerCommand("leaguereset", require("./Reset.LeagueMode").reset, PlayerRights.DEVELOPER, "Completely reset your league character, including prestige, and log out: ::leaguereset");
   api.registerCommand("leaguetask", leagueTaskCommand, PlayerRights.DEVELOPER, "Complete a league task by id, or award an ad-hoc one: ::leaguetask <id> [points] [name]");
+  api.registerCommand("givetask", giveTaskCommand, PlayerRights.DEVELOPER, "Complete a catalog task for an online player: ::givetask <player name> <task-id>");
 };
