@@ -19,6 +19,23 @@ class ServedCacheTest {
     private val plain = ClientCache(cache)
 
     @Test
+    fun `League X native relic imports install the catalog instead of falling back to the base cache`() {
+        val body = """{"league":9,"datasets":[
+            {"key":"structOverrides","rows":[
+                {"structId":1124,"params":{"879":"Abundance","884":1}},
+                {"structId":204111,"params":{"879":"Abundance","884":1}}
+            ]},
+            {"key":"enumOverrides","rows":[
+                {"enumId":204033,"valueType":"J","defaultValue":-1,"entries":[[3,1124]]}
+            ]}
+        ]}"""
+        val served = ServedCache(cache) { body }.refresh()
+        assertEquals(mapOf(3 to 1124), EnumDefinition.decode(checkNotNull(configFile(served, ENUM_GROUP, 204033))).entries)
+        assertEquals("Abundance", StructTypes.decode(checkNotNull(configFile(served, StructTypes.STRUCT_GROUP, 1124)))[879])
+        assertEquals("Abundance", StructTypes.decode(checkNotNull(configFile(served, StructTypes.STRUCT_GROUP, 209611)))[1279])
+    }
+
+    @Test
     fun `only League X serves a native completion script with three appended task words`() {
         val archive = 12
         val group = 9470

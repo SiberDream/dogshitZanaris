@@ -42,6 +42,37 @@ class LeagueContentTest {
     }
 
     @Test
+    fun `League X serves the full 27 relic lineup and matching buff slots through native JS5`() {
+        assumeTrue(league == 9, "requires a League X world")
+        val served = Served(LiveGateway.client())
+        val enums = served.files(ENUM_GROUP)
+        val structs = served.files(StructTypes.STRUCT_GROUP)
+        val tiers = EnumDefinition.decode(enums.getValue(204000)).entries
+        assertEquals(9, tiers.size)
+        val expected = listOf(
+            listOf("Power Miner", "Lumberjack", "Animal Wrangler"),
+            listOf("Endless Harvest", "Production Prodigy", "Trickster"),
+            listOf("Fairy's Flight", "Evil Eye", "Clue Compass"),
+            listOf("Banker's Note", "Fire Sale", "Abundance"),
+            listOf("Equilibrium", "Farmer's Fortune", "Grimoire"),
+            listOf("Treasure Seeker", "Bloodthirsty", "Soul Harvest"),
+            listOf("Transmute", "Pocket Kingdom", "Friendly Forager"),
+            listOf("Berserker", "Soul Stealer", "Weapon Master"),
+            listOf("Executioner", "Flask of Fervour", "Guardian"),
+        )
+        for ((tier, names) in expected.withIndex()) {
+            val choices = EnumDefinition.decode(enums.getValue(204030 + tier)).entries.toSortedMap()
+            assertEquals(setOf(1, 2, 3), choices.keys)
+            for ((slot, name) in names.withIndex()) {
+                val relicId = choices.getValue(slot + 1) as Int
+                assertEquals(name, StructTypes.decode(structs.getValue(relicId))[879], "tier ${tier + 1}, slot ${slot + 1}")
+                val bit = tier * 3 + slot
+                assertEquals(name, StructTypes.decode(structs.getValue(209600 + bit))[1279], "buff bit $bit")
+            }
+        }
+    }
+
+    @Test
     fun `League X awards the inherited Leagues Menu task on a fresh native login`() {
         assumeTrue(league == 9, "requires a League X world")
         val tasks = checkNotNull(catalog(9))

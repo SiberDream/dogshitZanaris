@@ -7,7 +7,6 @@ import java.nio.ByteBuffer
 internal object LeagueXRelicBuffs {
     const val ACTIVE_RELICS_VARP = 6399 // Unlock.LeagueRelics.js
     private const val RELIC_BUFF_BASE = 209600
-    private const val RELIC_CATALOG_BASE = 204100
     private const val RELIC_COUNT_WITH_RETIRED = 27
     private const val CONFIG_ARCHIVE = 2
     private const val CLIENT_SCRIPTS = 12
@@ -23,15 +22,12 @@ internal object LeagueXRelicBuffs {
     private const val DISPLAY_RELICS_SETTINGS_VARP = 1734
 
     fun patches(cache: Cache, content: ContentData): List<FilePatch> {
-        val listed = content.enums.asSequence().filter { it.id in 204030..204038 }
-            .flatMap { it.entries.values.asSequence().filterIsInstance<Int>() }.toSet()
-        if (listed.isEmpty()) return emptyList()
-        val catalog = content.structs.filter { it.id in listed }.sortedBy { it.id }
-        require(catalog.map { it.id }.toSet() == listed) { "missing League X relic structs" }
-        val ids = catalog.map { buffId(it.id) }
+        val catalog = LeagueXRelics.catalog(content)
+        if (catalog.isEmpty()) return emptyList()
+        val ids = catalog.map { RELIC_BUFF_BASE + it.bit }
         val slots = EnumDefinition.decode(requireNotNull(cache.file(CONFIG_ARCHIVE, EnumTypes.ENUM_GROUP, BUFF_INIT_ENUM))).entries.size
         val template = StructTypes.decode(requireNotNull(cache.file(CONFIG_ARCHIVE, StructTypes.STRUCT_GROUP, STOCK_RELIC_BUFFS.first)))
-        val structs = catalog.mapIndexed { index, relic ->
+        val structs = catalog.mapIndexed { index, (_, relic) ->
             val name = relic.params.getValue(879) as String
             val sprite = (relic.params[884] ?: relic.params.getValue(881)) as Int
             // The stock tier lookups only recognize the original buff slots. Custom rows supply
@@ -63,12 +59,6 @@ internal object LeagueXRelicBuffs {
                 enum.copy(entries = layout.withIndex().associate { it.index to it.value }).encode()
             }
         } + structs
-    }
-
-    private fun buffId(catalogId: Int): Int {
-        val slot = catalogId - RELIC_CATALOG_BASE
-        require(slot in 0 until RELIC_COUNT_WITH_RETIRED) { "unexpected relic struct $catalogId" }
-        return RELIC_BUFF_BASE + slot
     }
 
     private fun Script.onlyRelicBuffs() {

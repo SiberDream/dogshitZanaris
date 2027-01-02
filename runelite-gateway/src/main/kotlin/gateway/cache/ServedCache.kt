@@ -68,7 +68,7 @@ class ServedCache(
         }
         for (reason in content.skipped + result.skipped) println("JS5: left out $reason")
         if (league == 9) ContentPatches.Result(
-            result.patches + ClientCachePatches.leagueXTaskCompletion + LeagueXRelicBuffs.patches(cache, content) + LeagueXRelics.patches,
+            result.patches + ClientCachePatches.leagueXTaskCompletion + LeagueXRelicBuffs.patches(cache, content) + LeagueXRelics.patches(content),
             result.skipped,
         )
         else result

@@ -49,6 +49,13 @@ cache (the Christmas Dinner's Blue Moon Inn scenery and guests) and the files a 
 [server/docs/definition-archives.md](../server/docs/definition-archives.md)). The startup log and
 each change print a `JS5:` line with what was patched.
 
+After changing a relic lineup, fully close and reopen RuneLite: logging out alone keeps the
+definitions already loaded by that client. League X imports can retain their native struct IDs;
+their selection highlights and buff bits follow their League X tier and slot. A gateway log
+containing `league content can't be read` means the new catalog was not installed, even when
+the game's `/api/league-content` endpoint returns the expected relics. Gateway code changes
+also require rebuilding the installed gateway distribution and restarting its service.
+
 Cache-based custom items such as Sage's greaves are served from `/api/custom-items` at their
 actual item IDs. RuneLite uses the base cache item's models and Wear action with the server's
 custom name and examine text, and sends the real item ID when you equip it.
