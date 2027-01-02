@@ -99,6 +99,7 @@ function character(name, profile, tier = 0, leagueType = 4) {
     const picks = {};
     for (let index = 0; index < tier; index++) picks[index] = 1;
     player.setAttribute("league:relics", picks);
+    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", 1);
   }
   hooks.onPlayerLogin({ player, username: name, isNewAccount: false, profile });
   return player;
@@ -212,6 +213,18 @@ test("scroll boxes: unlocked without a limit from tier 1; a main character keeps
   assert.deepEqual([none.unlocked, none.capacity], [false, null], "no relic yet");
   const main = boxes(character("main", "main"));
   assert.deepEqual([main.unlocked, main.capacity], [false, null]);
+});
+
+test("League X grants run energy and clue boxes at T1 and keeps boosted drops at T2", () => {
+  for (const tier of [0, 1, 2]) {
+    const player = character(`x-passives-${tier}`, "league-x", tier, 9);
+    assert.equal(modifiers.runEnergyDrain(player, 1), tier >= 1 ? 0 : 1);
+    const boxes = ask("treasure-trails:scroll-boxes", { player, unlocked: false, capacity: null });
+    assert.equal(boxes.unlocked, tier >= 1);
+    assert.equal(boxes.capacity, tier >= 1 ? Number.POSITIVE_INFINITY : null);
+    const drops = ask("npc-drops:chance", { player, source: "Abyssal demon", npc: null, npcId: null, rules: [] });
+    assert.equal(drops.rules[0]?.multiplier ?? 1, tier >= 2 ? 2 : 1);
+  }
 });
 
 test("boosted drops: the rule names the source's items at the tier's rate, for the character's league", () => {
@@ -852,11 +865,11 @@ test("combo boss drops: League X takes the chosen finished drops alongside the s
   assert.deepEqual(ask("npc-drops:roll", { player: players[6], drops: [{ itemId: core.ItemIdentifiers.COINS, amount: 500 }] }).drops[0], { itemId: core.ItemIdentifiers.COINS, amount: 500 }, "other loot is untouched");
 });
 
-test("League X converts the awarded item after the same drop-rate check as Reloaded", () => {
+test("League X shifts the inherited drop-rate tiers up by one", () => {
   const rule = require("../plugins/modes/league/BoostedDrops.LeagueMode").rule;
   for (const tier of [0, 2, 4, 6, 8]) {
     const reloaded = character(`chance4${tier}`, "league", tier, 4);
-    const leagueX = character(`chance9${tier}`, "league-x", tier, 9);
+    const leagueX = character(`chance9${tier}`, "league-x", tier ? tier + 1 : 0, 9);
     for (const [source, part] of [["Cerberus", "Eternal crystal"], ["Alchemical Hydra", "Hydra tail"],
       ["Doom of Mokhaiotl", "Mokhaiotl cloth"], ["Vorkath", "Vorkath's head"],
       ["Chambers of Xeric", "Twisted bow"], ["Theatre of Blood", "Scythe of vitur (uncharged)"],

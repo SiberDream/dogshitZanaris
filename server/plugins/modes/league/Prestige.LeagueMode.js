@@ -5,6 +5,7 @@ const Prestige = require("./PrestigeState.LeagueMode");
 const QuestRewards = require("./QuestRewards.LeagueMode");
 const PermanentAreas = require("../leagueareas/PermanentState.LeagueAreaUnlocks");
 const Relics = require("../leaguerelics/Common.LeagueRelics");
+const RelicUnlock = require("../leaguerelics/Unlock.LeagueRelics");
 const Tutorial = require("../../areas/tutorialisland/Common.TutorialIsland");
 const { starterBank } = require("./StarterKit.LeagueMode");
 const POUCHES = [
@@ -54,7 +55,7 @@ function requirements(player, goal) {
 
 function options(player, current) {
   const { tiers } = Relics.catalog(Common.leagueOf(player), Prestige.TYPE);
-  return tiers[current.count % tiers.length].relics.filter(relic =>
+  return tiers[current.relics.length % tiers.length].relics.filter(relic =>
     Relics.canPick(player, relic) && !current.relics.includes(relic.key));
 }
 
@@ -113,6 +114,7 @@ function saveReset(player, items, current, relic) {
     ...QuestRewards.acrossPrestige(player, original.attributes),
     [Common.LEAGUE_TYPE_ATTRIBUTE]: Prestige.TYPE,
     [Prestige.ATTRIBUTE]: { count: next, relics: [...current.relics, relic.key] },
+    [Prestige.CHOICE_VERSION_ATTRIBUTE]: Prestige.CHOICE_VERSION,
     [Tutorial.PROGRESS_ATTRIBUTE]: Tutorial.STEP.COMPLETED,
     [Tutorial.BANK_COINS_ATTRIBUTE]: true,
   });
@@ -193,7 +195,7 @@ function confirm(player, npc, expected, relic, fingerprint) {
   if (refusal) return player.sendMessage(refusal);
   const current = Prestige.state(player, Prestige.TYPE);
   const goal = Prestige.GOALS[current.count];
-  if (current.count !== expected || !goal || !options(player, current).includes(relic) ||
+  if (current.count !== expected || current.relics.length !== current.count || !goal || !options(player, current).includes(relic) ||
       requirements(player, goal).some(([, have, need]) => have < need)) return;
   const kept = inventoryFor(player, current.count + 1);
   if (kept.error) return closeWithMessage(player, kept.error);
@@ -256,6 +258,40 @@ function choose(player, npc, current) {
   });
 }
 
+/** Redeem one already-earned prestige selection. No character reset, point cost or new prestige. */
+function reclaim(player, npc) {
+  if (!canUseSage(player, npc)) return;
+  const current = Prestige.state(player, Prestige.TYPE);
+  if (current.relics.length >= current.count) return;
+  const relics = options(player, current);
+  const number = current.relics.length + 1;
+  const tier = (number - 1) % Relics.catalog(Common.leagueOf(player), Prestige.TYPE).tiers.length + 1;
+  menu(player, `Reclaim permanent relic ${number}/${current.count} (Tier ${tier})`, [...relics.map(relic => relic.name), "Cancel."], index => {
+    const relic = relics[index];
+    if (!relic || !canUseSage(player, npc)) return;
+    menu(player, `Permanently unlock ${relic.name}?`, ["Confirm permanent unlock.", "Cancel."], confirmIndex => {
+      if (confirmIndex !== 0 || !canUseSage(player, npc)) return;
+      const live = Prestige.state(player, Prestige.TYPE);
+      if (live.count !== current.count || live.relics.length !== current.relics.length ||
+          !options(player, live).includes(relic)) return;
+      player.setAttribute(Prestige.ATTRIBUTE, { count: live.count, relics: [...live.relics, relic.key] });
+      const tierIndex = tier - 1;
+      const row = Relics.catalog(Common.leagueOf(player), Prestige.TYPE).tiers[tierIndex];
+      if (row.relics[Relics.chosen(player)[tierIndex] - 1]?.key === relic.key) {
+        const picks = { ...Relics.savedPicks(player) };
+        delete picks[tierIndex];
+        player.setAttribute(Relics.RELICS_ATTRIBUTE, picks);
+      }
+      RelicUnlock.sendSelections(player);
+      Common.api.emitCustomEvent("league:relic-unlocked", { player, league: Common.leagueOf(player), relic: relic.key });
+      Common.api.emitCustomEvent("persistence:save", { player, reason: "league-x-permanent-relic-reclaim" });
+      player.sendMessage(`${relic.name} is permanently unlocked again. Ask the Sage for any missing relic items.`);
+      if (number < live.count) reclaim(player, npc);
+      else closeWithMessage(player, "All your permanent relic unlocks have been reclaimed.");
+    });
+  });
+}
+
 function open({ player, npc }) {
   if (!canUseSage(player, npc)) return;
   const current = Prestige.state(player, Prestige.TYPE);
@@ -269,13 +305,18 @@ function open({ player, npc }) {
   const chain = new Common.core.DialogueChainBuilder();
   chain.add(new Common.core.StatementDialogue(0, goal
     ? `Prestige ${current.count + 1}<br>${report.join("<br>")}`
-    : "You have reached Prestige 15. Reach tier 8 again to finish your relic collection."));
+    : `You have reached Prestige ${Prestige.GOALS.length}. Reach tier 9 again to finish your relic collection.`));
   if (goal) {
     chain.add(new Common.core.StatementDialogue(1,
       `Bring up to ${current.count + 1} occupied backpack slots. Full stacks count as one slot.<br>No noted items. Unequip everything and empty any containers you want to keep.`));
   }
   const choices = ["Show my permanent relics.", "Close."];
-  if (complete) choices.push("Choose a relic and review my prestige.");
+  const pending = current.relics.length < current.count;
+  if (pending) {
+    chain.add(new Common.core.StatementDialogue(chain.getDialogues().size,
+      `You have ${current.count - current.relics.length} permanent relic unlocks to reclaim. Your prestige and other progress are kept.`));
+    choices.push("Reclaim my permanent relic unlocks.");
+  } else if (complete) choices.push("Choose a relic and review my prestige.");
   menu(player, "League X prestige", choices, index => {
     if (index === 0) {
       const names = Relics.catalog(Common.leagueOf(player), Prestige.TYPE).tiers.flatMap(tier => tier.relics)
@@ -287,8 +328,8 @@ function open({ player, npc }) {
       if (names.length === 0) list.add(new Common.core.StatementDialogue(0, "You have no permanent relics yet."));
       player.getDialogueManager().startDialogues(list);
     }
-    if (index !== 2 || !complete) return;
-    const resume = () => choose(player, npc, current);
+    if (index !== 2 || (!complete && !pending)) return;
+    const resume = () => pending ? reclaim(player, npc) : choose(player, npc, current);
     const guard = { player, feature: "league-prestige", resume, locked: false };
     Common.api.emitCustomEvent("bank-pin:guard", guard);
     if (!guard.locked) resume();

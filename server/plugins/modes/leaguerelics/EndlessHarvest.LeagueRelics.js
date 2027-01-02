@@ -50,19 +50,21 @@ function gather(request) {
   }
   const left = Math.max(0, amount - request.stored);
   const extra = amount * (effect.multiplier - 1);
+  const output = request.product?.amount ?? 1;
   let placed = 0;
-  if (banks(player) && Common.bank(player, itemId, left + extra)) {
+  if (banks(player) && Common.bank(player, itemId, (left + extra) * output)) {
     request.stored = amount;
     placed = extra;
     bankedLine(request, itemId);
   } else {
-    placed = Math.max(0, Math.min(extra, player.getInventory().getAddableAmount(new core.Item(itemId, left + extra)) - left));
-    if (placed > 0) player.getInventory().adds(itemId, placed);
+    placed = Math.max(0, Math.min(extra, Math.floor(player.getInventory().getAddableAmount(new core.Item(itemId, (left + extra) * output)) / output) - left));
+    if (placed > 0) player.getInventory().adds(itemId, placed * output);
   }
   request.bonusAmount = (request.bonusAmount ?? 0) + placed;
   if (placed > 0 && xp > 0) player.getSkillManager().addExperiences(skill, (xp * placed) / amount);
   // What Infernal Gathering made of it (the bar, the cooked fish) pays its own XP for the extra too.
   if (placed > 0 && request.product?.xp > 0) player.getSkillManager().addExperiences(request.product.skill, request.product.xp * placed);
+  if (placed > 0 && request.product?.countMade) Common.api.emitCustomEvent("items:made", { player, itemId, amount: placed });
 }
 
 /**

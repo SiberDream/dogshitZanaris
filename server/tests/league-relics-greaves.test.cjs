@@ -93,8 +93,8 @@ test("Trickster's greaves give Agility XP at level 1 after League X prestige", (
     player.agility = 1;
     player.getProfile = () => "league-x";
     const attributes = {
-      "league:relics": { 0: 3 },
-      "league-x:prestige": { count: 1, relics: ["production-prodigy"] },
+      "league:relics": { 1: 3 },
+      "league-x:prestige": { count: 1, relics: ["power-miner"] },
     };
     player.getAttribute = (key) => attributes[key];
     CornerCutter.watch({ player });
@@ -113,7 +113,7 @@ test("League X Trickster's greaves keep granting XP after a quest cancels the pl
   t.after(() => { league = 5; });
   const player = runner();
   player.getProfile = () => "league-x";
-  player.getAttribute = (key) => key === "league:relics" ? { 0: 3 } : undefined;
+  player.getAttribute = (key) => key === "league:relics" ? { 1: 3 } : undefined;
   t.after(() => {
     player.isRegistered = () => false;
     TaskManager.process();

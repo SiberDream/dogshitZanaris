@@ -37,11 +37,12 @@ module.exports = {
     require("./leaguerelics/Woodsman.LeagueRelics")(api);
     // Before Endless Harvest: its doubling banks what Infernal Gathering has burnt, smelted or cooked.
     require("./leaguerelics/InfernalGathering.LeagueRelics")(api);
-    require("./leaguerelics/EndlessHarvest.LeagueRelics")(api);
     require("./leaguerelics/Trickster.LeagueRelics")(api);
     require("./leaguerelics/PowerMiner.LeagueRelics")(api);
     require("./leaguerelics/Lumberjack.LeagueRelics")(api);
     require("./leaguerelics/AnimalWrangler.LeagueRelics")(api);
+    // Process Echo tool gathers before Endless Harvest doubles and banks their product.
+    require("./leaguerelics/EndlessHarvest.LeagueRelics")(api);
     require("./leaguerelics/CornerCutter.LeagueRelics")(api);
     require("./leaguerelics/DodgyDeals.LeagueRelics")(api);
     require("./leaguerelics/ProductionProdigy.LeagueRelics")(api);

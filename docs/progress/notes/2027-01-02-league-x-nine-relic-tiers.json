@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2027-01-02, feat/league-x-tool-relics: League X adopts the existing L5 Power Miner, Lumberjack and Animal Wrangler as T1, removes Infernal Gathering from this custom season, and shifts the old tiers and passive milestones to T2-T9. Unlimited run energy and stackable clue boxes unlock at T1, while T2 retains its 2x boosted drops. Custom cumulative costs end at 25,000. Prestige extends to 17; a versioned login migration resets relic selections while retaining earned prestige and other progress. The Sage restores permanent selections in the new tier order, resumably and without a character reset. Browser and native selection helpers support nine tiers, and Echo tools compose with Endless Harvest. Verified: 407 affected server tests, client typechecking, browser CS2 tests, native gateway tests and the content-progress validator pass. A live agent-MCP check restored a Prestige 2 character across a logout during reclaim while preserving coins and Attack level. Native T9 visual layout still needs a human client pass. Evidence: server/docs/leagues.md and the listed regression tests. This is requested custom-mode behavior, not an OSRS parity claim; the existing task statuses and historical parity gaps are unchanged.",
+  "implementedIn": [
+    "server/tests/league-x-prestige.test.cjs",
+    "client/tests/league-x-relics.test.ts",
+    "runelite-gateway/src/main/kotlin/gateway/cache/LeagueXRelics.kt"
+  ]
+}

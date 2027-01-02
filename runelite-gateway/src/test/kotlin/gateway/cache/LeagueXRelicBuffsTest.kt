@@ -7,6 +7,24 @@ import org.junit.jupiter.api.Test
 
 class LeagueXRelicBuffsTest {
     @Test
+    fun `ninth tier relics have buff rows and both selection helpers are extended`() {
+        val cache = TestCache.cache
+        val content = ContentData(
+            listOf(ContentData.StructRow(204126, mapOf(879 to "Guardian", 884 to 1))),
+            listOf(ContentData.EnumRow(204038, 'i', -1, mapOf(3 to 204126))),
+            emptyList(),
+        )
+        val patches = LeagueXRelicBuffs.patches(cache, content)
+        assertTrue(patches.any { it.archive == 2 && it.group == StructTypes.STRUCT_GROUP && it.file == 209626 })
+        assertTrue(VarTypes(cache).hasVarp(LeagueXRelics.SELECTED_TIERS_VARP))
+        assertTrue(VarTypes.VARP_ROOM > LeagueXRelics.SELECTED_TIERS_VARP)
+        for (patch in LeagueXRelics.patches) {
+            val stock = cache.file(patch.archive, patch.group, patch.file)!!
+            assertTrue(patch.change(stock).size > stock.size)
+        }
+    }
+
+    @Test
     fun `both same-tier relics get native buff slots in both layouts`() {
         val cache = TestCache.cache
         val content = ContentData(

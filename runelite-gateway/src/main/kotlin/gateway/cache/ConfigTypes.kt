@@ -21,7 +21,7 @@ class VarTypes(cache: Cache, private val archived: () -> Map<Int, Varbit> = { em
     /** Whether the served cache allocates [varp] for a stock, archived or custom value. */
     fun hasVarp(varp: Int): Boolean = varp in 0 until varpCount ||
         varp in ClientCachePatches.leagueXTaskCompletionVarps ||
-        varp == LeagueXRelicBuffs.ACTIVE_RELICS_VARP || archived().values.any { it.varp == varp }
+        varp == LeagueXRelicBuffs.ACTIVE_RELICS_VARP || varp == LeagueXRelics.SELECTED_TIERS_VARP || archived().values.any { it.varp == varp }
 
     companion object {
         private const val CONFIG_ARCHIVE = 2
@@ -29,7 +29,7 @@ class VarTypes(cache: Cache, private val archived: () -> Map<Int, Varbit> = { em
         const val VARBIT_GROUP = 14
 
         /** Varps the served cache makes the client allocate ([ClientCachePatches]), past the cache's own. */
-        const val VARP_ROOM = 6402
+        const val VARP_ROOM = 6403
 
         fun decode(data: ByteArray): Varbit {
             val buffer = ByteBuffer.wrap(data)

@@ -152,6 +152,42 @@ const ANIMAL_WRANGLER = { 0: 3 };
 const CORNER_CUTTER = { 1: 1 };
 const DODGY_DEALS = { 1: 3 };
 
+test("League X L5 tools process Endless Harvest's doubled resources once with both sets of XP", () => {
+  const make = (name, slot, tool) => {
+    const p = character(name, "league-x", {}, 9);
+    p.setAttribute("league:relics", { 0: slot, 1: 1 });
+    p.getInventory().adds(I[tool], 1);
+    return p;
+  };
+  const miner = make("lx-miner", 1, "ECHO_PICKAXE");
+  let before = xp(miner, Skill.SMITHING);
+  gather(miner, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.equal(banked(miner, I.STEEL_BAR), 2);
+  assert.equal(banked(miner, I.IRON_ORE), 0);
+  assert.equal(xp(miner, Skill.SMITHING) - before, 17.5 * 2);
+  assert.equal(gather(miner, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.TIN_ORE, "the L5 mapping keeps tin raw");
+
+  const logger = make("lx-logger", 2, "ECHO_AXE");
+  before = xp(logger, Skill.FIREMAKING);
+  gather(logger, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.equal(xp(logger, Skill.FIREMAKING) - before, 40 * 2);
+  assert.equal(banked(logger, I.LOGS), 0);
+  itemActions.get("Echo axe").Toggle({ player: logger });
+  before = xp(logger, Skill.FLETCHING);
+  gather(logger, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.equal(banked(logger, I.ARROW_SHAFT), 30);
+  assert.equal(xp(logger, Skill.FLETCHING) - before, 5 * 2);
+  assert.equal(banked(logger, I.LOGS), 0);
+
+  const fisher = make("lx-fisher", 3, "ECHO_HARPOON");
+  Math.random = () => 0;
+  before = xp(fisher, Skill.COOKING);
+  gather(fisher, I.RAW_SHRIMPS, 1, Skill.FISHING, 10);
+  assert.equal(banked(fisher, I.SHRIMPS), 2);
+  assert.equal(banked(fisher, I.RAW_SHRIMPS), 0);
+  assert.equal(xp(fisher, Skill.COOKING) - before, 30 * 2);
+});
+
 test("the skills' lookups: a bar only for a recipe's main ore, shafts only for an arrow-shaft log", () => {
   const bar = (oreId) => emit("smithing:bar-for-ore", { oreId, barId: null, xp: null }).barId;
   assert.equal(bar(I.IRON_ORE), I.IRON_BAR);
@@ -956,7 +992,7 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
   assert.equal(catches(Fishing.TOOLS.NET), 1, "and it cooks there");
 });
 
-test("Infernal Gathering: tin becomes bronze in Trailblazer (2020) and League X", () => {
+test("Infernal Gathering: tin becomes bronze in Trailblazer (2020); League X has retired the relic", () => {
   const tin = (league) => {
     const player = character(`ig-tin-${league}`, league === 9 ? "league-x" : "league", { 4: league === 2 ? 2 : 3 }, league);
     player.getInventory().adds(TRAILBLAZER.pickaxe, 1);
@@ -973,11 +1009,9 @@ test("Infernal Gathering: tin becomes bronze in Trailblazer (2020) and League X"
 
   const leagueX = tin(9);
   const leagueXXp = xp(leagueX, Skill.SMITHING);
-  assert.equal(gather(leagueX, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.BRONZE_BAR);
-  assert.equal(leagueX.getInventory().getAmount(I.BRONZE_BAR), 1);
-  assert.ok(xp(leagueX, Skill.SMITHING) > leagueXXp);
-  itemActions.get("Trailblazer pickaxe").Toggle({ player: leagueX });
-  assert.equal(gather(leagueX, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.TIN_ORE, "tin stays raw with smelting toggled off");
+  assert.equal(gather(leagueX, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.TIN_ORE);
+  assert.equal(leagueX.getInventory().getAmount(I.BRONZE_BAR), 0);
+  assert.equal(xp(leagueX, Skill.SMITHING), leagueXXp);
 });
 
 test("Infernal Gathering (Trailblazer League 2020): the same tools burn, smelt and cook; the relic grants them at a bank", () => {

@@ -35,10 +35,13 @@ function gather(request) {
     const fire = { logId: itemId, xp: null };
     api.emitCustomEvent("firemaking:log-xp", fire);
     if (fire.xp > 0) {
-      player.getSkillManager().addExperiences(core.Skill.FIREMAKING, fire.xp * logs);
+      const harvest = Common.data.effects.endlessHarvest;
+      const sets = Common.effectActive(player, harvest) ? harvest.multiplier : 1;
+      player.getSkillManager().addExperiences(core.Skill.FIREMAKING, fire.xp * logs * sets);
       request.stored = amount;
+      request.consumed = true;
       // The Burn tasks hear the logs, as the Echo harpoon's cooked catch is heard (rsprox 227/910440), and as the Echo axe's burnt maple log is (rsprox 234/3275 tick 5802: league_task_burn_maple_logs goes from 0 to 1 on the tick it burns).
-      api.emitCustomEvent("league:log-burnt", { player, itemId, amount: logs, tasks: true });
+      api.emitCustomEvent("league:log-burnt", { player, itemId, amount: logs * sets, tasks: true });
       return;
     }
   }
@@ -48,6 +51,8 @@ function gather(request) {
     if (shafts.itemId && Common.bank(player, shafts.itemId, shafts.amount * logs)) {
       player.getSkillManager().addExperiences(core.Skill.FLETCHING, shafts.xp * logs);
       request.stored = amount;
+      request.itemId = shafts.itemId;
+      request.product = { skill: core.Skill.FLETCHING, xp: shafts.xp, amount: shafts.amount };
       return;
     }
   }

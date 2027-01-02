@@ -21,7 +21,7 @@ function relicCommand({ player, parts }) {
       return true;
     }
     const tier = Number(target);
-    if (parts.length !== 3 || !Number.isInteger(tier) || tier < 1 || tier > Common.catalog(type).tiers.length) {
+    if (parts.length !== 3 || !Number.isInteger(tier) || tier < 1 || tier > Common.catalog(type, Common.seasonOf(player)).tiers.length) {
       player.sendMessage(Common.message("relicUsage"));
       return true;
     }
@@ -42,7 +42,7 @@ function relicCommand({ player, parts }) {
   }
   const tier = Number(parts[1]);
   const slot = Number(parts[2]);
-  if (!Number.isInteger(tier) || tier < 1 || tier > 8 || !Number.isInteger(slot) || slot < 1 || slot > 3) {
+  if (!Number.isInteger(tier) || tier < 1 || tier > Common.catalog(type, Common.seasonOf(player)).tiers.length || !Number.isInteger(slot) || slot < 1 || slot > 3) {
     player.sendMessage(Common.message("relicUsage"));
     return true;
   }
@@ -53,7 +53,7 @@ function relicCommand({ player, parts }) {
 function unlockAllTiers(request) {
   const { player } = request;
   const type = Common.leagueOf(player);
-  const tiers = type === null ? [] : Common.catalog(type)?.tiers ?? [];
+  const tiers = type === null ? [] : Common.catalog(type, Common.seasonOf(player))?.tiers ?? [];
   if (!tiers.length) return;
   const needed = Math.max(...tiers.map((tier) => tier.cost | 0)) - Common.points(player);
   if (needed > 0) {

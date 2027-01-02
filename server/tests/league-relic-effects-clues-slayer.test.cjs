@@ -130,7 +130,9 @@ function character(name, profile, picks = {}, leagueType = 4) {
   player.sendMessage = (message) => player.messages.push(message);
   if (profile === "league" || profile === "league-x") {
     player.setAttribute("league:type", leagueType);
-    player.setAttribute("league:relics", picks);
+    // These fixtures use pre-insertion tier indices; migrate them to the current League X catalog.
+    player.setAttribute("league:relics", leagueType === 9 ? Object.fromEntries(Object.entries(picks).map(([tier, slot]) => [Number(tier) + 1, slot])) : picks);
+    if (leagueType === 9) player.setAttribute("league-x:relic-choice-version", 1);
   }
   hooks.onPlayerLogin({ player, username: name, isNewAccount: false, profile });
   return player;

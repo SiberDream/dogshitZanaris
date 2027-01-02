@@ -85,14 +85,24 @@ function leagueOf(player) {
 
 function league(type) {
   const variant = variants[type];
-  if (variant) return { ...data.leagues[variant.baseType], ...variant };
+  if (variant) {
+    const base = data.leagues[variant.baseType];
+    const shift = variant.relicTierShift ?? 0;
+    const shiftTiers = tiers => Object.fromEntries(Object.entries(tiers ?? {}).map(([tier, value]) => [Number(tier) + shift, value]));
+    return { ...base, ...variant, xpMultiplier: { ...base.xpMultiplier, fromTier: shiftTiers(base.xpMultiplier.fromTier) } };
+  }
   return data.leagues[type] ?? null;
 }
 
 /** A season's tier passives, including any additions to its base league's rules. */
 function passives(type) {
   const rules = league(type);
-  const base = rules?.passives ?? {};
+  const shift = rules?.relicTierShift ?? 0;
+  const base = Object.fromEntries(Object.entries(rules?.passives ?? {}).map(([key, entry]) => [key, {
+    ...entry,
+    fromTier: typeof entry.fromTier === "number" ? entry.fromTier + shift
+      : Object.fromEntries(Object.entries(entry.fromTier ?? {}).map(([tier, value]) => [Number(tier) + shift, value])),
+  }]));
   return rules?.passiveOverrides ? { ...base, ...rules.passiveOverrides } : base;
 }
 

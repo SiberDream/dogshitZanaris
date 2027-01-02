@@ -8,7 +8,7 @@ internal object LeagueXRelicBuffs {
     const val ACTIVE_RELICS_VARP = 6399 // Unlock.LeagueRelics.js
     private const val RELIC_BUFF_BASE = 209600
     private const val RELIC_CATALOG_BASE = 204100
-    private const val RELIC_COUNT_WITH_RETIRED = 24
+    private const val RELIC_COUNT_WITH_RETIRED = 27
     private const val CONFIG_ARCHIVE = 2
     private const val CLIENT_SCRIPTS = 12
     private const val BUFF_VALUE = 5923
@@ -23,7 +23,7 @@ internal object LeagueXRelicBuffs {
     private const val DISPLAY_RELICS_SETTINGS_VARP = 1734
 
     fun patches(cache: Cache, content: ContentData): List<FilePatch> {
-        val listed = content.enums.asSequence().filter { it.id in 204030..204037 }
+        val listed = content.enums.asSequence().filter { it.id in 204030..204038 }
             .flatMap { it.entries.values.asSequence().filterIsInstance<Int>() }.toSet()
         if (listed.isEmpty()) return emptyList()
         val catalog = content.structs.filter { it.id in listed }.sortedBy { it.id }

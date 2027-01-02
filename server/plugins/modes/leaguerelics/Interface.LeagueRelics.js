@@ -52,7 +52,8 @@ function open({ player }) {
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(ui().modalSize[0], ui().modalSize[1]);
   sender.sendInterface(group);
-  sender.sendInterfaceFlagsRange(Unlock.uid(group, clickzones), clickzoneSlots[0], clickzoneSlots[1], FLAG_OP1);
+  const slots = Common.catalog(type, Common.seasonOf(player)).tiers.flatMap(tier => tier.relics).filter(relic => Common.canPick(player, relic)).length;
+  sender.sendInterfaceFlagsRange(Unlock.uid(group, clickzones), clickzoneSlots[0], Math.max(clickzoneSlots[1], slots - 1), FLAG_OP1);
   sender.sendInterfaceFlagsRange(Unlock.uid(group, menuFrame), menuFrameSlots[0], menuFrameSlots[1], FLAG_OP1);
   sender.sendInterfaceFlagsRange(Unlock.uid(group, ui().toggles), -1, -1, FLAG_SCRIPT_TRIGGER);
   viewing.set(player, { relic: null, bankOpen });

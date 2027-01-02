@@ -11,7 +11,7 @@ const Prestige = require("../league/PrestigeState.LeagueMode");
 /** Chosen relics: tier index (0-7) -> slot (1-3). */
 const RELICS_ATTRIBUTE = "league:relics";
 const PRESTIGE_EXTRA_ATTRIBUTE = "league-x:prestige-extra-relic";
-const CARRY_FROM_TIER = 2;
+const CARRY_FROM_TIER = 3; // League X's Banker's Note / Fire Sale tier.
 
 let api = null;
 let core = null;
@@ -121,7 +121,7 @@ function catalog(type, season = type) {
     if (!variantCatalogs.has(season)) {
       const tiers = row.tiers.map((tier) => ({
         ...tier,
-        relics: tier.relics.map((relic) => {
+        relics: tier.relics.filter(relic => !variant.removedRelics?.includes(relic.key)).map((relic) => {
           const replacement = variant.relicReplacements[relic.key];
           if (!replacement) return relic;
           const source = catalog(replacement.sourceType);
@@ -130,6 +130,15 @@ function catalog(type, season = type) {
           return { ...imported, iconSprite: source.iconSprite, replaces: relic.key };
         }),
       }));
+      if (variant.relicStarterTier) {
+        const source = catalog(variant.relicStarterTier.sourceType);
+        const starter = source.tiers[variant.relicStarterTier.tier];
+        tiers.unshift({ ...starter, passive: "", relics: starter.relics.map(relic => ({ ...relic, iconSprite: source.iconSprite })) });
+      }
+      tiers.forEach((tier, index) => {
+        if (variant.relicTierCosts) tier.cost = variant.relicTierCosts[index];
+        tier.passive = variant.relicTierPassives?.[index] ?? tier.passive;
+      });
       variantCatalogs.set(season, { ...row, tiers });
     }
     return variantCatalogs.get(season);
@@ -194,6 +203,10 @@ function canPick(player, relic) {
   return !!relic && !retiredRelics(seasonOf(player)).includes(relic.key);
 }
 
+function tierShift(season) {
+  return variants[season]?.relicTierShift ?? 0;
+}
+
 function points(player) {
   const query = { player, points: 0, tasks: 0 };
   api.emitCustomEvent("league:points", query);
@@ -203,8 +216,11 @@ function points(player) {
 /** The highest tier index chosen, or -1. */
 function highestTier(player) {
   const season = seasonOf(player);
-  const highest = Object.keys(chosen(player, season)).reduce((value, tier) => Math.max(value, Number(tier)), -1);
-  return earnedPrestigeTier(player, CARRY_FROM_TIER, season) ? Math.max(highest, CARRY_FROM_TIER) : highest;
+  let highest = Object.keys(chosen(player, season)).reduce((value, tier) => Math.max(value, Number(tier)), -1);
+  if (permanentKeys(player, season).length) catalog(leagueOf(player), season).tiers.forEach((_row, tier) => {
+    if (earnedPrestigeTier(player, tier, season)) highest = Math.max(highest, tier);
+  });
+  return highest;
 }
 
 function permanentKeys(player, season = seasonOf(player)) {
@@ -460,7 +476,7 @@ module.exports = {
   processedHasRoom, deliverProcessed,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,
   RELICS_ATTRIBUTE, savedPicks, structIds, canPick, seasonOf, retiredRelics,
-  PRESTIGE_EXTRA_ATTRIBUTE, permanentKeys, prestigeTierOwned, earnedPrestigeTier, prestigeExtra, canSpendCarry,
+  PRESTIGE_EXTRA_ATTRIBUTE, permanentKeys, prestigeTierOwned, earnedPrestigeTier, prestigeExtra, canSpendCarry, tierShift, CARRY_FROM_TIER,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

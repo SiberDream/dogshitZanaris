@@ -9,6 +9,7 @@ const Prestige = require("../league/PrestigeState.LeagueMode");
 
 // Read by the League X gateway's native Display Relics buff rows.
 const LEAGUE_X_RELICS_VARP = 6399;
+const LEAGUE_X_TIERS_VARP = 6402;
 
 function uid(group, child) {
   return (group << 16) | child;
@@ -51,6 +52,11 @@ function sendSelections(player) {
       }
     }));
     sender.sendConfig(LEAGUE_X_RELICS_VARP, active);
+    let selected = 0;
+    Common.catalog(type, season).tiers.forEach((_tier, index) => {
+      if (picks[index] !== undefined || Common.earnedPrestigeTier(player, index)) selected |= 1 << index;
+    });
+    sender.sendConfig(LEAGUE_X_TIERS_VARP, selected);
   }
   sender.sendVarbit(Common.data.lastViewedVarbit, 0);
 }
@@ -81,7 +87,7 @@ function itemsForPick(player, relic) {
   const items = grantedItems(relic);
   const retired = Common.retiredRelics(Common.seasonOf(player));
   if (items.length === 0 || retired.length === 0) return items;
-  const tier = Common.catalog(Common.leagueOf(player))?.tiers.find(({ relics }) => relics.includes(relic));
+  const tier = Common.catalog(Common.leagueOf(player), Common.seasonOf(player))?.tiers.find(({ relics }) => relics.includes(relic));
   const shared = tier?.relics.filter(({ key }) => retired.includes(key)).flatMap(grantedItems) ?? [];
   return items.filter((id) => !shared.includes(id) || !Common.core.Bank.owns(player, id));
 }
@@ -172,7 +178,7 @@ function refusal(player, type, tier, slot, bankOpen) {
   const picked = Common.chosen(player)[tier];
   if (Common.permanentKeys(player).includes(relic.key) || picked === slot ||
       (picked !== undefined && !Common.canSpendCarry(player, tier))) return "alreadyChosen";
-  if (Common.points(player) < Common.catalog(type).tiers[tier].cost) return "notEnoughPoints";
+  if (Common.points(player) < Common.catalog(type, Common.seasonOf(player)).tiers[tier].cost) return "notEnoughPoints";
   if (relic.requiresBank && grantedItems(relic).length > 0 && !mayReceiveItems(player, type, bankOpen)) return "needsBank";
   if (!canDeliver(player, relic)) return "noRoom";
   return null;
@@ -253,7 +259,7 @@ function present(player, type, varbit, slot) {
   const { Animation, Graphic } = Common.core;
   const { interface: ui } = Common.data;
   const sender = player.getPacketSender();
-  sender.sendVarbit(varbit, slot);
+  if (varbit !== undefined) sender.sendVarbit(varbit, slot);
   player.performAnimation(new Animation(ui.unlockAnimation));
   player.performGraphic(new Graphic(Common.league(type).unlockSpotanim, 0, ui.unlockGraphicHeight));
   sender.sendInterfaceRemoval();
@@ -318,7 +324,7 @@ function unlock(player, tier, slot, { bankOpen = Common.core.Bank.isOpen(player)
   announce(player, type, relic);
   if (Common.seasonOf(player) === Prestige.TYPE) {
     sendSelections(player);
-    if (Common.canSpendCarry(player, tier)) player.sendMessage("Your unused tier 3 pick can unlock another tier 8 relic.");
+    if (Common.canSpendCarry(player, tier)) player.sendMessage("Your unused tier 4 pick can unlock another tier 9 relic.");
   }
   if (relic.key === Common.data.effects.reloaded?.key && holdsReloaded(type, Common.chosen(player))) offerRepick(player, type, tier);
   Common.api.emitCustomEvent("league:relic-unlocked", { player, league: type, tier, slot, relic: relic.key });
@@ -348,6 +354,7 @@ function pointsChanged({ player, points, previous }) {
 }
 
 function login({ player }) {
+  migrateChoices(player);
   const retired = Common.retiredRelics(Common.seasonOf(player));
   const removed = [];
   if (retired.length > 0) {
@@ -368,6 +375,25 @@ function login({ player }) {
     player.sendMessage(`Your Tier ${tier} ${name} choice was retired. Choose a new Tier ${tier} relic in the Leagues menu.`);
   }
   Common.api.emitCustomEvent("persistence:save", { player, reason: "league-retired-relic-pick" });
+}
+
+/** A versioned login migration: keep earned prestige, but reselect under the new tier order. */
+function migrateChoices(player) {
+  if (Common.seasonOf(player) !== Prestige.TYPE ||
+      player.getAttribute(Prestige.CHOICE_VERSION_ATTRIBUTE) === Prestige.CHOICE_VERSION) return;
+  const current = Prestige.state(player, Prestige.TYPE);
+  if (player.getAttribute(Prestige.ATTRIBUTE) && current.count === 0) {
+    player.sendMessage("Your prestige record could not be read. Ask the server owner before reclaiming relics.");
+    return;
+  }
+  const hadChoices = Object.keys(Common.savedPicks(player)).length > 0 || current.count > 0;
+  if (current.count > 0) player.setAttribute(Prestige.ATTRIBUTE, { count: current.count, relics: [] });
+  player.setAttribute(Prestige.CHOICE_VERSION_ATTRIBUTE, Prestige.CHOICE_VERSION);
+  reset(player, undefined, { removeItems: true });
+  if (hadChoices) {
+    player.sendMessage("League X now has nine relic tiers. Your relic choices have been reset; your other progress is kept.");
+    if (current.count > 0) player.sendMessage(`Speak to the Sage about League X prestige to reclaim your ${current.count} permanent relic unlocks.`);
+  }
 }
 
 /** `league:highest-tier` { player } -> tier: the highest tier index chosen (LeagueMode's XP rate reads it). */
@@ -404,7 +430,7 @@ function reset(player, tier, { removeItems = false } = {}) {
   if (tier !== undefined && picks[tier] === undefined && extra?.tier !== tier) return false;
   delete picks[tier];
   player.setAttribute(Common.RELICS_ATTRIBUTE, picks);
-  if (tier === undefined || tier === (Common.catalog(type)?.tiers.length ?? 0) - 1) {
+  if (tier === undefined || tier === (Common.catalog(type, Common.seasonOf(player))?.tiers.length ?? 0) - 1) {
     player.setAttribute(Common.PRESTIGE_EXTRA_ATTRIBUTE, null);
   }
   if (tier === undefined || (extra && (extra.tier === tier || !holdsReloaded(type, Common.chosen(player))))) {
@@ -424,7 +450,8 @@ const NOT_RELIC_ITEMS = new Set(["rune pouch"]);
 function removeRelicItems(player, type) {
   const { ItemDefinition } = Common.core;
   const nameOf = id => String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
-  const relics = Common.catalog(type, Common.seasonOf(player)).tiers.flatMap(tier => tier.relics);
+  // Include the base catalog so retired Infernal tools are removed during the nine-tier migration.
+  const relics = [...Common.catalog(type, Common.seasonOf(player)).tiers, ...Common.catalog(type).tiers].flatMap(tier => tier.relics);
   const permanent = Common.permanentKeys(player);
   const retained = new Set(relics.filter(relic => permanent.includes(relic.key)).flatMap(grantedItems));
   const retainedNames = new Set([...retained].map(nameOf));
@@ -478,6 +505,7 @@ module.exports = function attach(api) {
   api.persistAttribute(Common.RELICS_ATTRIBUTE, {});
   api.persistAttribute(Common.RELOADED_ATTRIBUTE, null);
   api.persistAttribute(Common.PRESTIGE_EXTRA_ATTRIBUTE, null);
+  api.persistAttribute(Prestige.CHOICE_VERSION_ATTRIBUTE, 0);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("league:points-changed", pointsChanged);
   api.onCustomEvent("league:highest-tier", answerHighestTier);
@@ -492,3 +520,4 @@ module.exports.reloadedRefusal = reloadedRefusal;
 module.exports.uid = uid;
 module.exports.grantedItems = grantedItems;
 module.exports.sendSelections = sendSelections;
+module.exports.migrateChoices = migrateChoices;

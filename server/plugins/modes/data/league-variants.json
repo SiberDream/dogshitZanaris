@@ -3,6 +3,14 @@
     "name": "League X",
     "profile": "league-x",
     "baseType": 4,
+    "relicTierShift": 1,
+    "relicStarterTier": { "sourceType": 5, "tier": 0 },
+    "removedRelics": ["infernal-gathering"],
+    "relicTierCosts": [0, 500, 1100, 1800, 3100, 5500, 9800, 16800, 25000],
+    "relicTierPassives": {
+      "0": "- Run energy is never drained whilst running.<br><br>- All clue scrolls will drop as stackable scroll boxes, limited to steps in unlocked regions.",
+      "1": "- Items from eligible sources will be 2x as common."
+    },
     "startQuests": ["Desert Treasure II - The Fallen Empire"],
     "questAvailabilityEnum": -1,
     "retiredRelics": ["crystal-of-memories", "treasure-seeker-preview"],
@@ -10,6 +18,8 @@
       "crystal-of-memories": { "sourceType": 5, "key": "clue-compass" }
     },
     "passiveOverrides": {
+      "runEnergy": { "fromTier": 1 },
+      "scrollBoxes": { "fromTier": 1 },
       "synapseInstant": { "fromTier": 0 },
       "scytheBloodRunes": { "fromTier": 0, "runesPerCharge": 3 },
       "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 }

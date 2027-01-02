@@ -89,16 +89,34 @@ League hooks, `league` is the rules type (4 for League X) and `leagueType` is th
 season identity (9 for League X). The client uses the stock rules type for the
 cache's interfaces and receives the custom name as a content override.
 
-League X offers Fairy's Flight, Globetrotter and Clue Compass at Tier 2, and Banker's Note and
-Fire Sale at Tier 3. Login clears a retired Tier 2 Crystal of Memories or
-Tier 3 Treasure Seeker pick so the player can choose again. Other picks and
-granted items carry over. The Crystal of Memories is the Tier 3 passive and
-requires a Tier 3 pick to use. Claiming Tier 3 gives a crystal if the player
-doesn't already have one. Tier 5 still offers Treasure Seeker.
+League X has nine relic tiers. Tier 1 offers Raging Echoes' Power Miner, Lumberjack and
+Animal Wrangler with their original L5 effects. The former eight tiers move up one;
+Infernal Gathering is removed from League X, leaving Treasure Seeker and Bloodthirsty
+at Tier 6. Other seasons keep their own catalogs and effects.
+
+The cumulative point costs are **0, 500, 1,100, 1,800, 3,100, 5,500, 9,800, 16,800 and
+25,000**. These are League X's custom adaptation of Reloaded's curve. XP and drop-rate
+passive milestones also move up one tier; the starting XP rate remains 5x.
+Unlimited run energy and stackable clue-scroll boxes instead unlock at Tier 1;
+Tier 2 keeps the initial 2x boosted-drop passive.
+Fairy's Flight, Globetrotter and Clue Compass are now Tier 3. Banker's Note and Fire Sale
+are Tier 4. The Crystal of Memories passive requires a Tier 4 choice, or the tier's point
+threshold when both relics are permanent. The Sage supplies its missing items.
+
+On the first login after the nine-tier update, a versioned migration resets current-run
+relic choices, permanent relic selections and the extra carried pick. It removes the
+old relic tools, including Infernal Gathering's tools, while preserving ordinary rune
+pouches, prestige count, points, levels, quests, areas and other character progress.
+The migration runs once per character and is preserved through subsequent prestiges.
+Reclaim permanent choices through **The Sage → League X prestige → Reclaim my permanent
+relic unlocks**. Each earned prestige grants one selection in the new tier sequence.
+Reclaiming costs no points, does not reset the character and can be resumed after logout.
+Collect missing relic items from the Sage's usual collection option. Finish reclaiming
+before starting another prestige.
 
 League X's Treasure Seeker also raises existing pickpocket clue rolls to at least 1 in 15 per
 successful pickpocket, adopting the reported Raging Echoes behaviour. It applies both to the
-current Tier 5 choice and to a permanently unlocked prestige relic, once even when held both
+current Tier 6 choice and to a permanently unlocked prestige relic, once even when held both
 ways. Faster clue rates stay faster, and NPCs without a pickpocket clue row gain none. Clue
 quantity, capacity and scroll-box conversion are unchanged. Other league seasons keep their
 existing pickpocket rates.
@@ -163,8 +181,8 @@ colours and screens here but no relic, area or task catalogs yet.
 
 Talk to the Sage in the Lumbridge Castle courtyard and choose **League X prestige**.
 The Sage shows the requirements and current-run progress for your next prestige. The
-[15 goals](../plugins/modes/data/league-x-prestige.json) use League points, base skill
-levels and, for Prestige 15, one kill in each of League X's ten Echo encounters.
+[17 goals](../plugins/modes/data/league-x-prestige.json) use League points, base skill
+levels and, for Prestige 17, one kill in each of League X's ten Echo encounters.
 The two Echoes in Varlamore count separately. Sailing is excluded from all skill
 requirements. Permanent areas let you reach all ten Echoes in a single run.
 
@@ -211,14 +229,15 @@ handler. Quests that give items earlier or hand out optional rewards through lat
 dialogue need their own reward declaration. Fairytale II's lamp and the Fremennik Isles'
 combat XP choices have explicit support.
 
-The first eight prestiges unlock one permanent relic from tiers one through eight.
-Prestige 9 returns to tier one. These relics are active immediately when you log back
+The first nine prestiges unlock one permanent relic from tiers one through nine.
+Prestige 10 returns to tier one. These relics are active immediately when you log back
 in and are highlighted in the relic menu. RuneLite's Display Relics buff bar includes
 both permanent relics and picks for the current run. The Sage can supply their associated items.
 Progress still earns the regular
 tier passives and a choice from each tier where there is another relic to unlock.
-Once both tier 3 relics are permanent, its unused pick can be spent at tier 8
-after the regular tier 8 choice. On the final run this unlocks all 23 relics.
+Once both tier 4 relics are permanent, its unused pick can be spent at tier 9
+after the regular tier 9 choice. After Prestige 17 this unlocks all 25 relics on the
+final run. Fully permanent tiers still earn their passives at their point thresholds.
 Each prestige adds +1x to the league XP multiplier. Use `::rate` to see the
 effective rates after the world rate and other XP multipliers.
 

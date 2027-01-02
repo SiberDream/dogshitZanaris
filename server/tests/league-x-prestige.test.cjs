@@ -166,12 +166,12 @@ test("leaguereset replaces all gameplay progress, preserves credentials and rank
   p.setPasswordHashWithSalt("test-salt:hash");
   p.setRights(core.PlayerRights.DEVELOPER);
   p.setAttribute("login:tokens", [{ hash: "remembered", expires: Date.now() + 60000 }]);
-  p.setAttribute(ATTRIBUTE, { count: 2, relics: ["endless-harvest", "fairys-flight"] });
+  p.setAttribute(ATTRIBUTE, { count: 2, relics: ["power-miner", "endless-harvest"] });
   p.setAttribute(Permanent.ATTRIBUTE, { completed: [6], unlocked: [6] });
   p.setAttribute(Areas.AREAS_ATTRIBUTE, [1, 2, 3]);
   p.setAttribute(Relics.RELICS_ATTRIBUTE, { 0: 1, 1: 3 });
   p.setAttribute("prestige-test:vault", [{ id: Items.COINS, amount: 500 }]);
-  goalPoints(p, 24000);
+  goalPoints(p, 25000);
   p.getInventory().add(new Item(Items.COINS, 200000), false);
   p.getBank(4).add(new Item(Items.DRAGON_SCIMITAR, 3), false);
   p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new Item(Items.BRONZE_AXE, 1));
@@ -226,7 +226,7 @@ test("leaguereset replaces all gameplay progress, preserves credentials and rank
 
 test("leaguereset leaves the live account intact when its save fails", t => {
   const { p, messages } = player();
-  goalPoints(p, 4000);
+  goalPoints(p, 5500);
   p.getInventory().add(new Item(Items.COINS, 123), false);
   t.mock.method(GameConstants.PLAYER_PERSISTENCE, "checkSave", () => { throw new Error("test writer failure"); });
   const remove = t.mock.method(core.ItemOnGroundManager, "deregister", () => {});
@@ -280,7 +280,7 @@ test("Sage closes the native relic selection before explaining an inventory refu
   const { p, messages, nativeSender } = player();
   t.mock.method(p, "getPacketSender", () => nativeSender);
   t.mock.method(p, "getSession", () => ({ sendClientPacket() {} }));
-  goalPoints(p, 4000);
+  goalPoints(p, 5500);
   p.getInventory().add(new Item(Items.COINS, 1), false);
   p.getInventory().add(new Item(Items.BRONZE_AXE, 1), false);
 
@@ -301,22 +301,22 @@ test("Sage closes the native relic selection before explaining an inventory refu
 
 test("the goal ladder uses base levels and ten current-run Echoes, excluding Sailing", () => {
   const { p } = player();
-  goalPoints(p, 24000);
-  assert.equal(GOALS.length, 15);
+  goalPoints(p, 25000);
+  assert.equal(GOALS.length, 17);
   assert.deepEqual(GOALS.map(goal => goal.points),
-    [4000, 7500, 7500, 10000, 12500, 15000, 15000, 20000, 20000, 24000, 24000, 24000, 24000, 24000, 24000]);
+    [5500, 9800, 9800, 12100, 14500, 16800, 16800, 21400, 21400, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000]);
   for (const skill of Skill.values()) {
     if (skill === Skill.SAILING) continue;
     p.getSkillManager().setMaxLevels(skill, 99, false);
     p.getSkillManager().setCurrentLevels(skill, 1, false);
   }
   p.setAttribute("echo-boss:progress", { version: 1, kills: { cerberus: 10 }, best: {} });
-  assert.deepEqual(Prestige.requirements(p, GOALS[14]).map(([, have]) => have), [24000, 2277, 1]);
+  assert.deepEqual(Prestige.requirements(p, GOALS[16]).map(([, have]) => have), [25000, 2277, 1]);
   p.setAttribute("echo-boss:progress", {
     version: 1, kills: Object.fromEntries(Object.keys(echoBosses).map(boss => [boss, 1])), best: {},
   });
-  assert.deepEqual(Prestige.requirements(p, GOALS[14]).map(([, have]) => have), [24000, 2277, 10]);
-  assert.deepEqual(Prestige.requirements(p, GOALS[13]).map(([, have]) => have), [24000, 99, 23]);
+  assert.deepEqual(Prestige.requirements(p, GOALS[16]).map(([, have]) => have), [25000, 2277, 10]);
+  assert.deepEqual(Prestige.requirements(p, GOALS[13]).map(([, have]) => have), [25000, 99, 23]);
 });
 
 test("the gateway's League X relic catalog has an icon for every selectable relic", () => {
@@ -324,8 +324,14 @@ test("the gateway's League X relic catalog has an icon for every selectable reli
   const ids = Relics.ids(4);
   const structs = new Map(structRows(4, 9).map(({ structId, params }) => [structId, params]));
   const tiers = enumRows(4, 9).filter(({ enumId }) => enumId !== ids.tiersEnum);
-  assert.equal(tiers.length, 8);
-  assert.equal(tiers.reduce((count, { entries }) => count + entries.length, 0), 23);
+  assert.equal(tiers.length, 9);
+  assert.equal(tiers.reduce((count, { entries }) => count + entries.length, 0), 25);
+  const text = tier => structs.get(ids.passiveStruct(tier))[Relics.data.params.passiveText];
+  assert.match(text(0), /Run energy/);
+  assert.match(text(0), /clue scrolls/);
+  assert.doesNotMatch(text(0), /2x as common/);
+  assert.match(text(1), /2x as common/);
+  assert.doesNotMatch(text(1), /Run energy|clue scrolls/);
   for (const [tier, { entries }] of tiers.entries()) {
     for (const [slot, structId] of entries) {
       assert.equal(structId, ids.relicStruct(tier, slot));
@@ -337,7 +343,7 @@ test("the gateway's League X relic catalog has an icon for every selectable reli
 
 test("Sage commits one safely reset League X save with the exact stack and new prestige", async t => {
   const { p } = player();
-  goalPoints(p, 4000);
+  goalPoints(p, 5500);
   p.getInventory().add(new Item(Items.COINS, 200000), false);
   p.getBank(0).add(new Item(Items.DRAGON_SCIMITAR, 2), false);
   p.getSkillManager().setMaxLevels(Skill.ATTACK, 80, false);
@@ -380,7 +386,7 @@ test("Sage commits one safely reset League X save with the exact stack and new p
   dialogues.handleOption(2);
   dialogues.handleOption(2);
   assert.equal(p.relogged, true);
-  assert.deepEqual(stored.attributes[ATTRIBUTE], { count: 1, relics: ["endless-harvest"] });
+  assert.deepEqual(stored.attributes[ATTRIBUTE], { count: 1, relics: ["power-miner"] });
   assert.equal(stored.attributes["league:type"], 9);
   assert.equal(stored.attributes["league:tasks"], undefined);
   assert.equal(stored.attributes[Areas.AREAS_ATTRIBUTE], undefined);
@@ -448,7 +454,7 @@ test("pets do not use prestige keep slots, but changes to them invalidate the pr
 
 test("prestige preserves pet records and log counts and banks physical pets without changing the old save", t => {
   const { p } = player();
-  goalPoints(p, 4000);
+  goalPoints(p, 5500);
   p.getInventory().add(new Item(Items.COINS, 200000), false);
   p.getInventory().add(new Item(Items.OLMLET).setMetaValue("test:pet", 7), false);
   p.getBank(0).add(new Item(Items.BEAVER, 2), false);
@@ -510,7 +516,7 @@ test("prestige preserves pet records and log counts and banks physical pets with
 test("login repairs legacy prestige Herblore levels once and saves the repaired skills", () => {
   for (const level of [1, 2]) {
     const { p } = player();
-    p.setAttribute(ATTRIBUTE, { count: 1, relics: ["endless-harvest"] });
+    p.setAttribute(ATTRIBUTE, { count: 1, relics: ["power-miner"] });
     p.getSkillManager().setLevel(Skill.HERBLORE, level);
     api.emitCustomEvent("league:login", { player: p, leagueType: 9 });
     const skills = p.getSkillManager();
@@ -533,7 +539,7 @@ test("login repairs legacy prestige Herblore levels once and saves the repaired 
 test("legacy Herblore repair excludes unprestiged characters and other profiles and leagues", () => {
   for (const [profile, type, count] of [["league-x", 9, 0], ["main", 9, 1], ["league", 4, 1]]) {
     const { p } = player(profile, type);
-    if (count) p.setAttribute(ATTRIBUTE, { count, relics: ["endless-harvest"] });
+    if (count) p.setAttribute(ATTRIBUTE, { count, relics: ["power-miner"] });
     const before = JSON.stringify(PlayerSave.fromPlayer(p).getSkills());
     api.emitCustomEvent("league:login", { player: p, leagueType: type });
     assert.equal(JSON.stringify(PlayerSave.fromPlayer(p).getSkills()), before);
@@ -542,7 +548,7 @@ test("legacy Herblore repair excludes unprestiged characters and other profiles 
 
 test("Sage rejects changed inventory, and a failed save leaves the original character intact", t => {
   const { p, messages } = player();
-  goalPoints(p, 4000);
+  goalPoints(p, 5500);
   p.getInventory().add(new Item(Items.COINS, 200000), false);
   const persistence = GameConstants.PLAYER_PERSISTENCE;
   const save = t.mock.method(persistence, "save", () => { throw new Error("test write failure"); });
@@ -561,7 +567,7 @@ test("Sage rejects changed inventory, and a failed save leaves the original char
   assert.equal(p.relogged, undefined);
   const original = PlayerSave.fromPlayer(p);
   assert.equal(original.attributes[ATTRIBUTE], undefined);
-  assert.equal(original.attributes["league:tasks"]["test-fixture"], 4000);
+  assert.equal(original.attributes["league:tasks"]["test-fixture"], 5500);
   assert.match(messages.at(-1), /could not be saved/);
 });
 
@@ -586,7 +592,7 @@ test("only backpack slots count and loaded containers must be emptied", () => {
 
 test("noted stacks cannot be retained but ordinary stacks still can", () => {
   const { p, messages } = player();
-  goalPoints(p, 4000);
+  goalPoints(p, 5500);
   const noted = new Item(core.ItemDefinition.forId(Items.BRONZE_AXE).getNoteId(), 100);
   assert.equal(noted.getDefinition().isNoted(), true);
   p.getInventory().add(noted, false);
@@ -603,7 +609,7 @@ test("noted stacks cannot be retained but ordinary stacks still can", () => {
 test("the relic menu highlights permanent picks without spending a regular choice", () => {
   const { p, varbits, varps } = player();
   const { selectionVarbits, selectionOtherVarbits } = Relics.data;
-  p.setAttribute(ATTRIBUTE, { count: 1, relics: ["endless-harvest"] });
+  p.setAttribute(ATTRIBUTE, { count: 1, relics: ["power-miner"] });
 
   assert.equal(RelicInterface.open({ player: p }), true);
   assert.equal(varbits.get(selectionVarbits[0]), 0);
@@ -616,61 +622,160 @@ test("the relic menu highlights permanent picks without spending a regular choic
   assert.equal(varps.get(6399), 0b011, "both tier-one relics are published to Display Relics");
 
   const prior = [];
-  for (let rank = 0; rank < 9; rank++) prior.push(Prestige.options(p, { count: rank, relics: prior })[0].key);
-  p.setAttribute(ATTRIBUTE, { count: 9, relics: prior });
+  for (let rank = 0; rank < 10; rank++) prior.push(Prestige.options(p, { count: rank, relics: prior })[0].key);
+  p.setAttribute(ATTRIBUTE, { count: 10, relics: prior });
   p.setAttribute(Relics.RELICS_ATTRIBUTE, {});
   assert.equal(RelicInterface.open({ player: p }), true);
   assert.deepEqual([varbits.get(selectionVarbits[0]), varbits.get(selectionOtherVarbits[0])], [1, 2]);
   assert.equal(Relics.chosen(p)[0], undefined);
   assert.equal(Unlock.unlock(p, 0, 3, { bankOpen: true }), true);
-  assert.equal(Relics.hasRelic(p, "trickster"), true);
+  assert.equal(Relics.hasRelic(p, "lumberjack"), true);
   assert.equal(varps.get(6399) & 7, 0b111);
 });
 
-test("the 15th reset leaves a final run path to all 23 relics", () => {
+test("the 17th reset leaves a final run path to all 25 relics", () => {
   const { p, messages } = player();
   const catalog = Relics.catalog(4, 9);
   const kept = [];
-  for (let rank = 0; rank < 15; rank++) {
+  for (let rank = 0; rank < 17; rank++) {
     const option = Prestige.options(p, { count: rank, relics: kept })[0];
     assert.ok(option, `No permanent relic available at Prestige ${rank + 1}`);
     kept.push(option.key);
   }
-  p.setAttribute(ATTRIBUTE, { count: 15, relics: kept });
+  p.setAttribute(ATTRIBUTE, { count: 17, relics: kept });
   const available = catalog.tiers.flatMap(tier => tier.relics).filter(relic => Relics.canPick(p, relic));
-  assert.equal(available.length, 23);
-  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 15);
-  assert.equal(League.xpMultiplier(p), 20);
+  assert.equal(available.length, 25);
+  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 17);
+  assert.equal(League.xpMultiplier(p), 22);
   assert.equal(Relics.highestTier(p), -1, "permanent unlocks alone do not grant tier passives");
-  goalPoints(p, 1200);
-  assert.equal(Relics.highestTier(p), 2, "the fully owned tier still earns its passives");
-  assert.equal(Unlock.unlock(p, 7, 3, { bankOpen: true }), false, "the carried choice requires tier 8");
-  goalPoints(p, 24000);
+  goalPoints(p, 1800);
+  assert.equal(Relics.highestTier(p), 3, "the fully owned tier still earns its passives");
+  assert.equal(Unlock.unlock(p, 8, 3, { bankOpen: true }), false, "the carried choice requires tier 8");
+  goalPoints(p, 25000);
   for (const [tier, row] of catalog.tiers.entries()) {
     const slot = row.relics.findIndex(relic => Relics.canPick(p, relic) && !Relics.hasRelic(p, relic.key));
     if (slot >= 0) assert.equal(Unlock.unlock(p, tier, slot + 1, { bankOpen: true }), true);
   }
-  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 22);
-  const finalSlot = catalog.tiers[7].relics.findIndex(relic => !Relics.hasRelic(p, relic.key));
+  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 24);
+  const finalSlot = catalog.tiers[8].relics.findIndex(relic => !Relics.hasRelic(p, relic.key));
   const { group, clickzones, confirm } = Relics.data.interface;
-  const nativeSlot = available.indexOf(catalog.tiers[7].relics[finalSlot]);
+  const nativeSlot = available.indexOf(catalog.tiers[8].relics[finalSlot]);
   assert.equal(RelicInterface.open({ player: p }), true);
   p.setInterfaceId(group);
   assert.equal(buttons.get(Unlock.uid(group, clickzones))({ player: p, slot: nativeSlot }), true);
   assert.equal(buttons.get(Unlock.uid(group, confirm))({ player: p }), true);
   assert.equal(Unlock.unlock(p, 7, finalSlot + 1, { bankOpen: true }), false);
-  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 23);
+  assert.equal(available.filter(relic => Relics.hasRelic(p, relic.key)).length, 25);
   assert.equal(Relics.prestigeExtra(p).slot, finalSlot + 1);
-  assert.equal(League.xpMultiplier(p), 31);
+  assert.equal(League.xpMultiplier(p), 33);
   commands.get("rate")({ player: p });
-  assert.match(messages.at(-1), /31x total XP/);
+  assert.match(messages.at(-1), /33x total XP/);
   p.getInventory().resetItems();
   assert.ok(Collect.owed(p, 4).includes(Items.SAGES_AXE), "the Sage can replace items from permanent relics");
 });
 
+test("nine-tier migration resets choices once, preserves earned prestige and leaves other progress intact", () => {
+  const { CHOICE_VERSION_ATTRIBUTE, CHOICE_VERSION } = require("../plugins/modes/league/PrestigeState.LeagueMode");
+  for (const count of [0, 1, 8, 15]) {
+    const { p, messages } = player();
+    const relics = Relics.data.leagues[4].tiers.flatMap(tier => tier.relics).slice(0, count).map(relic => relic.key);
+    if (count) p.setAttribute(ATTRIBUTE, { count, relics });
+    p.setAttribute(Relics.RELICS_ATTRIBUTE, { 0: 1, 4: 3, 7: 1 });
+    p.setAttribute(Relics.PRESTIGE_EXTRA_ATTRIBUTE, "guardian");
+    goalPoints(p, 25000);
+    p.setAttribute(Permanent.ATTRIBUTE, { completed: [6], unlocked: [6] });
+    p.getSkillManager().setLevel(Skill.ATTACK, 70);
+    p.getInventory().adds(Items.COINS, 123);
+    p.getInventory().adds(Relics.data.effects.infernalGathering.pickaxe, 1);
+    p.getBank(2).adds(Relics.data.effects.infernalGathering.axe, 1);
+    p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new Item(Relics.data.effects.infernalGathering.harpoon));
+    Unlock.migrateChoices(p);
+    assert.equal(p.getAttribute(CHOICE_VERSION_ATTRIBUTE), CHOICE_VERSION);
+    assert.deepEqual(Relics.chosen(p), {});
+    assert.deepEqual(Relics.permanentKeys(p), []);
+    assert.equal(require("../plugins/modes/league/PrestigeState.LeagueMode").state(p, 9).count, count);
+    assert.equal(League.xpMultiplier(p), 5 + count);
+    assert.equal(Relics.points(p), 25000);
+    assert.equal(p.getSkillManager().getMaxLevel(Skill.ATTACK), 70);
+    assert.equal(p.getInventory().getAmount(Items.COINS), 123);
+    assert.deepEqual(Permanent.state(p).unlocked, [6]);
+    for (const id of Object.values(Relics.data.effects.infernalGathering).filter(Number.isInteger)) {
+      if (id > 50000) assert.equal(core.Bank.owns(p, id), false);
+    }
+    assert.equal(p.getAttribute(Relics.PRESTIGE_EXTRA_ATTRIBUTE), null);
+    assert.equal(p.relogged, undefined);
+    assert.ok(messages.some(line => line.includes("nine relic tiers")));
+    assert.equal(Unlock.unlock(p, 0, 1), true);
+    const restored = player().p;
+    PlayerSave.fromPlayer(p).applyToPlayer(restored);
+    Unlock.migrateChoices(restored);
+    assert.deepEqual(Relics.chosen(restored), { 0: 1 }, "save/reload never resets the new choices again");
+  }
+  const other = player("league", 4).p;
+  other.setAttribute(Relics.RELICS_ATTRIBUTE, { 4: 3 });
+  Unlock.migrateChoices(other);
+  assert.deepEqual(Relics.chosen(other), { 4: 3 });
+});
+
+test("the Sage restores all earned permanent choices across reconnects without prestige, XP or item resets", () => {
+  const { CHOICE_VERSION_ATTRIBUTE, CHOICE_VERSION } = require("../plugins/modes/league/PrestigeState.LeagueMode");
+  let { p } = player();
+  p.setAttribute(CHOICE_VERSION_ATTRIBUTE, CHOICE_VERSION);
+  p.setAttribute(ATTRIBUTE, { count: 15, relics: [] });
+  p.getInventory().adds(Items.COINS, 500);
+  p.getSkillManager().setLevel(Skill.ATTACK, 80);
+  // A run pick made before reclaiming becomes permanent without wasting that run's choice.
+  assert.equal(Unlock.unlock(p, 0, 1), true);
+  const { npc: npcId, spawn } = Relics.data.leagues[4].sage;
+  const npc = { getLocation: () => new Location(...spawn), isRegistered: () => true };
+  const begin = () => {
+    npcTalk.get("The Sage")({ player: p, npc, npcId });
+    const manager = p.getDialogueManager();
+    manager.handleOption(4);
+    while (manager.getCurrent() instanceof core.StatementDialogue) manager.advance();
+    const choices = manager.getCurrent().getOptions();
+    assert.ok(choices.includes("Reclaim my permanent relic unlocks."));
+    assert.ok(!choices.includes("Choose a relic and review my prestige."));
+    manager.handleOption(3);
+    return manager;
+  };
+  let manager = begin();
+  manager.handleOption(1);
+  const stale = manager.getCurrent();
+  p.setLocation(new Location(3300, 3300, 0));
+  manager.handleOption(1);
+  assert.equal(Relics.permanentKeys(p).length, 0, "must still be at the Sage at confirmation");
+  p.setLocation(new Location(...spawn));
+  manager = begin();
+  for (let i = 0; i < 15; i++) {
+    if (i === 6) {
+      const returned = player().p;
+      PlayerSave.fromPlayer(p).applyToPlayer(returned);
+      p = returned;
+      Unlock.migrateChoices(p);
+      manager = begin();
+    }
+    assert.match(manager.getCurrent().getTitle(), new RegExp(`relic ${i + 1}/15`));
+    manager.handleOption(1);
+    manager.handleOption(1);
+    assert.equal(Relics.permanentKeys(p).length, i + 1);
+  }
+  stale.executeOption?.(1);
+  assert.equal(Relics.permanentKeys(p).length, 15);
+  assert.equal(p.getAttribute(ATTRIBUTE).count, 15);
+  assert.equal(new Set(Relics.permanentKeys(p)).size, 15);
+  assert.equal(Relics.chosen(p)[0], undefined);
+  assert.equal(Unlock.unlock(p, 0, 3), true);
+  assert.equal(p.getInventory().getAmount(Items.COINS), 500);
+  assert.equal(p.getSkillManager().getMaxLevel(Skill.ATTACK), 80);
+  assert.equal(Relics.points(p), 0);
+  assert.equal(p.relogged, undefined);
+  assert.ok(Collect.owed(p, 4).includes(Items.ECHO_AXE), "reclaimed relic items use the normal Sage collection flow");
+});
+
 test("a stock league character cannot access Prestige or inherit its XP bonus", () => {
   const { p, messages } = player("league", 4);
-  p.setAttribute(ATTRIBUTE, { count: 1, relics: ["endless-harvest"] });
+  p.setAttribute(ATTRIBUTE, { count: 1, relics: ["power-miner"] });
   const { npc: npcId, spawn } = Relics.data.leagues[4].sage;
   const npc = { getLocation: () => new Location(...spawn), isRegistered: () => true };
   npcTalk.get("The Sage")({ player: p, npcId, npc });
