@@ -30,7 +30,7 @@
     "relicOverrides": {
       "abundance": { "grants": [50006] },
       "treasure-seeker": {
-        "description": "- NPCs that drop clues have a 1 in 15 chance to drop one, including impling jars, and clue vessels are 10x as common.<br><br>- Clue scrolls have the fewest steps and reward caskets roll the most rewards, with a chance of another casket.<br><br>- Emote, Falo and Charlie clue steps have no item requirements."
+        "description": "- NPCs that drop clues have a 1 in 15 chance to drop one, including impling jars, and clue vessels are 10x as common.<br><br>- Clue scrolls have the fewest steps and reward caskets roll the most rewards, with a chance of another casket."
       }
     },
     "effectSettings": { "friendly-forager": 6, "grimoire": 5 },

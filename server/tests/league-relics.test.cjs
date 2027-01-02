@@ -171,7 +171,7 @@ test("League X serves nine tiers, L5 starting tools, L6 utility and three choice
     assert.equal(imported[880], native.description);
     for (const param of Object.keys(Common.data.params.icons)) assert.equal(imported[param], native.iconParams[param]);
   }
-  assert.match(structs.get(id.relicStruct(5, 1))[880], /Emote, Falo and Charlie/);
+  assert.doesNotMatch(structs.get(id.relicStruct(5, 1))[880], /no item requirements|waiv/i);
   const { CacheDefinitions } = core;
   const toggle = CacheDefinitions.getDbRow(CacheDefinitions.getDbRowId("league_relic_abundance_toggle_coins_inv"));
   const column = CacheDefinitions.getDbColumn(toggle.tableId, "toggle_relic");

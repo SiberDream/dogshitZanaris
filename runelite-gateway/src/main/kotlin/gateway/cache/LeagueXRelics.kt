@@ -1,6 +1,7 @@
 package gateway.cache
 
 import gateway.cache.Op.*
+import java.nio.ByteBuffer
 
 /** Nine-tier equivalents of the stock eight-selection CS2 helpers; mirrored in the browser. */
 internal object LeagueXRelics {
@@ -26,14 +27,50 @@ internal object LeagueXRelics {
 
     fun patches(content: ContentData = ContentData.NONE): List<FilePatch> {
         val relics = catalog(content)
-        return listOf(3697, 3180).map { id ->
-            FilePatch.of(12, id, 0) { stock -> prefix(id, relics).prependTo(stock) }
+        return listOf(3697, 3180, 3189, 7744).map { id ->
+            FilePatch.of(12, id, 0) { stock ->
+                if (id == 3189) wideLayout(stock) else prefix(id, relics).prependTo(stock)
+            }
         }
+    }
+
+    /** Keep compact mode scrollable; show every League X tier in the wide preset. */
+    private fun wideLayout(stock: ByteArray): ByteArray {
+        val pattern = ByteBuffer.allocate(24)
+            .putShort(ICONST.id.toShort()).putInt(495)
+            .putShort(ISTORE.id.toShort()).putInt(48)
+            .putShort(ICONST.id.toShort()).putInt(8)
+            .putShort(ISTORE.id.toShort()).putInt(49).array()
+        val matches = (0..stock.size - pattern.size).filter { offset ->
+            pattern.indices.all { stock[offset + it] == pattern[it] }
+        }
+        require(matches.size == 1) { "unexpected relic grid wide layout" }
+        val changed = stock.copyOf()
+        val data = ByteBuffer.wrap(changed)
+        val footer = stock.size - 2 - (data.getShort(stock.size - 2).toInt() and 0xffff) - 16
+        val columnsLocal = data.getShort(footer + 4).toInt() and 0xffff
+        data.putShort(footer + 4, (columnsLocal + 1).toShort())
+        data.putShort(matches.single() + 12, ILOAD.id.toShort()).putInt(matches.single() + 14, columnsLocal)
+        return Script().apply {
+            push(8); op(ISTORE, columnsLocal)
+            push(204000); op(ENUM_GETOUTPUTCOUNT); push(9); branch(IF_ICMPNE, "stock")
+            push(9); op(ISTORE, columnsLocal)
+            label("stock")
+        }.prependTo(changed)
     }
 
     private fun prefix(id: Int, relics: List<Relic>) = Script().apply {
         push(204000); op(ENUM_GETOUTPUTCOUNT); push(9); branch(IF_ICMPNE, "stock")
-        if (id == 3697) {
+        if (id == 7744) {
+            op(ILOAD, 0); push((655 shl 16) or 1); branch(IF_ICMPNE, "stock")
+            op(GET_VARC_INT, 988); push(1); branch(IF_ICMPEQ, "medium")
+            op(GET_VARC_INT, 988); push(2); branch(IF_ICMPLT, "stock")
+            op(GET_VARC_INT, 988); push(3); branch(IF_ICMPGT, "stock")
+            push(810, 655 shl 16); op(IF_GETWIDTH); op(MIN); push(470); branch(JUMP, "size")
+            label("medium"); push(675, 655 shl 16); op(IF_GETWIDTH); op(MIN); push(392)
+            label("size"); push(0, 0); op(ILOAD, 0); op(IF_SETSIZE)
+            op(ILOAD, 1); op(INVOKE, 1785); op(RETURN)
+        } else if (id == 3697) {
             // Imported relics retain their native IDs for spellbook scripts. Their selected
             // state still belongs to their League X slot, including permanent prestige picks.
             for ((bit, relic) in relics.filter { it.struct.id !in 204100..204126 }) {

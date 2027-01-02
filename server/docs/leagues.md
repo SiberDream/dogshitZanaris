@@ -130,11 +130,17 @@ Reclaiming costs no points, does not reset the character and can be resumed afte
 logout. Collect missing relic items from the Sage's usual collection option.
 Finish reclaiming before starting another prestige.
 
+The League X relic window shows all nine tiers without horizontal scrolling in
+its medium and large layouts, using nine columns and frames up to 675 and 810 pixels
+wide, bounded by the available screen space. Compact windows retain the scrollable six-column layout. The browser and
+RuneLite gateway apply the same sizing and grid changes; other leagues keep their
+original layouts.
+
 League X's Treasure Seeker also raises existing pickpocket clue rolls to at least 1 in 15 per
 successful pickpocket, adopting the reported Raging Echoes behaviour. It applies both to the
 current Tier 6 choice and to a permanently unlocked prestige relic, once even when held both
-ways. It also adopts Treasure Arbiter's item-requirement waivers for emote, Falo and
-Charlie clue steps, while retaining Treasure Seeker's bonus and upgraded reward caskets.
+ways. Emote, Falo and Charlie clue steps retain their item requirements. Treasure
+Seeker still grants bonus and upgraded reward caskets.
 Faster clue rates stay faster, and NPCs without a pickpocket clue row gain none. Clue
 quantity, capacity and scroll-box conversion are unchanged. Other league seasons keep their
 existing pickpocket rates.
