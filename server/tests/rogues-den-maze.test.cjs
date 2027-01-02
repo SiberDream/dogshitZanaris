@@ -38,6 +38,8 @@ before(async () => {
   core = PluginManager.getCoreApi();
   const api = PluginManager.createApi('RoguesDenMazeTest');
   require('../plugins/minigames/RoguesDen.plugin').register(api);
+  require('../plugins/modes/Base.LeagueMode').register(api);
+  require('../plugins/modes/Relics.LeagueMode').register(api);
   starts = [];
   api.onCustomEvent('npc-dialogue:start', (event) => starts.push(event.variant));
   [Run, Lobby, Common] = ['Run', 'Lobby', 'Common']
@@ -553,6 +555,39 @@ for (const [name, random, expected] of [
     tick(player);
     assert.deepEqual(starts, [SAFE]);
   });
+}
+
+for (const [name, profile, type, slot, succeeds] of [
+  ['Trailblazer Reloaded Trickster', 'league', 4, 3, true],
+  ['League X Trickster', 'league-x', 9, 3, true],
+  ['another relic', 'league-x', 9, 1, false],
+  ['a main character with relic attributes', 'main', 9, 3, false],
+]) {
+  for (const failureRoll of [0, 0.9]) {
+    test(`the maze safe: ${name} on a failing roll (${failureRoll})`, (t) => {
+      const { safe, tile } = safeSpot();
+      const player = account(t, tile);
+      player.setProfile(profile);
+      player.setAttribute('league:type', type);
+      player.setAttribute('league:relics', { 0: slot });
+      // A drained level makes the ordinary success chance smaller still.
+      player.getSkillManager().setCurrentLevel(core.Skill.THIEVING, 1);
+      click(player, safe.getId(), safe.getLocation().getX(), safe.getLocation().getY());
+      tick(player);
+      const rolls = [0.99, failureRoll, 0.99];
+      t.mock.method(Math, 'random', () => rolls.shift() ?? 0.99);
+      tick(player);
+      Math.random.mock.restore();
+      assert.equal(level(player, 'THIEVING'), succeeds || failureRoll < 0.5 ? 1 : 0);
+      assert.equal(spam(player).includes('You slip and trigger a trap!'), !succeeds && failureRoll < 0.5);
+      const loot = player.getInventory().getAmount(KIT) + player.getInventory().getAmount(CRATE);
+      assert.equal(loot, succeeds || failureRoll >= 0.5 ? 1 : 0);
+      if (succeeds) {
+        ticks(player, 2);
+        assert.deepEqual(at(player), EXIT);
+      }
+    });
+  }
 }
 
 test('a chase keeps its own steps, rounds corners, and gives the guard back', (t) => {

@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Rogues' Den",
+  "note": "2027-01-01, branch fix/trickster-maze-safe: maze wall safes honor Trickster's guaranteed Thieving success via thieving:roll, preventing slips and the extra level drain for its holders. Reward selection remains 3/8 kit and 5/8 crate; ordinary characters still roll normally. Source: https://oldschool.runescape.wiki/w/Trickster; Wiki-only relic behavior, no recording supplied. Verified by server/tests/rogues-den-maze.test.cjs through real safe object clicks with Trailblazer Reloaded, League X, another relic and main-character controls. Live agent MCP check on this branch: a League X Trickster character entered through the maze door, was positioned at the safe with Thieving drained to 1 by account setup, clicked Crack, received a crate and returned to the lobby. The live roll was not forced; the deterministic tests cover both failure branches. Task statuses remain done/done/done/in-progress; the outstanding maze trap and cleanup parity work is unchanged.",
+  "implementedIn": [
+    "server/tests/rogues-den-maze.test.cjs"
+  ]
+}

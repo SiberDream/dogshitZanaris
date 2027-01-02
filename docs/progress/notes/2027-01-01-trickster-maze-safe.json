@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Leagues IV - Trailblazer Reloaded",
+  "note": "2027-01-01, branch fix/trickster-maze-safe: the Rogues' Den maze safe now asks thieving:roll, as the lobby safe already did, so Trickster holders in Trailblazer Reloaded and League X always crack it without slipping or losing another Thieving level. The normal kit/crate reward roll, access and inventory requirements remain. Source: https://oldschool.runescape.wiki/w/Trickster (Thieving actions always succeed); no relic recording supplied. Reconciled with merged upstream PR #9288, which explicitly left maze safes out. Verified by server/tests/rogues-den-maze.test.cjs using real object clicks, both failing-roll branches and real relic handlers; four Trickster cases failed before the fix, and the three targeted suites pass 83 tests afterward. Live agent MCP check on this branch: a League X Trickster character entered through the maze door, was positioned at the safe with Thieving drained to 1 by account setup, clicked Crack, received a crate and returned to the lobby. The live roll was not forced; the deterministic tests cover both failure branches. Task statuses remain done/done/in-progress/done: Implement tasks, points and rewards still needs the remaining task triggers and relic parity coverage.",
+  "implementedIn": [
+    "server/plugins/minigames/roguesden/Safes.RoguesDen.js",
+    "server/tests/rogues-den-maze.test.cjs"
+  ]
+}

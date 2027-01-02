@@ -60,7 +60,9 @@ function mazeSafeResult(player, object) {
   const find = { player, minigame: "rogues-den", kind: "maze-safe", multiplier: 1 };
   Common.core().PluginManager.emitCustomEvent("minigame:chance", find);
   const succeeds = Math.floor((Common.level(player, "THIEVING") + 1) * find.multiplier) - 1;
-  const over = Common.randomInt(0, Common.DATA.mazeSafe.rollMax) > succeeds;
+  const picked = { player, success: Common.randomInt(0, Common.DATA.mazeSafe.rollMax) <= succeeds };
+  Common.core().PluginManager.emitCustomEvent("thieving:roll", picked);
+  const over = !picked.success;
   if (over && Math.random() < 0.5) {
     const at = player.getLocation();
     const spikes = Common.showBriefly(null, Common.ids.floorSpikes, at, 10, 0, SAFE.shownTicks);
